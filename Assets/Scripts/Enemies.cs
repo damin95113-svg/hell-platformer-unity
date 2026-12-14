@@ -14,14 +14,15 @@ namespace Hell
         // body size, wind-up seconds, flyer, ignores knockback, first floor it appears on
         static readonly Dictionary<string, (float hp, float w, float h, float wind, bool fly, bool noKnock, int floor)> K = new()
         {
-            ["imp"] = (14, 10, 18, .45f, false, false, 1), ["bat"] = (5, 12, 10, .45f, true, false, 1), ["archer"] = (10, 10, 20, .5f, false, false, 2),
+            ["imp"] = (14, 10, 18, .45f, false, false, 1), ["bat"] = (5, 12, 10, .45f, true, false, 1), ["archer"] = (10, 10, 20, SNIPE_WIND, false, false, 2),
             ["hound"] = (12, 22, 14, .55f, false, false, 2), ["mage"] = (12, 10, 20, .55f, true, false, 3), ["eye"] = (16, 12, 20, .6f, true, true, 3),
             ["blade"] = (13, 11, 19, .35f, false, false, 1),
             ["guard"] = (18, 16, 22, .5f, false, false, 1),
-            [Rider.Kind] = (40, 34, 46, Rider.AXE_WIND, false, true, 1), // the elite rooms' rider, see Rider.cs
+            [Rider.Kind] = (85, 34, 46, Rider.AXE_WIND, false, true, 1), // the elite rooms' rider, see Rider.cs
             ["brute"] = (18, 26, 34, .6f, false, true, 4), ["slime"] = (8, 14, 10, .4f, false, false, 1),
         };
         public static readonly string[] KINDS = K.Keys.Where(k => k != Rider.Kind).ToArray(); // the kinds ordinary waves pick from
+        const float SNIPE_WIND = .95f, SNIPE_LOCK = .25f, SNIPE_SPEED = 360, SNIPE_RANGE = 400; // the archer: aims, holds still, then looses one fast arrow
         static readonly float[] HARD = { 1, 1, 1.4f, 1.8f, 2.2f };
         const float HP_UP = 6;
         static float HpScale => 2.5f * HP_UP * (1 + .5f * (G.floor - 1)) * HARD[Mathf.Clamp(G.floor - 1, 0, 4)];
@@ -54,7 +55,7 @@ namespace Hell
         /// Spawn at a room spawn point: bats and mages hover (the eye stands on its stalk).
         public static Enemy SpawnAt(string kind, Vector2 p) => Spawn(kind, kind is "bat" or "mage" ? Hover(p) : p);
         /// A crowned enemy: hp times the health, a purse of gold on death.
-        public static Enemy SpawnElite(string kind, Vector2 p, float hp = 2)
+        public static Enemy SpawnElite(string kind, Vector2 p, float hp = 5)
         {
             var e = Spawn(kind, p); e.elite = true; e.hp = e.maxHp = e.maxHp * hp; return e;
         }
@@ -204,7 +205,7 @@ namespace Hell
                     else { b.v *= .9f; if (e.st > .35f) { e.f[0] = b.p.x; e.f[1] = b.p.y; e.f[2] = G.Range(1f, 1.8f); Go(e, 0); } }
                     break;
 
-                case "archer": // f0 cooldown
+                case "archer": // f0 cooldown; f1,f2 aim direction (locked for the last part of the wind-up)
                     e.f[0] -= G.DT;
                     if (e.state == 0)
                     {
@@ -212,21 +213,20 @@ namespace Hell
                         if (ax < 80) { e.face = -e.ToPlayer; Walk(e, 40, false); }
                         else if (ax > 170) { e.face = e.ToPlayer; Walk(e, 40, false); }
                         else { e.face = e.ToPlayer; Steer(e, 0); }
-                        if (e.f[0] <= 0 && b.ground && Sees(e, 240)) { e.face = e.ToPlayer; Go(e, 1); }
+                        if (e.f[0] <= 0 && b.ground && Sees(e, 260)) { e.face = e.ToPlayer; AimBow(e); Go(e, 1); }
                     }
                     else if (e.state == 1)
                     {
-                        Steer(e, 0); e.face = e.ToPlayer;
+                        Steer(e, 0);
+                        if (e.st < W - SNIPE_LOCK) { e.face = e.ToPlayer; AimBow(e); }
                         if (e.st >= W)
                         {
-                            var from = e.C + new Vector2(e.face * 6, 4); var dd = G.PC - from; const float grav = 320;
-                            float T = Mathf.Clamp(Mathf.Abs(dd.x) / 150, .45f, 1.1f);
-                            var s = Bullet(from, new Vector2(dd.x / T, Mathf.Min(450, dd.y / T + .5f * grav * T)), 1, 3); s.grav = grav;
+                            var s = Bullet(Bow(e), new Vector2(e.f[1], e.f[2]) * SNIPE_SPEED * Spd, 1, 2.5f); s.sheet = "shot_arrow"; s.col = Color.white; s.life = SNIPE_RANGE / SNIPE_SPEED;
                             Go(e, 2);
                         }
                     }
                     else if (e.state == 2) { Steer(e, 0); if (e.st > .15f) Go(e, 3); }
-                    else Recover(e, .3f, 1f, 1.6f);
+                    else Recover(e, .35f, 1.3f, 1.9f);
                     break;
 
                 case "hound": // f0 cooldown
@@ -327,6 +327,31 @@ namespace Hell
             Phys.Move(b);
         }
 
+        static Vector2 Bow(Enemy e) => e.C + new Vector2(e.face * 6, 3);
+        static void AimBow(Enemy e) { var a = (G.PC - Bow(e)).normalized; e.f[1] = a.x; e.f[2] = a.y; }
+        /// Where the arrow will fly: a thin sight that widens into the full lane and flashes once it is locked.
+        static void DrawSight(Enemy e)
+        {
+            float W = K[e.kind].wind, k = Mathf.Clamp01(e.st / (W - SNIPE_LOCK)); bool locked = e.st >= W - SNIPE_LOCK;
+            Vector2 from = Bow(e), dir = new(e.f[1], e.f[2]); float length = Phys.Ray(from, dir, SNIPE_RANGE); Vector2 end = from + dir * length;
+            bool blink = locked && (int)(e.st * 30) % 2 == 0;
+            Draw.Line(from, end, Mathf.Lerp(12, 5, k), new Color(1, .16f, .12f, locked ? .34f : .10f + .12f * k), 44);
+            Draw.Line(from, end, 1, blink ? Color.white : new Color(1, .35f, .22f, .55f + .45f * k), 45);
+            Draw.Rect(new Rect(end.x - 2, end.y - 2, 4, 4), new Color(1, .4f, .25f, .9f), 45);
+        }
+
+        /// A small health bar over an elite; the pale part shows what the last blows took.
+        internal static void DrawEliteBar(Enemy e, float y, float width)
+        {
+            float now = Mathf.Clamp01(e.hp / e.maxHp);
+            e.barTrail = Mathf.Max(now, Mathf.MoveTowards(e.barTrail, now, Time.deltaTime * .45f));
+            float x = Mathf.Round(e.b.p.x - width / 2); y = Mathf.Round(y);
+            Draw.Rect(new Rect(x - 2, y - 2, width + 4, 7), Pal.Gold, 46);
+            Draw.Rect(new Rect(x - 1, y - 1, width + 2, 5), new Color(.07f, .02f, .05f), 47);
+            if (e.barTrail > now) Draw.Rect(new Rect(x, y, width * e.barTrail, 3), new Color(1, .88f, .62f), 48);
+            if (now > 0) Draw.Rect(new Rect(x, y, Mathf.Max(1, width * now), 3), new Color(.93f, .13f, .20f), 49);
+        }
+
         static void CloseCombat(Enemy e, Vector2 delta)
         {
             bool guard = e.kind == "guard";
@@ -408,6 +433,7 @@ namespace Hell
                 var top = new Vector2(e.C.x, e.R.yMax + 5);
                 Draw.Rect(new Rect(top.x - 5, top.y, 10, 2), Pal.Gold, 23);
                 for (int i = -1; i <= 1; i++) Draw.Rect(new Rect(top.x - 1 + i * 4, top.y + 2, 2, i == 0 ? 4 : 3), Pal.Gold, 23);
+                DrawEliteBar(e, top.y + 15, 30);
             }
             if (e.kind is "blade" or "guard")
             {
@@ -420,6 +446,7 @@ namespace Hell
                 if (e.state == 2 && (e.st < .085f || !guard && e.st >= .25f && e.st < .335f))
                     Draw.Line(hand + Vector2.up * 4, hand + Vector2.right * e.face * (guard ? 28 : 16), 2, Pal.Gold, 22);
             }
+            if (e.kind == "archer" && e.state == 1) DrawSight(e);
             if (e.kind == "eye" && e.state == 1)
                 Draw.Line(e.C, e.C + new Vector2(e.f[1], e.f[2]) * 320, 1, new Color(1, .3f, .2f, .25f + .6f * e.st / K["eye"].wind), 45);
         }

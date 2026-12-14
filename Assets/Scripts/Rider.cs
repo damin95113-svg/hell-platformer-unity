@@ -1,7 +1,7 @@
 // Rider: the elite of the elite rooms, an axe warrior on a boar. Two attacks: the axe up close, the charge from afar.
 // States as in Enemies: 0 move, 1 wind-up, 2 strike, 3 recover. f0 cooldown, f1 the strike has landed, f2 attack (0 axe, 1 charge), f3 recover kind.
 // Sheets (96x80, facing right): rider_move x6 (one trot cycle = STRIDE px), rider_idle x2,
-// rider_axe x6 = raise, draw back, swing, land, hold, lift; rider_charge x5 = lower head, dash, gore, stand, brake.
+// each has an _aura twin (96x94, AURA frames per pose): the lights around the axe. rider_axe x6 = raise, draw back, swing, land, hold, lift; rider_charge x5 = lower head, dash, gore, stand, brake.
 using UnityEngine;
 namespace Hell
 {
@@ -10,11 +10,11 @@ namespace Hell
         public const string Kind = "rider";
         internal const float AXE_WIND = .70f, AXE_SWING = .07f, AXE_STRIKE = .30f, AXE_REST = .85f, AXE_REACH = 44;
         internal const float CHARGE_WIND = .65f, CHARGE_SPEED = 215, CHARGE_TIME = .95f, GORE = .34f, CHARGE_REST = .95f, WALL_STUN = .8f;
-        const float WALK = 38, STRIDE = 28, NEAR = 50, FAR = 215, BLEND = .10f, TURN = 9;
+        const float WALK = 38, STRIDE = 28, NEAR = 50, FAR = 215, BLEND = .10f; const int AURA = 6;
         static readonly Color DUST = new(.45f, .3f, .3f);
 
         /// What is on screen now and what it is blending out of, so no pose ever snaps.
-        class Pose { public string sheet = "rider_idle", old; public int frame, oldFrame; public float blend, walked, look, lean, push, squash = 1; public bool init; }
+        class Pose { public string sheet = "rider_idle", old; public int frame, oldFrame; public float blend, walked, lean, push, squash = 1; }
         static Pose Of(Enemy e) => (Pose)(e.data ??= new Pose());
         internal static string Frame(Enemy e) => Of(e).sheet + Of(e).frame;
         internal static bool Blending(Enemy e) => Of(e).blend > 0;
@@ -100,7 +100,7 @@ namespace Hell
 
         static void Animate(Enemy e)
         {
-            var p = Of(e); if (!p.init) { p.init = true; p.look = e.face; }
+            var p = Of(e);
             string sheet; int frame; float lean = 0, push = 0, squash = 1;
             if (e.state == 0)
             {
@@ -139,19 +139,20 @@ namespace Hell
             p.blend = Mathf.Max(0, p.blend - G.DT);
             float ease = 1 - Mathf.Exp(-(e.state == 2 ? 40 : 14) * G.DT);
             p.lean = Mathf.Lerp(p.lean, lean, ease); p.push = Mathf.Lerp(p.push, push, ease); p.squash = Mathf.Lerp(p.squash, squash, ease);
-            p.look = Mathf.MoveTowards(p.look, e.face, TURN * 2 * G.DT);
         }
 
         public static void Show(Enemy e)
         {
-            var p = Of(e); if (!p.init) p.look = e.face;
-            bool left = p.look < 0; int side = left ? -1 : 1;
-            float hit = Mathf.Clamp01(e.flash / .1f), sy = p.squash * (1 - .05f * hit), sx = (2 - p.squash + .05f * hit) * Mathf.Max(.35f, Mathf.Abs(p.look));
+            var p = Of(e); bool left = e.face < 0; int side = e.face;
+            float hit = Mathf.Clamp01(e.flash / .1f), sy = p.squash * (1 - .05f * hit), sx = 2 - p.squash + .05f * hit;
             float seen = e.f[7] > 0 ? Mathf.Clamp01(1 - e.f[7] / .5f) : 1;
             var at = e.b.p + new Vector2(side * p.push, 0);
-            Draw.Sprite(p.sheet, p.frame, at, left, 20, Color.white.A(seen), side * p.lean, sx, e.flash > 0, sy);
+            int lights = p.frame * AURA + (int)(e.t * 11) % AURA; float glow = seen * (.82f + .18f * Mathf.Sin(e.t * 5));
+            Draw.Sprite(p.sheet + "_aura", lights, at, left, 19, Color.white.A(glow), side * p.lean, sx, false, sy);
+            Draw.Sprite(p.sheet, p.frame, at, left, 20, Color.white.A(seen), side * p.lean, sx, e.flash > .065f, sy); // a blink only: a body this big would hide the pop
             if (p.blend > 0 && p.old != null && e.flash <= 0)
                 Draw.Sprite(p.old, p.oldFrame, at, left, 21, Color.white.A(seen * p.blend / BLEND * .8f), side * p.lean, sx, false, sy);
+            Enemies.DrawEliteBar(e, e.b.p.y + 88, 46);
             if (e.state == 1) Enemies.DrawWindupMark(e, e.st / (e.f[2] == 0 ? AXE_WIND : CHARGE_WIND));
         }
     }

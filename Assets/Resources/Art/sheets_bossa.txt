@@ -9,3 +9,16 @@ boss_astaroth_idle 64 64
 boss_astaroth_atk 64 64
 boss_amon_idle 64 64
 boss_amon_atk 64 64
+# Furfur, floor 1 (BossFurfur.cs): from the supplied drawings; 14 empty px under the hooves. Circle: 24 frames = 90 degrees, loops; channels, not colours (Shaders/Dissolve).
+boss_furfur_fly 112 104
+boss_furfur_strike 112 104
+boss_furfur_cast 112 104
+boss_furfur_swing 112 104
+boss_furfur_death 112 104
+furfur_trident 26 90 c
+shot_shock 34 22 c
+fx_circle 128 128 c
+fx_bolt 48 64
+fx_bolt_hit 72 36
+shot_hex 30 16 c
+shot_hex_gather 20 20 c

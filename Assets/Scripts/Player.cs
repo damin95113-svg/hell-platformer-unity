@@ -1,4 +1,4 @@
-// Player: movement (run, variable jump, coyote, buffers, air jumps, 8-way dash, platform drop), hurt/heal/death, firing, drawing.
+// Player: movement (run, variable jump, coyote, buffers, air jumps, dash toward the cursor, platform drop), hurt/heal/death, firing, drawing.
 using System.Collections.Generic;
 using UnityEngine;
 namespace Hell
@@ -9,7 +9,7 @@ namespace Hell
         const float RUN = 135, ACC_GROUND = .05f, ACC_AIR = .08f;
         const float JUMP_V = 365.1f;            // sqrt(2 * 980 * 68): apex ~68 px
         const float JUMP_CUT = .45f, FALL_G = 1.6f, COYOTE = .10f, JUMP_BUF = .12f;
-        const float DASH_T = .13f, DASH_V = 370, DASH_CD = .45f, DASH_BUF = .12f, FIRE_BUF = .12f; // same 48 px dash, faster
+        const float DASH_T = .13f, DASH_V = 370, DASH_CD = 1.5f, DASH_BUF = .12f, FIRE_BUF = .12f; // same 48 px dash, faster
         const float MOM_T = 2, MOM_STEP = .06f, MOM_DASH = .15f; const int MOM_MAX = 3; // kill momentum: +6% move/attack speed per kill (cap 3), 2 s, each kill shaves the dash cooldown
         const float INV = 1f, HURT_T = .25f, DEATH_BEAT = .75f, DEATH_ZOOM = 1.8f, THROW_T = .15f;
         internal const float DEATH_SLOW = .3f; // speed of the world while dying: the beat above lasts 2.5 s on the clock
@@ -72,8 +72,10 @@ namespace Hell
             // dash start
             if (dashBuf > 0 && !P.dashing && dashCd <= 0 && (b.ground || airDash))
             {
-                var d = new Vector2(ix, Inp.up ? 1 : Inp.down ? -1 : 0);
-                dashDir = d.sqrMagnitude > 0 ? d.normalized : new Vector2(P.face, 0);
+                // toward the cursor; aiming into the floor one stands on slides along it
+                var d = P.aim;
+                if (b.ground && d.y < 0) d = new Vector2(Mathf.Abs(d.x) > .05f ? d.x : P.face, 0);
+                dashDir = d.sqrMagnitude > .001f ? d.normalized : new Vector2(P.face, 0);
                 if (!b.ground) airDash = false;
                 P.dashing = true; dashT = DASH_T; dashBuf = 0; jumpBuf = 0; cutDone = true;
                 dashCdMax = DASH_CD * S.dashCdMul; dashCd = dashCdMax; ghostTick = 0;

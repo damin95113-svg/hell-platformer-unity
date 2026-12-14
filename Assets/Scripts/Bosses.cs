@@ -1,4 +1,4 @@
-// Bosses: the eight Solomon demons (floors 1-5, random, no repeats per run), fake king Belial and the fallen angel (floor 6).
+// Bosses: Furfur (floor 1, BossFurfur.cs), the eight Solomon demons (floors 2-5, random, no repeats per run), fake king Belial and the fallen angel (floor 6).
 // Each boss loops: rest (walk / hover) -> telegraph (wind-up pose + translucent red warnings, 0.6-0.9 s) -> pattern -> rest.
 // Phase 2 at 50% HP: shorter rests, shorter telegraphs, and every third pattern is the boss's combined pattern.
 using System;
@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace Hell
 {
-    public static class Bosses
+    public static partial class Bosses
     {
         // ---------- types ----------
         class Act
@@ -16,9 +16,10 @@ namespace Hell
             public readonly List<(Vector2 c, float r)> discs = new();
             public Action prep;            // every telegraph tick (flyers moving into place)
             public Func<float, bool> run;  // t = seconds since the strike; returns true when done
+            public int kind; public float hold; // BossFurfur: which attack, and when its recovery starts
             public bool warnRun;           // keep drawing the warnings while running
         }
-        class B { public Def d; public Act act; public bool p2, hidden; public string head; public int last = -1, n; public float tele, dying; public Vector2 deathPos; }
+        class B { public Def d; public Act act; public bool p2, hidden; public string head; public int last = -1, n; public float tele, dying; public Vector2 deathPos; public int force = -1; public readonly FurPose pose = new(); }
         delegate Act Pat(Enemy e, B s);
         class Def { public string id, name, sub; public bool fly; public float hpMul = 1, rest = 1.3f, tele = .8f, speed = 45; public Pat[] pats; public Pat combo; public string[] heads; }
         class Beam { public Vector2 a, b; public float w, warn, live; public Color col; public bool hit; }
@@ -28,6 +29,9 @@ namespace Hell
 
         // ---------- boss table (themes from the lore; numbers from the source's Enemies.cs / Debt.cs) ----------
         static readonly Def[] DEFS = {
+            new() { id = FURFUR, name = "간부 푸르푸르", sub = "번개를 부르는 백작", fly = true, rest = 1.5f,
+                pats = new Pat[] { (e, s) => Thunder(e, s, s.p2 ? 3 : 1, .14f), (e, s) => Hex(e, s, s.p2 ? 8 : 6) },
+                combo = (e, s) => Thunder(e, s, 8, .12f, true) },
             new() { id = "bael", name = "간부 바엘", sub = "세 머리의 왕", heads = new[] { "두꺼비 머리", "고양이 머리", "사람 머리" },
                 pats = new Pat[] { (e, s) => Fan(e, s, 5, 50, 110, 2), (e, s) => Slam(e, s), (e, s) => Vanish(e, s) },
                 combo = (e, s) => Both(Slam(e, s), Fan(e, s, 7, 70, 100)) },
@@ -88,7 +92,7 @@ namespace Hell
         public static void Init()
         {
             G.OnNewRun += () => { pool.Clear(); pool.AddRange(SOL); cur = null; done = true; };
-            G.OnRoomEnter += () => { beams.Clear(); minions.Clear(); cur = null; intro = IntroK = 0; };
+            G.OnRoomEnter += () => { beams.Clear(); FurClear(); corpse = null; minions.Clear(); cur = null; intro = IntroK = 0; };
             G.OnKill += OnKill; G.OnHit += OnHit;
         }
 
@@ -106,12 +110,13 @@ namespace Hell
             return true;
         }
 
-        /// Spawns the boss of G.floor at feet: floors 1-5 a random Solomon demon not yet met this run, floor 6 Belial then the fallen angel.
+        /// Spawns the boss of G.floor at feet: floor 1 Furfur, floors 2-5 a random Solomon demon not yet met this run, floor 6 Belial then the fallen angel.
         public static Enemy Spawn(Vector2 feet)
         {
-            Arena(feet); done = false; beams.Clear(); minions.Clear();
+            Arena(feet); done = false; corpse = null; beams.Clear(); FurClear(); minions.Clear();
             string id = "belial";
-            if (G.floor < G.LAST) { if (pool.Count == 0) pool.AddRange(SOL); id = G.Pick(pool); pool.Remove(id); }
+            if (G.floor == 1) id = FURFUR;
+            else if (G.floor < G.LAST) { if (pool.Count == 0) pool.AddRange(SOL); id = G.Pick(pool); pool.Remove(id); }
             var e = Make(id, new Vector2(X(feet.x), floorY));
             Present(e, ((B)e.data).d.sub);
             return e;
@@ -124,6 +129,7 @@ namespace Hell
             var e = new Enemy { kind = "boss_" + id, boss = true, noKnock = true, name = d.name, hp = hp, maxHp = hp, flying = d.fly, tick = Tick, draw = DrawBoss, data = new B { d = d } };
             e.b = new Body { p = feet, w = big ? 40 : 34, h = big ? 56 : 40, g = d.fly ? 0 : 1, drop = true }; // ground bosses never stand on one-way platforms
             if (d.fly) e.b.p.y = top - e.b.h - 4;  // flyers drift down into the arena
+            if (id == FURFUR) { e.b.w = 40; e.b.h = 56; e.b.p.y = floorY + HOVER; } // this one stays low
             e.face = e.ToPlayer; e.st = 1.5f;
             G.enemies.Add(e); cur = e;
             return e;
@@ -163,11 +169,13 @@ namespace Hell
                 e.b.p.x = Mathf.Clamp(e.b.p.x, L + e.b.w / 2, R - e.b.w / 2); e.b.p.y = Mathf.Clamp(e.b.p.y, floorY, top - e.b.h);
             }
             else Phys.Move(e.b);
+            if (s.d.id == FURFUR) TickFurfur(e, s);
         }
 
         static Act Pick(Enemy e, B s)
         {
             s.n++;
+            if (s.force >= 0) { int f = s.force; s.force = -1; return f < s.d.pats.Length ? s.d.pats[s.last = f](e, s) : s.d.combo(e, s); }
             if (s.p2 && s.d.combo != null && s.n % 3 == 0) { if (s.d.heads != null) s.head = "세 머리"; return s.d.combo(e, s); }
             int i = s.last = G.PickNot(s.d.pats.Length, s.last);
             // shortcut: Bael's head swap is a label + puff (one sprite sheet); per-head art would need boss_bael_<head> sheets
@@ -178,19 +186,21 @@ namespace Hell
         static void Idle(Enemy e, B s)
         {
             float dx = G.PC.x - e.b.p.x; e.face = e.ToPlayer;
-            if (s.d.fly) { var tgt = new Vector2(X(G.PC.x - e.face * 90), floorY + 85 + Mathf.Sin(e.t * 2) * 8); e.b.v = Vector2.ClampMagnitude((tgt - e.b.p) * 1.5f, 90); }
+            if (s.d.id == FURFUR) FurIdle(e);
+            else if (s.d.fly) { var tgt = new Vector2(X(G.PC.x - e.face * 90), floorY + 85 + Mathf.Sin(e.t * 2) * 8); e.b.v = Vector2.ClampMagnitude((tgt - e.b.p) * 1.5f, 90); }
             else
             {
                 float ad = Mathf.Abs(dx), want = ad > 110 ? Mathf.Sign(dx) * s.d.speed : ad < 60 ? -Mathf.Sign(dx) * s.d.speed * .6f : 0;
                 e.b.v.x = Mathf.MoveTowards(e.b.v.x, want, 300 * G.DT);
             }
         }
-        static void Damp(Enemy e, B s) { if (s.d.fly) e.b.v *= .85f; else e.b.v.x *= .8f; }
+        static void Damp(Enemy e, B s) { if (s.d.fly) e.b.v *= s.d.id == FURFUR ? .93f : .85f; else e.b.v.x *= .8f; }
 
         // ---------- death ----------
         static void OnKill(Enemy e)
         {
             if (e != cur) return;
+            if (e.data is B { d: { id: FURFUR } } s) { cur = null; FurDie(e, s); return; } // the fight ends with its death scene
             cur = null; done = true; EndFight(e.C);
             if (G.floor < G.LAST) Props.SpawnChoice(new Vector2(e.b.p.x, floorY), L, R);
         }
@@ -219,7 +229,7 @@ namespace Hell
         }
         static void EndFight(Vector2 p)
         {
-            Shots.Clear(true); beams.Clear();
+            Shots.Clear(true); beams.Clear(); FurClear();
             foreach (var m in minions) m.dead = true;  // quiet removal: no drops for summons
             minions.Clear();
             Fx.Burst(p, GOLD, 40, 240, .9f, 3); Fx.Burst(p, EMBER, 30, 160, .7f, 2); Fx.Burst(p, HOLY, 20, 120, 1f, 2, 0); Cam.Shake(6);
@@ -230,6 +240,7 @@ namespace Hell
         {
             var s = (B)e.data; string id = s.d.id;
             if (s.dying > 0) { Draw.Sprite("boss_" + id + "_idle", 0, s.deathPos, e.face < 0, 20, Color.white.A(s.dying / 1.4f), 0, 1, G.Blink(s.dying, 12)); return; }
+            if (id == FURFUR) { ShowFurfur(e, s); return; }
             float k = .3f + .2f * Mathf.Sin(G.time * 30);
             var wl = WARN.A(k); var wd = WARN.A(k * .5f);
             if (s.act != null && (e.state == 1 || s.act.warnRun))

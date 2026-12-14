@@ -33,9 +33,9 @@ texts, probabilities and numbers as they are; translate only the geometry (top-d
 ## Fun bar (what "feels good" means here; code owners must hit these numbers)
 - Player: run 135 px/s with ~0.05 s accel on ground, 0.08 s in air; jump apex ~4.2 tiles (68 px), variable height (release cuts
   upward speed to 45%), gravity x1.6 when falling; coyote time 0.10 s; jump buffer 0.12 s; air jump (Stats.airJumps);
-  dash 0.13 s at 370 px/s, i-frames for the whole dash, cooldown 0.45 s (x Stats.dashCdMul), 8-way if a direction is held else facing,
+  dash 0.13 s at 370 px/s, i-frames for the whole dash, cooldown 1.5 s (x Stats.dashCdMul), toward the cursor (along the floor when aiming down on the ground),
   one air dash per airtime, dash buffer 0.12 s; drop through platforms with Down+Jump; wall slide is NOT in.
-  Fire while moving and in the air; firing never locks movement. Aim = mouse (G.P.aim). Fire input buffer 0.12 s. Melee: 3-hit combo that follows the cursor all the way around, 0.14 s between hits (0.22 s after the finisher), buffer 0.12 s, dash cancels a swing, but a maul wind-up charges through it. Ranged relics recover 30% slower and hit 15% softer (Weapons.RANGED_RECOVERY, RANGED_DAMAGE). One shot of a volley always flies on the aim line.
+  Fire while moving and in the air; firing never locks movement. Aim = mouse (G.P.aim). Fire input buffer 0.12 s. Melee: 3-hit combo that follows the cursor all the way around, 0.14 s between hits (0.22 s after the finisher), buffer 0.12 s, a dash goes toward the cursor and cancels a swing, but a maul wind-up charges through it. Ranged relics recover 30% slower and hit 15% softer (Weapons.RANGED_RECOVERY, RANGED_DAMAGE). One shot of a volley always flies on the aim line.
   Kill momentum: each kill gives +6% move and attack speed (cap 3 kills) for 2 s and takes 0.15 s off the dash cooldown.
 - Hits: enemies flash white 0.1 s (`e.flash > 0` → draw with white:true), squash, knockback, particles in the shot's colour,
   damage numbers (Core does numbers). Camera kick (Cam.Kick, gone in under 0.1 s) of 4 px on a melee hit, 6 px on the finisher and 4 px on a kill; shake 3 px on player hurt, 6 px on boss slams. Core halves all of them (Cam.MOTION) to keep the screen calm. No hit-stop (user turned it off).
@@ -61,6 +61,7 @@ Enemy → player damage is in half souls.
 |---|---|
 | Player.cs | movement, jump, dash, hurt/heal/death, calls `Weapons.Fire`, player drawing (idle/run/jump/dash/hurt + card-throw arm pose) |
 | Items.cs + Weapons.cs | Stats, 12 relics, 22 tarot (+reversed, curses), hell items, pick modal data, shop stock, rift upgrades; firing every relic style in side view, on-hit effects |
+| BossFurfur.cs | the floor 1 boss (part of Bosses): low flight, thunder, summoning circle, pose blending |
 | Rider.cs | the elite rooms' boar rider: axe and charge attacks, pose blending |
 | Enemies.cs | 8 minion kinds, waves by floor, enemy bullets, blood/soul/hell drops on kill (via Props) |
 | Bosses.cs | 8 Solomon bosses, Belial, fallen angel; patterns with telegraphs; five items on kill, one to keep |

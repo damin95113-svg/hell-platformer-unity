@@ -131,7 +131,7 @@ namespace Hell
     {
         public string kind; public Body b = new(); public float hp = 10, maxHp = 10; public int face = 1;
         public bool dead, boss, elite, flying, noKnock; public string name;      // name: shown on the boss bar
-        public float flash, stun, burn, mark;                             // seconds left; set by weapons. Core counts them down; stun skips tick
+        public float flash, stun, burn, mark, barTrail = 1;                             // seconds left; set by weapons. Core counts them down; stun skips tick
         public int state; public float st, t;                             // free for the AI: state id, state timer, age
         public float[] f = new float[8]; public object data;              // free for the AI
         public Action<Enemy> tick, draw;                                  // set by whoever spawns it (Enemies.cs / Bosses.cs)
@@ -149,6 +149,7 @@ namespace Hell
             if (mark > 0) dmg *= 1.2f;
             hp -= dmg; flash = .1f;
             if (hp > 0 && !boss && kind != Rider.Kind && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
+            Fx.Hit(this, dir, src, hp <= 0);
             if (knock > 0) Push(dir.normalized * knock);
             Fx.Num(C + Vector2.up * (b.h / 2 + 4), Mathf.CeilToInt(dmg).ToString(), src != null && src.crit ? new Color(1, .85f, .3f) : Color.white, src != null && src.crit);
             G.OnHit?.Invoke(this, dmg, src);
@@ -160,7 +161,7 @@ namespace Hell
     public class Shot
     {
         public Vector2 p, v; public float r = 3, dmg = 1, life = 2, age, grav, homing, knock = 40; // homing = turn rate in deg/s toward the nearest target
-        public bool friendly = true, dead, ghost, crit, rot = true;       // ghost = passes through tiles; rot = sprite turns to face its velocity
+        public bool friendly = true, dead, ghost, crit, flip, rot = true; // ghost = passes through tiles; rot = sprite turns to face its velocity
         public int pierce, bounce;                                        // extra enemies it can pass / wall bounces left
         public string sheet; public float fps = 10, scale = 1; public Color col = Color.white;
         public Action<Shot, Enemy> onHit; public Action<Shot> onDie, onTick; public object tag;
@@ -212,7 +213,7 @@ namespace Hell
                         var e = G.enemies[j];
                         if (e.dead || s.seen.Contains(e) || !Phys.CircleRect(s.p, s.r, e.R)) continue;
                         if (Enemies.BlocksProjectile(e, s)) { Kill(s); break; }
-                        s.seen.Add(e); e.Hurt(s.dmg, s.v, s, s.knock); s.onHit?.Invoke(s, e); Fx.Burst(s.p, s.col, 4, 60);
+                        s.seen.Add(e); e.Hurt(s.dmg, s.v, s, s.knock); s.onHit?.Invoke(s, e);
                         if (s.pierce-- <= 0) { Kill(s); break; }
                     }
                 }
@@ -234,7 +235,7 @@ namespace Hell
             {
                 float rot = s.rot ? Mathf.Atan2(s.v.y, s.v.x) * Mathf.Rad2Deg : 0;
                 if (s.sheet == null || !Hell.Draw.Has(s.sheet)) Hell.Draw.Disc(s.p, s.r * s.scale, s.col, 40);
-                else Hell.Draw.Sprite(s.sheet, Hell.Draw.Anim(s.sheet, s.fps, s.age), s.p, false, 40, s.col, rot, s.scale);
+                else Hell.Draw.Sprite(s.sheet, Hell.Draw.Anim(s.sheet, s.fps, s.age), s.p, s.flip, 40, s.col, rot, s.scale);
             }
         }
     }
@@ -346,13 +347,13 @@ namespace Hell
     {
         class Sheet { public Sprite[] fr; public int cw, ch; }
         static readonly Dictionary<string, Sheet> sheets = new(); static readonly Dictionary<string, (int w, int h, bool centre)> manifest = new();
-        static readonly List<SpriteRenderer> pool = new(); static int used; static Transform root; static Material matN, matW; static Sprite px, disc;
+        static readonly List<SpriteRenderer> pool = new(); static int used; static Transform root; static Material matN, matW, matD, matB; static Sprite px, disc;
         public struct Txt { public Vector2 p; public string s; public Color c; public int size; }
         public static readonly List<Txt> texts = new();
         public static void Init()
         {
             root = new GameObject("Draw").transform; UnityEngine.Object.DontDestroyOnLoad(root.gameObject);
-            matN = new Material(Shader.Find("Sprites/Default")); matW = new Material(Resources.Load<Shader>("Shaders/White"));
+            matN = new Material(Shader.Find("Sprites/Default")); matW = new Material(Resources.Load<Shader>("Shaders/White")); matD = new Material(Resources.Load<Shader>("Shaders/Dissolve")); matB = new Material(Resources.Load<Shader>("Shaders/Burn"));
             var t = new Texture2D(1, 1) { filterMode = FilterMode.Point }; t.SetPixel(0, 0, Color.white); t.Apply(); px = UnityEngine.Sprite.Create(t, new Rect(0, 0, 1, 1), new Vector2(0, 0), 1);
             var d = new Texture2D(32, 32) { filterMode = FilterMode.Point };
             for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) d.SetPixel(x, y, (x - 15.5f) * (x - 15.5f) + (y - 15.5f) * (y - 15.5f) <= 256 ? Color.white : Color.clear);
@@ -406,6 +407,10 @@ namespace Hell
             if (scale != 1 || scaleY != 0) sr.transform.localScale = new Vector3(scale, scaleY != 0 ? scaleY : scale, 1); // scaleY: squash and stretch
             return true;
         }
+        /// The summoning circle forming out of nothing: there = 0-1, how much of it has appeared (Shaders/Dissolve).
+        public static void Dissolve(string sheet, int frame, Vector2 pos, int layer, float there) { if (Sprite(sheet, frame, pos, false, layer, Color.white.A(there))) pool[used - 1].sharedMaterial = matD; }
+        /// A sprite burning away: left = 1 whole, 0 gone (Shaders/Burn).
+        public static void Burn(string sheet, int frame, Vector2 pos, bool flipX, int layer, float left, float rot = 0) { if (Sprite(sheet, frame, pos, flipX, layer, Color.white.A(left), rot)) pool[used - 1].sharedMaterial = matB; }
         internal static void Bitmap(Sprite bitmap, Vector2 center, Vector2 size, int layer, Color color)
         {
             var sr = Next(layer);
@@ -490,8 +495,25 @@ namespace Hell
     {
         struct P { public Vector2 p, v; public float life, max, size, grav; public Color c; }
         struct N { public Vector2 p; public float t; public string s; public Color c; public bool big; }
-        static readonly List<P> ps = new(); static readonly List<N> ns = new();
-        public static void Clear() { ps.Clear(); ns.Clear(); }
+        struct H { public Vector2 p; public float t, turn; public bool big, flip; }
+        const float HIT_FPS = 24, HIT_T = 5 / HIT_FPS;
+        static readonly List<P> ps = new(); static readonly List<N> ns = new(); static readonly List<H> hs = new();
+        public static void Clear() { ps.Clear(); ns.Clear(); hs.Clear(); }
+        internal static int Hits => hs.Count;
+        /// A blow that landed: one small white pop at the point of contact. Hits in the same moment and place share one.
+        public static void Hit(Enemy e, Vector2 dir, Shot src, bool kill)
+        {
+            var r = e.R; var p = src != null && src.p != Vector2.zero ? src.p : e.C - (dir.sqrMagnitude > 0 ? dir.normalized : Vector2.zero) * e.b.w * .55f;
+            p = new Vector2(Mathf.Clamp(p.x, r.xMin - 3, r.xMax + 3), Mathf.Clamp(p.y, r.yMin + 3, r.yMax - 3));
+            foreach (var h in hs) if (h.t < .07f && (h.p - p).sqrMagnitude < 100) return;
+            bool big = kill || src != null && src.crit;
+            hs.Add(new H { p = p, big = big, turn = 90 * Mathf.Floor(G.Range(0f, 3.99f)), flip = G.Chance(.5f) }); // quarter turns keep the pixels square
+        }
+        static void DrawHit(H h)
+        {
+            string sheet = h.big ? "fx_burst_big" : "fx_burst";
+            Hell.Draw.Sprite(sheet, Hell.Draw.Once(sheet, HIT_FPS, h.t), h.p, h.flip, 51, null, h.turn);
+        }
         /// n square particles flying out from p.
         public static void Burst(Vector2 p, Color c, int n = 6, float speed = 80, float life = .35f, float size = 2, float grav = 300)
         { for (int i = 0; i < n; i++) { ps.Add(new P { p = p, v = V.Dir(G.Range(0, 6.283f)) * G.Range(speed * .4f, speed), life = life, max = life, size = size, grav = grav, c = c }); } }
@@ -501,10 +523,12 @@ namespace Hell
         public static void Tick()
         {
             for (int i = ps.Count - 1; i >= 0; i--) { var q = ps[i]; q.life -= G.DT; if (q.life <= 0) { ps.RemoveAt(i); continue; } q.v.y -= q.grav * G.DT; q.p += q.v * G.DT; ps[i] = q; }
+            for (int i = hs.Count - 1; i >= 0; i--) { var q = hs[i]; q.t += G.DT; if (q.t > HIT_T) hs.RemoveAt(i); else hs[i] = q; }
             for (int i = ns.Count - 1; i >= 0; i--) { var q = ns[i]; q.t += G.DT; if (q.t > .7f) { ns.RemoveAt(i); continue; } q.p.y += 24 * G.DT; ns[i] = q; }
         }
         public static void Draw()
         {
+            foreach (var q in hs) DrawHit(q);
             foreach (var q in ps) { float s = q.life < q.max * .4f ? Mathf.Max(1, q.size - 1) : q.size; Hell.Draw.Rect(new Rect(q.p.x - s / 2, q.p.y - s / 2, s, s), q.c, 50); }
             foreach (var q in ns) Hell.Draw.Text(q.p, q.s, q.c.A(Mathf.Clamp01((.7f - q.t) * 4)), q.big ? 15 + Mathf.RoundToInt(9 * Mathf.Clamp01(1 - q.t / .12f)) : 11);
         }
@@ -531,7 +555,7 @@ namespace Hell
             acc = Mathf.Min(acc + elapsed, .1f);
             while (acc >= G.DT) { acc -= G.DT; if (G.modal == null && G.room != null) Tick(); Inp.Clear(); }
             Draw.Begin();
-            if (G.room != null) { Rooms.Draw(); Hub.Draw(); Props.Draw(); foreach (var e in G.enemies) e.draw?.Invoke(e); Player.Draw(); Weapons.Draw(); Shots.Draw(); Fx.Draw(); Cam.Apply(); }
+            if (G.room != null) { Rooms.Draw(); Hub.Draw(); Props.Draw(); foreach (var e in G.enemies) e.draw?.Invoke(e); Bosses.DrawAfter(); Player.Draw(); Weapons.Draw(); Shots.Draw(); Fx.Draw(); Cam.Apply(); }
             Draw.End();
         }
         static void Tick()
@@ -545,6 +569,7 @@ namespace Hell
                 if (e.stun > 0) { e.stun -= G.DT; if (!e.flying) Phys.Move(e.b); return; }
                 e.tick?.Invoke(e);
             });
+            Bosses.After();
             Shots.Tick(); Props.Tick(); Events.Tick(); Rooms.Tick(); Items.Tick(); Enemies.Prey(); Fx.Tick();
             G.enemies.RemoveAll(e => e.dead);
             Cam.Tick();

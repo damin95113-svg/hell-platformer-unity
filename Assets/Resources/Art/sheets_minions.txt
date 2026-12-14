@@ -21,3 +21,12 @@ rider_move 96 80
 rider_idle 96 80
 rider_axe 96 80
 rider_charge 96 80
+# lights around the rider's axe, 6 frames per pose
+rider_move_aura 96 94
+rider_idle_aura 96 94
+rider_axe_aura 96 94
+rider_charge_aura 96 94
+shot_arrow 18 7 c
+# a blow that landed (Fx.Hit): small, and big for crits and kills
+fx_burst 32 32 c
+fx_burst_big 44 44 c

@@ -10,7 +10,7 @@ namespace Hell
     public static class Events
     {
         const int HEAL = 4, RESCUE_GOLD = 40, DUEL_GOLD = 15;         // halves healed by the spring; gold for selling the soul; gold for a duel won with a wound
-        const float VAULT_WIN = .55f, DUEL_HP = 3, DUEL_GAP = 120;
+        const float VAULT_WIN = .55f, DUEL_HP = 5, DUEL_GAP = 120;
         static readonly int[] STAKES = { 10, 30 };
         static int SpringGold => 15 + 5 * G.floor;
 

@@ -9,6 +9,7 @@
 //   -qafloor 13 = combat feel checks: jump height, aimed melee, shots on the aim line, recovery times, the maul through a dash ("QA melee PASS/FAIL").
 //   -qafloor 14 = item flow checks: gold, E pickups, relic upgrades, boss choice, drops, curses, with stills of the screens.
 //   -qafloor 15 = map and staging checks: 15 rows, Esc back, heal room, the five events, boss entrance, death.
+//   -qafloor 19 = Furfur checks: floor 1 boss, hover, thunder, summoning circle and homing bullets, blending, with stills.
 //   -qafloor 17 = elite rider checks: both attacks, poise, blending, elite rooms, with stills.
 //   -qafloor 16 = town checks: people, unlocks and the pools they gate, blessings, save.
 // WebGL: the same flags as a URL query (index.html?autoshot=web&qafloor=12). Stills are offscreen 960x540 and go to the console as "QA png <file> <base64>"; Application.Quit does nothing there.
@@ -237,7 +238,7 @@ namespace Hell
             var swallowed = Enemies.Bullet(G.PC + Vector2.right * 29, Vector2.left * 720);
             bool expired = false;
             swallowed.onDie = _ => expired = true;
-            Inp.bot = () => { Inp.x = 1; Inp.dash = true; };
+            Inp.bot = () => { G.P.aim = Vector2.right; Inp.x = 1; Inp.dash = true; };
             yield return Frames("dash", 8);
             Inp.bot = null;
             yield return Wait(.15f);
@@ -616,7 +617,7 @@ namespace Hell
             G.enemies.Clear(); Items.Reset(); Weapons.Reset(); Shots.Clear(); Stand(G.room.spawn); Inp.bot = () => { Inp.fire = true; G.P.aim = Vector2.right; };
             for (int i = 0; i < 90 && !Shots.all.Exists(q => q.friendly); i++) yield return null;
             Inp.bot = null;
-            var shot = Shots.all.Find(q => q.friendly); CheckMelee(shot != null && Mathf.Abs(shot.dmg / Weapons.Power - .85f) < .01f, $"a ranged shot deals {(shot == null ? 0 : shot.dmg / Weapons.Power):F2} of its old damage");
+            var shot = Shots.all.Find(q => q.friendly); CheckMelee(shot != null && Mathf.Abs(shot.dmg / (shot.crit ? Items.S.critMul : 1) / Weapons.Power - .85f) < .01f, $"a ranged shot deals {(shot == null ? 0 : shot.dmg / (shot.crit ? Items.S.critMul : 1) / Weapons.Power):F2} of its old damage");
             Items.Give("curse", "dark"); Items.Give("curse", "myopia"); Items.Give("hell", "archhorn"); Items.Give("hell", "fallen"); Items.Give("tarot", "star"); G.enemies.Clear();
             G.modal = Modal.Info; yield return Wait(2.2f); Shot("inventory"); yield return null; yield return null; Application.Quit();
         }
@@ -763,6 +764,81 @@ namespace Hell
             CheckMelee(e.state == 0, name + " returns to walking");
         }
 
+        Enemy furfur;
+        // One attack of Furfur from start to finish: a still at every new pose, and no pose may snap.
+        IEnumerator FurfurAttack(string name, int which, System.Action<int> each)
+        {
+            Shots.Clear(); G.P.hp = G.P.maxHp; G.P.inv = 0; while (furfur.state != 0 || Shots.all.Count > 0) { Shots.Clear(); yield return null; }
+            yield return Wait(.4f); Bosses.Force(furfur, which); yield return null; string last = Bosses.FurFrame(furfur), path = ""; int n = 0, snaps = 0;
+            bool Beat(string f) => f.StartsWith("fly") || f is "cast2" or "cast3" or "cast4";
+            for (int i = 0; i < 420; i++)
+            {
+                string now = Bosses.FurFrame(furfur);
+                if (now != last)
+                {
+                    if (!(Beat(now) && Beat(last) && now[0] == last[0]) && !Bosses.FurBlending(furfur)) snaps++;
+                    path += now + " "; if (n < 24) Shot(name + n.ToString("00")); n++; last = now;
+                }
+                each?.Invoke(i); if (n > 3 && furfur.state == 0) break;
+                yield return null;
+            }
+            CheckMelee(snaps == 0 && furfur.state == 0, name + " poses all blend: " + path);
+        }
+
+        IEnumerator FurfurFlow()
+        {
+            int first = 0, again = 0;
+            for (int i = 0; i < 12; i++) { G.NewRun(); G.floor = 1; Rooms.DebugEnter(RoomType.Boss); if (G.enemies[0].kind == "boss_furfur") first++; G.floor = 2 + i % 4; Rooms.DebugEnter(RoomType.Boss); if (G.enemies[0].kind == "boss_furfur") again++; }
+            CheckMelee(first == 12 && again == 0, $"Furfur is always the floor 1 boss ({first}/12) and never a later one ({again})");
+            foreach (var (sheet, count) in new[] { ("boss_furfur_fly", 6), ("boss_furfur_strike", 6), ("boss_furfur_cast", 6), ("boss_furfur_swing", 2), ("fx_circle", 24), ("boss_furfur_death", 6), ("shot_shock", 4), ("fx_bolt", 3), ("fx_bolt_hit", 6), ("shot_hex", 4), ("shot_hex_gather", 4) })
+                CheckMelee(Draw.Has(sheet) && Draw.Frames(sheet) == count, $"{sheet} has {count} frames");
+            G.NewRun(); god = true; G.floor = 1; Rooms.DebugEnter(RoomType.Boss); furfur = G.enemies[0]; yield return Wait(1.5f); Shot("intro"); yield return Wait(2f);
+            float y = G.room.spawn.y, lo = 1e9f, hi = 0; furfur.st = 4; Stand(new Vector2(120, y));
+            for (int i = 0; i < 180; i++) { if (i == 60) Stand(new Vector2(G.room.PxW - 120, y)); if (i > 30) { lo = Mathf.Min(lo, furfur.b.p.y - y); hi = Mathf.Max(hi, furfur.b.p.y - y); } if (i % 24 == 0) Shot("fly" + i / 24); yield return null; }
+            CheckMelee(lo > 8 && hi < 40, $"flies low: {lo:F0}-{hi:F0} px above the floor");
+
+            float mid = G.room.PxW / 2f; god = false; Stand(new Vector2(mid + 90, y)); int hp = 0, most = 0; float spread = 0;
+            yield return FurfurAttack("thunder", 0, i => { if (i == 0) { Stand(new Vector2(mid + 90, y)); hp = G.P.hp; } if (Bosses.BoltsFalling > most) { most = Bosses.BoltsFalling; Shot("bolt"); } });
+            CheckMelee(most == 1 && G.P.hp == hp - 2, $"one bolt hits a player who stands still ({hp}->{G.P.hp})");
+            yield return FurfurAttack("dodge", 0, i => { if (i == 0) { Stand(new Vector2(mid + 60, y)); hp = G.P.hp; } if (furfur.state == 1 && furfur.st < .3f && furfur.st > .27f) Stand(new Vector2(mid + 110, y)); });
+            CheckMelee(G.P.hp >= hp - 1, $"stepping aside after the mark locks avoids the bolt, only the shock can reach ({hp}->{G.P.hp})");
+
+            int left = 0, right = 0; bool hopped = false; Shots.Clear();
+            yield return FurfurAttack("shock", 0, i =>
+            {
+                if (i == 0) { Stand(new Vector2(mid + 40, y)); hp = G.P.hp; } if (furfur.state == 1 && furfur.st is < .3f and > .27f) Stand(new Vector2(mid + 110, y));
+                foreach (var q in Shots.all) if (q.sheet == "shot_shock") { if (q.v.x < 0) left++; else right++; if (!hopped && q.v.x > 0 && G.PC.x - q.p.x < 34) { hopped = true; Inp.bot = () => { Inp.jump = !G.P.dead && G.P.b.ground; Inp.jumpHeld = true; }; } }
+                if (left is 1 or 8 or 16 or 24) Shot("shock" + left);
+            });
+            Inp.bot = null; CheckMelee(left > 20 && right > 20, $"the bolt sends a shock along the floor both ways ({left}, {right} ticks)"); CheckMelee(hopped && G.P.hp == hp, $"a jump clears it ({hp}->{G.P.hp})");
+            yield return Wait(1f); yield return FurfurAttack("zap", 0, i => { if (i == 0) { Stand(new Vector2(mid + 40, y)); hp = G.P.hp; } if (furfur.state == 1 && furfur.st is < .3f and > .27f) Stand(new Vector2(mid + 110, y)); });
+            yield return Wait(.5f); CheckMelee(G.P.hp == hp - 1, $"standing in it hurts ({hp}->{G.P.hp})");
+
+            int orbs = 0; float k0 = -1, k1 = 0, turned = 0; bool grew = true; var aims = new System.Collections.Generic.Dictionary<Shot, Vector2>();
+            yield return FurfurAttack("hex", 1, i =>
+            {
+                if (i == 0) { Stand(new Vector2(mid + 120, y)); hp = G.P.hp; }
+                if (furfur.state == 1 && Bosses.CircleK > 0) { if (Bosses.CircleK < k1) grew = false; k1 = Bosses.CircleK; if (k0 < 0) k0 = k1; }
+                if (i is 14 or 20 or 26 or 32 or 38 or 46) Shot("circle" + i);
+                orbs = Mathf.Max(orbs, Shots.all.FindAll(q => !q.friendly).Count); if (i == 75) Stand(new Vector2(mid - 120, y));
+                foreach (var q in Shots.all) if (q.v != Vector2.zero) { if (aims.TryGetValue(q, out var v)) spread = Mathf.Max(spread, Vector2.Angle(v, q.v)); else aims[q] = q.v; }
+                if (i is 90 or 110 or 130) Shot("hexfly" + i);
+            });
+            turned = spread; CheckMelee(k0 is >= 0 and < .1f && grew && k1 > .8f, $"the circle dissolves in ({k0:F2} to {k1:F2} during the wind-up)");
+            CheckMelee(aims.Count == 6, $"the circle sends out {aims.Count} bullets"); CheckMelee(turned > 45, $"they turn after the player ({turned:F0} degrees)");
+            yield return Wait(.6f); CheckMelee(Bosses.CircleK == 0, "the circle dissolves away afterwards");
+
+            god = true; furfur.hp = furfur.maxHp * .45f; yield return Wait(.3f); most = 0;
+            yield return FurfurAttack("three", 0, i => { if (i == 0) Stand(new Vector2(mid, y)); if (Bosses.BoltsFalling > most) { most = Bosses.BoltsFalling; Shot("three" + most + "x"); } }); CheckMelee(most is 2 or 3, $"phase 2 strikes with several bolts ({most} at once)");
+            int marked = 0; yield return FurfurAttack("storm", 2, i => { marked = Mathf.Max(marked, Bosses.BoltsWarned); if (i == 85) Shot("stormx"); }); CheckMelee(marked >= 3, $"the storm marks {marked} bolts");
+            Bosses.Force(furfur, 1); yield return Wait(1.3f); furfur.Hurt(1e9f, Vector2.zero); yield return Wait(.1f);
+            CheckMelee(furfur.dead && !Bosses.Done && !Shots.all.Exists(q => !q.friendly), "dying mid-attack clears the bullets and starts the death scene");
+            string played = ""; float lastLeft = 1, began = G.time; bool even = true;
+            for (int i = 0; i < 400 && !Bosses.Done; i++) { if (!played.EndsWith(Bosses.DeathFrame.ToString())) played += Bosses.DeathFrame; if (i % 10 == 0) Shot("die" + (i / 10).ToString("00")); even &= Bosses.DeathLeft <= lastLeft; lastLeft = Bosses.DeathLeft; if (Props.Count("hell") > 0) even = false; yield return null; }
+            CheckMelee(played == "012345" && even && Bosses.Done, $"it jolts, falls, lies and burns away in {G.time - began:F1} s (poses {played})");
+            yield return Wait(.3f); CheckMelee(Props.Count("hell") == 5 && Bosses.CircleK == 0, "then leaves the reward"); yield return Wait(.5f); CheckMelee(G.room.cleared, "and opens the way"); yield return null; Application.Quit();
+        }
+
         IEnumerator RiderFlow()
         {
             G.NewRun(); god = true; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
@@ -773,7 +849,30 @@ namespace Hell
             yield return RiderAttack("charge", 130, false); yield return RiderAttack("chargemiss", 130, true);
             G.enemies.Clear(); e = Enemies.SpawnElite(Rider.Kind, new Vector2(200, y), 1); Stand(new Vector2(235, y)); yield return Wait(.6f); e.f[0] = 0;
             for (int i = 0; i < 60 && e.state != 1; i++) yield return null; e.Hurt(1, Vector2.right); yield return null; CheckMelee(e.state == 1, "a hit does not break the wind-up");
-            int gold = Props.Count("blood") + Props.Count("gold"); e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the rider can be killed"); yield return Wait(.3f);
+            CheckMelee(Fx.Hits > 0, "a hit draws its burst");
+            foreach (var sheet in new[] { "rider_move", "rider_idle", "rider_axe", "rider_charge" }) CheckMelee(Draw.Frames(sheet + "_aura") == Draw.Frames(sheet) * 6, sheet + " has its lights");
+            e.Hurt(e.maxHp * .4f, Vector2.right); yield return Wait(.05f); Shot("bar"); yield return null; yield return Wait(.05f); Shot("bar2"); yield return null;
+            e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the rider can be killed"); yield return Wait(.3f);
+            // how long the starting relic needs, shooting without a pause
+            G.NewRun(); G.floor = 2; Rooms.DebugEnter(RoomType.Heal); G.enemies.Clear(); e = Enemies.SpawnElite(Rider.Kind, new Vector2(260, y), 1); e.stun = 99; Stand(new Vector2(200, y)); int ticks = 0;
+            Inp.bot = () => { G.P.aim = Vector2.right; Inp.fire = true; e.stun = 99; }; while (!e.dead && ticks++ < 5400) yield return null; Inp.bot = null;
+            CheckMelee(ticks is > 840 and < 1500, $"the starting relic needs {ticks / 60f:F1} s of steady fire for a floor 2 rider ({e.maxHp:F0} hp)"); Shots.Clear();
+
+            // the archer: a sight first, then one straight arrow along it
+            G.enemies.Clear(); Stand(new Vector2(330, y)); e = Enemies.Spawn("archer", new Vector2(180, y)); yield return Wait(.6f); e.f[0] = 0;
+            for (int i = 0; i < 60 && e.state != 1; i++) yield return null; yield return Wait(.35f); Shot("sight"); yield return null; yield return Wait(.45f); Shot("locked"); var lane = new Vector2(e.f[1], e.f[2]); Stand(new Vector2(330, y + 60));
+            for (int i = 0; i < 60 && Shots.all.Count == 0; i++) yield return null;
+            CheckMelee(Shots.all.Count == 1 && Shots.all[0].sheet == "shot_arrow" && Vector2.Angle(Shots.all[0].v, lane) < 1, "one arrow flies along the locked sight"); yield return Wait(.15f); Shot("arrow"); yield return null;
+            Shots.Clear(); G.enemies.Clear(); Stand(new Vector2(240, y)); yield return Wait(.4f);
+
+            // the dash goes to the cursor, whatever the keys say
+            foreach (var (aim, keys, want) in new[] { (Vector2.left, 1, Vector2.left), (new Vector2(.6f, .8f), -1, new Vector2(.6f, .8f)), (new Vector2(.6f, -.8f), -1, Vector2.right) })
+            {
+                Stand(new Vector2(240, y)); yield return Wait(1.6f); Stand(new Vector2(240, y)); G.P.face = keys; Vector2 was = G.P.b.p; bool pressed = false;
+                Inp.bot = () => { G.P.aim = aim; Inp.x = keys; Inp.dash = !pressed; pressed = true; }; yield return null; yield return null; for (int i = 0; i < 30 && G.P.dashing; i++) yield return null; Inp.bot = null;
+                CheckMelee(Vector2.Angle(G.P.b.p - was, want) < 12, $"dash aimed at {aim} moves {G.P.b.p - was}");
+                int rest = 0; while (Player.DashCd01 < 1 && rest++ < 200) yield return null; CheckMelee(rest is > 75 and < 92, $"the dash is back after {rest / 60f + .13f:F2} s");
+            }
             int good = 0, stuck = 0, tries = 0;
             for (int f = 1; f <= 6; f++) for (int k = 0; k < 4; k++)
             {
@@ -791,6 +890,7 @@ namespace Hell
         {
             if (qfloor == 11) { yield return DepthPrototype(); yield break; }
             if (qfloor == 10) { yield return MeleePrototype(); yield break; }
+            if (qfloor == 19) { yield return FurfurFlow(); yield break; }
             if (qfloor == 17) { yield return RiderFlow(); yield break; }
             if (qfloor == 16) { yield return TownFlow(); yield break; }
             if (qfloor == 15) { yield return MapAndStage(); yield break; }

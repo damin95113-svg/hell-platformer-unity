@@ -277,7 +277,6 @@ namespace Hell
                     enemy.Stun(.21f);
                     wallPushes.Add((enemy, face, .20f, damage * .70f));
                 }
-                pops.Add(new Pop { p = enemy.C, sheet = "fx_hit", scale = heavy ? 1.4f : .8f });
             });
             if (hit) Cam.Kick(direction * (heavy ? 6 : 3));
         }
@@ -311,7 +310,6 @@ namespace Hell
             if (e.dead) return;
             var src = Crit(ref d);
             e.Hurt(d, dir, src, pk >= 1 ? Knock : 0);
-            if (pk >= 1) pops.Add(new Pop { p = e.C, sheet = "fx_hit", scale = 1 });
             if (pk > 0) OnHitFx(e, d, dir, null, pk);
         }
         static void OnHitFx(Enemy e, float d, Vector2 dir, Shot b, float pk)
