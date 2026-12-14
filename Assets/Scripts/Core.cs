@@ -17,16 +17,16 @@ namespace Hell
         public Vector2 C => new Vector2(p.x, p.y + h / 2);
     }
 
-    public enum RoomType { Start, Fight, Chest, Shop, Altar, Rift, Dice, Boss }
+    public enum RoomType { Start, Fight, Chest, Shop, Altar, Rift, Dice, Boss, Heal, Event }
     public static class RoomInfo
     {
-        static readonly string[] labels = { "휴식", "전투", "보물", "상점", "제단", "균열", "주사위", "보스" };
+        static readonly string[] labels = { "휴식", "전투", "보물", "상점", "제단", "균열", "주사위", "보스", "회복", "이벤트" };
         public static string Label(RoomType t) => labels[(int)t];
-        /// Frame of the `sign` sheet (fight, chest, shop, altar, rift, dice, boss, start).
-        public static int SignFrame(RoomType t) => ((int)t + 7) % 8;
+        /// Frame of the `sign` sheet (fight, chest, shop, altar, rift, dice, boss, start, heal, event).
+        public static int SignFrame(RoomType t) => t > RoomType.Boss ? (int)t : ((int)t + 7) % 8;
     }
     /// G.modal values (null = playing).
-    public static class Modal { public const string Title = "title", Pick = "pick", Dice = "dice", Pause = "pause", Dead = "dead", Win = "win", Map = "map", Grow = "grow"; }
+    public static class Modal { public const string Title = "title", Pick = "pick", Dice = "dice", Pause = "pause", Dead = "dead", Win = "win", Map = "map", Grow = "grow", Town = "town", Info = "info"; }
     /// Art-bible palette (CONTRACT.md). Only for colours that are exactly these values.
     public static class Pal
     {
@@ -121,7 +121,7 @@ namespace Hell
         public Body b = new() { w = 10, h = 22 };
         public int face = 1;             // 1 right, -1 left
         public int hp = 6, maxHp = 6;    // souls in HALVES (6 = three souls)
-        public int blood;                // currency
+        public int blood;                // currency, shown to the player as 골드 (gold)
         public float inv;                // invulnerable seconds left
         public Vector2 aim = Vector2.right; // unit vector from the body centre to the mouse
         public bool dead, dashing;
@@ -130,7 +130,7 @@ namespace Hell
     public class Enemy
     {
         public string kind; public Body b = new(); public float hp = 10, maxHp = 10; public int face = 1;
-        public bool dead, boss, flying, noKnock; public string name;      // name: shown on the boss bar
+        public bool dead, boss, elite, flying, noKnock; public string name;      // name: shown on the boss bar
         public float flash, stun, burn, mark;                             // seconds left; set by weapons. Core counts them down; stun skips tick
         public int state; public float st, t;                             // free for the AI: state id, state timer, age
         public float[] f = new float[8]; public object data;              // free for the AI
@@ -148,7 +148,7 @@ namespace Hell
             if (dead || dmg <= 0) return;
             if (mark > 0) dmg *= 1.2f;
             hp -= dmg; flash = .1f;
-            if (hp > 0 && !boss && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
+            if (hp > 0 && !boss && kind != Rider.Kind && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
             if (knock > 0) Push(dir.normalized * knock);
             Fx.Num(C + Vector2.up * (b.h / 2 + 4), Mathf.CeilToInt(dmg).ToString(), src != null && src.crit ? new Color(1, .85f, .3f) : Color.white, src != null && src.crit);
             G.OnHit?.Invoke(this, dmg, src);
@@ -273,7 +273,7 @@ namespace Hell
         {
             rng = new System.Random(); time = 0; floor = 1; P = new PlayerState(); enemies.Clear(); Shots.Clear(); Fx.Clear(); Hub.on = hub;
             // direct calls, not OnNewRun: the order matters (Items before Rooms, which spawns the first room)
-            Items.Reset(); Weapons.Reset(); Player.Reset(); Props.Reset();
+            Town.Reset(); Items.Reset(); Weapons.Reset(); Player.Reset(); Props.Reset();
             if (hub) Rooms.EnterHub(); else { Rooms.NewRun(); Hub.StartRun(); }
             OnNewRun?.Invoke(); modal = null;
         }
@@ -283,52 +283,60 @@ namespace Hell
 
     public static class Inp
     {
-        public static float x; public static bool up, down, jumpHeld, fire, interactHeld, infoHeld; // held
-        public static bool jump, dash, fireDown, fireUp, interact, info, melee, swap, active;      // latched until one game tick has read them (swap = Q, active = R)
+        public static float x; public static bool up, down, jumpHeld, fire, interactHeld; // held
+        public static bool jump, dash, fireDown, fireUp, interact, melee, swap, active;      // latched until one game tick has read them (swap = Q, active = R)
         public static Action bot;                                                                  // QA: overrides the fields each frame
         public static void Poll()
         {
             x = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
             up = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow); down = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
-            jumpHeld = Input.GetKey(KeyCode.Space); fire = Input.GetMouseButton(0) || Input.GetKey(KeyCode.J); interactHeld = Input.GetKey(KeyCode.E); infoHeld = Input.GetKey(KeyCode.Tab);
+            jumpHeld = Input.GetKey(KeyCode.Space); fire = Input.GetMouseButton(0) || Input.GetKey(KeyCode.J); interactHeld = Input.GetKey(KeyCode.E);
             jump |= Input.GetKeyDown(KeyCode.Space); dash |= Input.GetKeyDown(KeyCode.LeftShift) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.K);
             fireDown |= Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.J); fireUp |= Input.GetMouseButtonUp(0) || Input.GetKeyUp(KeyCode.J);
-            interact |= Input.GetKeyDown(KeyCode.E); info |= Input.GetKeyDown(KeyCode.Tab);
+            interact |= Input.GetKeyDown(KeyCode.E);
             melee |= Input.GetKeyDown(KeyCode.F) || Input.GetMouseButtonDown(2);
             if (G.modal == null) { swap |= Input.GetKeyDown(KeyCode.Q); active |= Input.GetKeyDown(KeyCode.R); }
             var m = Cam.MouseWorld() - G.P.b.C; if (m.sqrMagnitude > 1) G.P.aim = m.normalized;
             bot?.Invoke();
         }
-        public static void Clear() { jump = dash = fireDown = fireUp = interact = info = melee = swap = active = false; }
+        public static void Clear() { jump = dash = fireDown = fireUp = interact = melee = swap = active = false; }
         /// Number key pressed this frame (top row or keypad): 1-9, or 0.
         public static int NumDown() { for (int i = 0; i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i)) return i + 1; return 0; }
     }
 
     public static class Cam
     {
-        public static Camera cam; public static Vector2 pos; static Vector2 kick; static float shake, spin, spinT;
-        public static void Shake(float amp) { shake = Mathf.Max(shake, amp); } // amp in px: 1 light hit, 3 heavy, 6 boss slam
+        public static Camera cam; public static Vector2 pos; static Vector2 kick, focus; static float shake, look, pull, zoom = 1; static bool free;
+        const float MOTION = .5f, LOOK = 10, LOOK_EASE = .04f; // strength of shakes and kicks; how far and how slowly the view leans ahead
+        public static void Shake(float amp) { shake = Mathf.Max(shake, amp * MOTION); } // amp in px: 1 light hit, 3 heavy, 6 boss slam
         /// A push of the view by v px that is gone in under 0.1 s (hit feedback; no time freeze).
-        public static void Kick(Vector2 v) { if (v.sqrMagnitude > kick.sqrMagnitude) kick = v; }
-        /// One full turn of the view over t seconds (curse dizzy; source ItemCamRoll).
-        public static void Spin(float t) { spin = spinT = t; }
-        public static bool Spinning => spin > 0;
+        public static void Kick(Vector2 v) { v *= MOTION; if (v.sqrMagnitude > kick.sqrMagnitude) kick = v; }
         public static Vector2 MouseWorld() => cam ? (Vector2)cam.ScreenToWorldPoint(Input.mousePosition) : Vector2.zero;
-        static Vector2 Target()
+        /// Staged shots (boss entrance, death): k = 0 is the normal view, 1 is centred on p at `close` times the size.
+        public static void Focus(Vector2 p, float k, float close, bool leaveRoom = false) { free = leaveRoom; focus = p; pull = k; zoom = Mathf.Lerp(1, close, k); }
+        static Vector2 Target() => Inside(G.P.b.C + new Vector2(look, 16), 1);
+        static Vector2 Inside(Vector2 p, float zoom)
         {
-            var r = G.room; var p = G.P.b.C + new Vector2(G.P.face * 24, 16);
-            float hw = G.VW / 2f, hh = G.VH / 2f;
-            p.x = r.PxW <= G.VW ? r.PxW / 2 : Mathf.Clamp(p.x, hw, r.PxW - hw);
-            p.y = r.PxH <= G.VH ? r.PxH / 2 : Mathf.Clamp(p.y, hh, r.PxH - hh);
+            var r = G.room;
+            float hw = G.VW / 2f / zoom, hh = G.VH / 2f / zoom;
+            p.x = r.PxW <= 2 * hw ? r.PxW / 2 : Mathf.Clamp(p.x, hw, r.PxW - hw);
+            p.y = r.PxH <= 2 * hh ? r.PxH / 2 : Mathf.Clamp(p.y, hh, r.PxH - hh);
             return p;
         }
-        public static void Snap() { spin = 0; kick = Vector2.zero; if (G.room != null) pos = Target(); }
-        public static void Tick() { if (G.room == null) return; var t = Target(); pos.x = Mathf.Lerp(pos.x, t.x, .12f); pos.y = Mathf.Lerp(pos.y, t.y, .1f); shake *= .85f; if (shake < .3f) shake = 0; kick *= .6f; if (kick.sqrMagnitude < .25f) kick = Vector2.zero; spin = Mathf.Max(0, spin - G.DT); }
+        /// Where the camera really sits: whole pixels, before shake. Backdrops hang on this so they never shimmer against the tiles.
+        public static Vector2 View => new(Mathf.Round(pos.x), Mathf.Round(pos.y));
+        public static void Snap() { pull = 0; zoom = 1; look = G.P.face * LOOK; kick = Vector2.zero; if (G.room != null) pos = Target(); }
+        public static void Tick() { if (G.room == null) return; look = Mathf.Lerp(look, G.P.face * LOOK, LOOK_EASE); var t = Target(); pos.x = Mathf.Lerp(pos.x, t.x, .12f); pos.y = Mathf.Lerp(pos.y, t.y, .1f); shake *= .85f; if (shake < .3f) shake = 0; kick *= .6f; if (kick.sqrMagnitude < .25f) kick = Vector2.zero; }
         public static void Apply()
         {
             var o = shake > 0 ? new Vector2(Mathf.Round(UnityEngine.Random.Range(-shake, shake)), Mathf.Round(UnityEngine.Random.Range(-shake, shake))) : Vector2.zero;
+            cam.orthographicSize = G.VH / 2f / zoom;
+            if (pull > 0)
+            {   // not rounded: a zoomed view would jump by several screen pixels at each step
+                var eye = Vector2.Lerp(pos, free ? focus : Inside(focus, zoom), pull) + o;
+                cam.transform.position = new Vector3(eye.x, eye.y, -10); return;
+            }
             cam.transform.position = new Vector3(Mathf.Round(pos.x + kick.x) + o.x, Mathf.Round(pos.y + kick.y) + o.y, -10);
-            cam.transform.rotation = Quaternion.Euler(0, 0, spin > 0 ? (1 - spin / spinT) * 360 : 0);
         }
     }
 
@@ -512,13 +520,14 @@ namespace Hell
             var go = new GameObject("Game"); DontDestroyOnLoad(go);
             var cg = new GameObject("Cam"); DontDestroyOnLoad(cg); var c = cg.AddComponent<Camera>();
             c.orthographic = true; c.orthographicSize = G.VH / 2f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.06f, .015f, .03f); c.allowMSAA = false; Cam.cam = c;
-            Draw.Init(); Items.Init(); Weapons.Init(); Player.Init(); Enemies.Init(); Bosses.Init(); Props.Init(); Rooms.Init(); Hud.Init(); Hub.Init();
+            Draw.Init(); Items.Init(); Weapons.Init(); Player.Init(); Enemies.Init(); Bosses.Init(); Props.Init(); Events.Init(); Rooms.Init(); Hud.Init(); Hub.Init();
             go.AddComponent<Game>(); Qa.Init(); Hub.Load(); // after Qa: the bot uses its own save key
         }
         void Update()
         {
             Inp.Poll(); Hud.Update();
             float elapsed = Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+            if (G.modal == null && G.P.dead) elapsed *= Player.DEATH_SLOW; // the last moments play in slow motion
             acc = Mathf.Min(acc + elapsed, .1f);
             while (acc >= G.DT) { acc -= G.DT; if (G.modal == null && G.room != null) Tick(); Inp.Clear(); }
             Draw.Begin();
@@ -527,6 +536,7 @@ namespace Hell
         }
         static void Tick()
         {
+            if (Bosses.IntroTick()) { Rooms.FadeIn(); Fx.Tick(); Cam.Tick(); return; } // the world waits for a boss entrance
             G.time += G.DT;
             Player.Tick(); Weapons.Tick();
             G.Each(e =>
@@ -535,15 +545,15 @@ namespace Hell
                 if (e.stun > 0) { e.stun -= G.DT; if (!e.flying) Phys.Move(e.b); return; }
                 e.tick?.Invoke(e);
             });
-            Shots.Tick(); Props.Tick(); Rooms.Tick(); Items.Tick(); Enemies.Prey(); Fx.Tick();
+            Shots.Tick(); Props.Tick(); Events.Tick(); Rooms.Tick(); Items.Tick(); Enemies.Prey(); Fx.Tick();
             G.enemies.RemoveAll(e => e.dead);
             Cam.Tick();
         }
         void OnGUI()
         {
             Ui.Begin();
-            if (G.room != null) foreach (var t in Draw.texts) { var p = Ui.WorldToUi(t.p); Ui.Label(new Rect(p.x - 150, p.y - 12, 300, 24), t.s, t.size, t.c, TextAnchor.MiddleCenter); }
-            Hud.OnGUI(); Props.OnGUI(); NodeMap.OnGUI();
+            if (G.room != null && !G.P.dead && !Bosses.Intro) foreach (var t in Draw.texts) { var p = Ui.WorldToUi(t.p); Ui.Label(new Rect(p.x - 150, p.y - 12, 300, 24), t.s, t.size, t.c, TextAnchor.MiddleCenter); }
+            Hud.OnGUI(); Props.OnGUI(); NodeMap.OnGUI(); Reticle.OnGUI();
         }
     }
 }

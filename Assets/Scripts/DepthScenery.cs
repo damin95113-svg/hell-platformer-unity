@@ -13,7 +13,7 @@ namespace Hell
         static readonly Color[] StoneColors = { new(1f, .86f, .81f), new(1f, .93f, .86f), new(.77f, .83f, 1f) };
         static readonly Color[] EmberColors = { new(1f, .49f, .24f), new(1f, .65f, .33f), new(.65f, .65f, 1f) };
         static readonly Color[] BridgeColors = { new(.79f, .59f, .57f, .76f), new(.76f, .59f, .54f, .62f), new(.64f, .63f, .86f, .66f) };
-        const float FarTravel = 58, MiddleTravel = 30, NearTravel = 9;
+        const float FarTravel = 26, MiddleTravel = 14, NearTravel = 5; // px each layer slides at most: small, so the backdrop stays calm
         static Sprite bridge, ruins, mist;
         static bool loaded;
         static Room room;
@@ -94,7 +94,7 @@ namespace Hell
             int palette = theme - 1;
             if (Plates[palette] == null) return false;
 
-            var camera = Cam.pos;
+            var camera = Cam.View;
             var current = G.room;
             // Use the player's room position so fixed-camera arenas still expose the speed difference.
             // Work in screen space relative to the camera to keep the nearest art the slowest on screen.
@@ -106,11 +106,11 @@ namespace Hell
             else
             {
                 float elapsed = Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
-                drift = Vector2.Lerp(drift, target, 1f - Mathf.Exp(-11f * elapsed));
+                drift = Vector2.Lerp(drift, target, 1f - Mathf.Exp(-5f * elapsed));
             }
 
             float width = halfWidth * 2f;
-            float height = Cam.Spinning ? width : G.VH;
+            float height = G.VH;
             Vector2 framing = theme == 1 ? new Vector2(11, -10) : Vector2.down * 4;
             Draw.Bitmap(Plates[palette], camera - Shift(FarTravel) + framing,
                 new Vector2(width + 2 * (FarTravel + 23), height + 66), -100, Color.white);

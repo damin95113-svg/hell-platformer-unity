@@ -257,25 +257,25 @@ namespace Hell
             "##################################################################",
         };
 
-        static readonly string[] Throne =
+        static readonly string[] Throne = // the town: smith, collector, throne (centre), priest, door
         {
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "...............................",
-            "..P............s............X..",
-            "###############################",
-            "###############################",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            ".............................................................",
+            "..P.....s.........s...........s...............s...........X..",
+            "#############################################################",
+            "#############################################################",
         };
 
         // The three scripted early rooms (floor 1 rows 0, 3, 5; also in the ordinary vertical pool). Design rules:
@@ -484,14 +484,15 @@ namespace Hell
             Enter();
         }
 
-        /// The hub between runs: one calm room with the throne; its door starts the run.
+        /// The hub between runs: one calm room with the throne and the people of the town; its door starts the run.
         public static void EnterHub()
         {
             fade = -FadeTicks;
             enteringDoor = -1;
             Load(Throne, RoomType.Start, false);
             Props.Spawn("throne", G.room.slots[0]);
-            Hud.Banner("왕좌의 방", "왕좌에서 강해지고, 문으로 출정한다");
+            Town.Populate();
+            Hud.Banner("반역자의 마을", "해금하고, 강해지고, 문으로 출정한다");
         }
 
         static void Enter()
@@ -572,6 +573,9 @@ namespace Hell
             if (type == RoomType.Boss) Bosses.Spawn(new Vector2(mid, r.spawn.y));
         }
 
+        /// The fade from black keeps running while a boss entrance holds the rest of the world.
+        internal static void FadeIn() { if (fade < 0) fade++; }
+
         static Vector2 DoorPos(int i) => G.room.exit + Vector2.right * (i * 62);
 
         static bool DoorInReach(Vector2 position)
@@ -610,7 +614,7 @@ namespace Hell
             {
                 r.cleared = true;
                 if (r.type == RoomType.Fight) G.OnRoomClear?.Invoke();
-                else if (G.floor == G.LAST) { G.modal = Modal.Win; return; }
+                else if (r.type == RoomType.Boss && G.floor == G.LAST) { G.modal = Modal.Win; return; }
             }
             if (JetLive)
             {
@@ -634,6 +638,7 @@ namespace Hell
         {
             if (room.type == RoomType.Fight) Enemies.ReinforceMeleeEncounter(room);
             if (G.enemies.Exists(e => !e.dead)) return false;
+            if (room.type == RoomType.Event) return true; // a duel
             if (room.type != RoomType.Fight) return Bosses.Done;
 
             if (room.fightWave == 0)
@@ -721,7 +726,6 @@ namespace Hell
             var r = G.room;
             int theme = Theme;
             float halfWidth = Mathf.Max(G.VW / 2f, Cam.cam.aspect * G.VH / 2) + 10, hx = G.VW / 2 + 10, hy = G.VH / 2 + 10;
-            if (Cam.Spinning) halfWidth = hx = hy = Mathf.Max(halfWidth, 286); // dizzy: the turning view shows its whole diagonal
             if (!DepthScenery.DrawWorld(theme, halfWidth)) Background(theme, halfWidth);
             string sheet = $"tiles_{theme}";
             bool art = Art.Has(sheet);

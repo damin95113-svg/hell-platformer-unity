@@ -3,12 +3,17 @@
 //   The bot run also saves 8 frames, 3 apart, of the first melee hit (<prefix>_ml0..7.png) and of the first active skill (<prefix>_ac0..7.png).
 //   The bot enters the throne room first (<prefix>_hub0.png) and walks out of its door. It saves under its own PlayerPrefs key, wiped at launch unless -qakeep is given (to check that a save survives a restart).
 //   -qafloor 7 = hub still mode: growth bought up to every room stage (<prefix>_hub1..N.png), the growth screen (_grow), a run's start stats, the summary (_sum).
-//   -qafloor 8 = still mode: dizzy + tax curses, prices logged before and after, rift room, one dash, <prefix>_dz0..5.png. -qafloor 9 = rift room still.
+//   -qafloor 8 = still mode: tax curse, prices logged before and after, rift room (<prefix>_tax.png). -qafloor 9 = rift room still.
 //   -qafloor 12 = the three scripted rooms walked by the bot (L<n>_enter, _wave1_NNN, _sealed, _routeNNN, _gate, _wave2_NNN, _clear, _walkNNN, _door, _exitNNN, L1_forge),
 //   then the fast lanes (L1_fastNNN, L2_fastNNN, L2_fastgate). Checks log as "QA melee PASS/FAIL"; a bot fight that times out logs TIMEOUT and removes the rest.
+//   -qafloor 13 = combat feel checks: jump height, aimed melee, shots on the aim line, recovery times, the maul through a dash ("QA melee PASS/FAIL").
+//   -qafloor 14 = item flow checks: gold, E pickups, relic upgrades, boss choice, drops, curses, with stills of the screens.
+//   -qafloor 15 = map and staging checks: 15 rows, Esc back, heal room, the five events, boss entrance, death.
+//   -qafloor 17 = elite rider checks: both attacks, poise, blending, elite rooms, with stills.
+//   -qafloor 16 = town checks: people, unlocks and the pools they gate, blessings, save.
 // WebGL: the same flags as a URL query (index.html?autoshot=web&qafloor=12). Stills are offscreen 960x540 and go to the console as "QA png <file> <base64>"; Application.Quit does nothing there.
 // F9 (debug): panel to jump to any floor or room type.
-// F-keys while playing (debug): F1 blood +100, F2 tarot pick, F3 relic pick, F4 invulnerable, F5 kill all, F6 full heal.
+// F-keys while playing (debug): F1 gold +100, F2 tarot pick, F3 relic pick, F4 invulnerable, F5 kill all, F6 full heal.
 using System.Collections;
 using UnityEngine;
 namespace Hell
@@ -69,12 +74,12 @@ namespace Hell
         {
             if (!panel) return;
             Ui.Begin();
-            GUI.Box(new Rect(8, 90, 420, 128), "디버그 이동 (F9)");
+            GUI.Box(new Rect(8, 90, 420, 158), "디버그 이동 (F9)");
             GUI.Label(new Rect(16, 116, 40, 24), "층");
             for (int i = 1; i <= G.LAST; i++)
                 if (GUI.Button(new Rect(12 + i * 48, 114, 44, 26), i.ToString())) { Go(); G.floor = i; Rooms.StartFloor(); }
             GUI.Label(new Rect(16, 148, 40, 24), "방");
-            for (int i = 0; i <= (int)RoomType.Boss; i++)
+            for (int i = 0; i <= (int)RoomType.Event; i++)
                 if (GUI.Button(new Rect(60 + i % 4 * 90, 146 + i / 4 * 30, 86, 26), RoomInfo.Label((RoomType)i))) { Go(); Rooms.DebugEnter((RoomType)i); }
             GUI.matrix = Matrix4x4.identity;
         }
@@ -84,7 +89,7 @@ namespace Hell
         {
             lastShot = Time.frameCount;
             string path = prefix + "_" + name + ".png";
-            if (qfloor < 10 && !Web) { ScreenCapture.CaptureScreenshot(path); return; }
+            if ((qfloor < 10 || qfloor >= 14) && !Web) { ScreenCapture.CaptureScreenshot(path); return; }
 
             // A test run in an invisible window still renders gameplay into an offscreen target.
             var camera = Cam.cam;
@@ -113,8 +118,7 @@ namespace Hell
         IEnumerator Frames(string name, int n) { for (int i = 0; i < n; i++) { Shot(name + i.ToString("00")); yield return null; } }
         static void Prices() => Debug.Log($"QA shopMul={Items.S.shopMul} rift={Items.RiftCost} altar={Items.AltarCost}");
         IEnumerator Wait(float s) { int n = Mathf.CeilToInt(s * 60); for (int i = 0; i < n; i++) yield return null; }
-        // the bot steers by where it wants to go: undo the reversed-steering curse that Player applies to Inp.x
-        static void Steer(float x) => Inp.x = Items.HasCurse("back") ? -x : x;
+        static void Steer(float x) => Inp.x = x;
         // walk toward the nearest enemy (or right), aim at it, fire, hop and dash now and then
         void Bot()
         {
@@ -483,10 +487,315 @@ namespace Hell
             Application.Quit();
         }
 
+        static float ShotError(Vector2 aim)
+        {
+            float best = 360; foreach (var s in Shots.all) if (!s.dead) best = Mathf.Min(best, Vector2.Angle(s.v, aim));
+            return best;
+        }
+        // seconds between the first two volleys while fire is held
+        float interval;
+        IEnumerator MeasureInterval()
+        {
+            Weapons.Reset(); Shots.Clear(); Inp.bot = () => { Inp.fire = true; G.P.aim = Vector2.right; };
+            float first = -1; int before = 0; interval = -1;
+            for (int i = 0; i < 180 && interval < 0; i++)
+            {
+                yield return null; int n = Shots.all.Count;
+                if (n > before) { if (first < 0) first = G.time; else interval = G.time - first; }
+                before = n;
+            }
+            Inp.bot = null;
+        }
+        IEnumerator CombatFeel()
+        {
+            G.NewRun(); yield return Wait(.6f);
+            god = true; G.enemies.Clear(); Shots.Clear();
+            Inp.bot = () => { Inp.x = 0; };
+            G.P.b.p = new Vector2(150, 16); G.P.b.v = Vector2.zero; yield return Wait(.3f);
+            float y0 = G.P.b.p.y, top = y0; bool press = true;
+            Inp.bot = () => { Inp.x = 0; Inp.jumpHeld = true; if (press) { Inp.jump = true; press = false; } };
+            for (int i = 0; i < 40; i++) { yield return null; top = Mathf.Max(top, G.P.b.p.y); }
+            CheckMelee(top - y0 > 60 && top - y0 < 72, $"jump apex {top - y0:F1} px");
+            yield return Wait(.6f);
+
+            // the F slash only hits what the cursor points at
+            foreach (var d in new[] { Vector2.up, Vector2.right, Vector2.left, new Vector2(1, 1).normalized, new Vector2(-1, 1).normalized })
+            {
+                for (int wrong = 0; wrong < 2; wrong++)
+                {
+                    Melee.Reset(); G.enemies.Clear();
+                    var e = Enemies.Spawn("imp", Vector2.zero); e.hp = e.maxHp = 9999; e.stun = 9; e.flying = true; e.b.p = G.PC + d * 30 - Vector2.up * e.b.h / 2;
+                    var aim = wrong == 1 ? -d : d; bool swing = true;
+                    Inp.bot = () => { G.P.aim = aim; if (swing) { Inp.melee = true; swing = false; } };
+                    yield return Wait(.05f); if (wrong == 0) Shot("slash" + Mathf.RoundToInt(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg));
+                    yield return Wait(.4f);
+                    CheckMelee((e.hp < e.maxHp) == (wrong == 0), $"slash aimed {(wrong == 1 ? "away from" : "at")} a target at {d}");
+                }
+            }
+            G.enemies.Clear();
+
+            foreach (int more in new[] { 0, 1, 2, 3 }) // 1 to 4 crescents
+            {
+                Weapons.Reset(); Shots.Clear(); Items.S.extra = more; var aim = new Vector2(.8f, .6f); bool shoot = true;
+                Inp.bot = () => { G.P.aim = aim; Inp.fire = shoot; shoot = false; };
+                yield return null; yield return null; yield return null;
+                CheckMelee(Shots.all.Count == more + 1 && ShotError(aim) < .5f, $"{Shots.all.Count} crescents, nearest to the aim line {ShotError(aim):F2} deg");
+                if (more == 1) { yield return Wait(.1f); Shot("fan2"); }
+                yield return Wait(.8f);
+            }
+            Items.Rebuild();
+            yield return MeasureInterval(); CheckMelee(interval > .65f && interval < .75f, $"crescent interval {interval:F2} s");
+            Items.Give("relic", "feather", 1); Inp.bot = () => Inp.swap = Items.relicId != "feather"; yield return Wait(.2f); // the first find lands on the bench
+            CheckMelee(Items.relicId == "feather", "feather equipped");
+            yield return MeasureInterval(); CheckMelee(interval > .74f && interval < .83f, $"feather interval {interval:F2} s");
+
+            // the maul: dash in the middle of the wind-up; the blow must still land, after the dash
+            Items.Give("relic", "maul", 1); G.modal = null; Weapons.Reset(); G.enemies.Clear(); G.P.b.p = new Vector2(150, 16); G.P.b.v = Vector2.zero; yield return Wait(.6f);
+            var g = Enemies.Spawn("brute", new Vector2(G.P.b.p.x + 75, 16)); g.hp = g.maxHp = 9999; g.stun = 9;
+            int t = 0; bool early = false;
+            Inp.bot = () => { G.P.aim = Vector2.right; Inp.x = 1; Inp.fire = t < 3; if (t == 6) Inp.dash = true; t++; if (G.P.dashing && g.hp < g.maxHp) early = true; };
+            for (int i = 0; i < 24; i++) { if (i % 3 == 0) Shot("mauldash" + i.ToString("00")); yield return null; }
+            yield return Wait(.2f);
+            CheckMelee(g.hp < g.maxHp && !early, $"maul lands after a dash in its wind-up (hp {g.hp:F0}/{g.maxHp:F0}, during dash {early})");
+            Inp.bot = null; yield return Wait(.2f); Application.Quit();
+        }
+
+        static void Stand(Vector2 p) { G.P.b.p = p; G.P.b.v = Vector2.zero; }
+        IEnumerator PressE() { bool e = true; Inp.bot = () => { Inp.x = 0; Inp.interact = e; e = false; }; yield return Wait(.1f); Inp.bot = null; }
+        IEnumerator ItemFlow()
+        {
+            G.NewRun(); yield return Wait(.6f);
+            god = true; G.enemies.Clear(); Rooms.DebugEnter(RoomType.Start); yield return Wait(.5f);
+            Vector2 home = G.room.slots[0] + Vector2.left * 90; Stand(home); yield return Wait(.3f);
+
+            G.P.blood = 0; Props.Spawn("blood", home + new Vector2(120, 4), null, 5);
+            yield return Wait(1.2f); CheckMelee(G.P.blood == 0, "dropped gold lies still at first");
+            yield return Wait(1.6f); CheckMelee(G.P.blood == 5 && Props.Count("blood") == 0, $"gold comes home by itself ({G.P.blood})");
+
+            Props.Spawn("hell", home, "horn"); yield return Wait(.6f); var lying = Props.At("hell", 0); Stand(lying + Vector2.left * 24); yield return Wait(.6f);
+            CheckMelee((Props.At("hell", 0) - lying).magnitude < 1, "no magnet on items");
+            Stand(lying); yield return Wait(.5f); Shot("item"); yield return null;
+            CheckMelee(Props.Count("hell") == 1 && Items.hells.Count == 0, "touching an item does not take it");
+            yield return PressE(); CheckMelee(Items.hells.Count == 1 && Props.Count("hell") == 0, "E takes the item");
+            Props.Spawn("tarot", home); yield return Wait(.6f); Stand(Props.At("tarot", 0)); yield return Wait(.2f);
+            CheckMelee(G.modal == null, "a tarot pack waits for E"); yield return PressE(); CheckMelee(G.modal == Modal.Pick, "E opens the tarot pack");
+            Items.Choose(0); G.modal = null;
+
+            G.P.blood = 500; Items.OpenTarotPick(true); yield return Wait(.2f); Shot("negative"); yield return null; G.modal = null; Items.pick.Clear();
+            Items.Reset(); Rooms.DebugEnter(RoomType.Rift); yield return Wait(.5f); Stand(G.room.slots[0]); G.P.blood = 120;
+            yield return Wait(.2f); Shot("rift"); yield return null;
+            for (int i = 0, left = 120; i < 3; i++)
+            {
+                left -= new[] { 15, 35, 70 }[i]; bool press = true;
+                Inp.bot = () => { Inp.x = 0; Inp.interactHeld = true; Inp.interact = press; press = false; };
+                for (int k = 0; k < 180 && G.modal == null; k++) yield return null;
+                Inp.bot = null; CheckMelee(G.modal == Modal.Pick && Items.relicUp == i + 2 && G.P.blood == left, $"upgrade {i + 1} always works, {G.P.blood} gold left");
+                Items.Choose(0); yield return Wait(.2f);
+            }
+
+            G.enemies.Clear(); Items.Reset(); Rooms.DebugEnter(RoomType.Fight); yield return Wait(.5f);
+            for (int i = 0; i < 300; i++) { var e = Enemies.Spawn("imp", G.room.spawn); e.Hurt(1e9f, Vector2.zero); }
+            CheckMelee(Props.Count("hell") == 0 && Props.Count("tarot") == 0 && Props.Count("relic") == 0, "300 minions drop no items"); G.enemies.Clear();
+
+            Items.Reset(); G.floor = 2; Rooms.DebugEnter(RoomType.Boss); yield return Wait(.6f); KillAll(); yield return Wait(1.4f);
+            CheckMelee(Props.Count("hell") == 5 && Props.Count("relic") == 0, $"the boss leaves {Props.Count("hell")} items");
+            Stand(Props.At("hell", 1)); yield return Wait(.2f); Shot("choice"); yield return null; yield return PressE();
+            CheckMelee(Items.hells.Count == 1 && Props.Count("hell") == 0, "one is kept, the rest vanish");
+
+            Items.Reset(); float dmg = Items.S.dmg, rate = Items.S.atkSpd; int hp = G.P.maxHp;
+            Items.Give("curse", "crack"); CheckMelee(G.P.maxHp == Mathf.Max(2, hp - 4) && Items.S.dmg > dmg * 1.5f, $"glass heart: souls {hp}->{G.P.maxHp}, attack {dmg:F2}->{Items.S.dmg:F2}");
+            Items.Reset(); Items.Give("curse", "rust"); CheckMelee(Items.S.atkSpd < rate * .8f && Items.S.dmg > dmg * 1.6f, $"rust: rate {rate:F2}->{Items.S.atkSpd:F2}, attack {Items.S.dmg:F2}");
+            Items.Reset(); int price = Items.RiftCost; Items.Give("curse", "tax"); CheckMelee(Items.RiftCost > price && Items.S.bloodMul >= 2, $"tax: upgrade {price}->{Items.RiftCost}, gold x{Items.S.bloodMul}");
+            Items.Reset(); god = false; G.P.inv = 0; G.P.hp = 6; Player.Hurt(1, G.PC); CheckMelee(G.P.hp == 5, "a hit costs half a soul");
+            Items.Give("curse", "thirteen"); G.P.inv = 0; G.P.hp = 6; Player.Hurt(1, G.PC); CheckMelee(G.P.hp == 4, "superstition doubles it"); god = true;
+            Items.Reset(); Items.Give("curse", "prey"); G.floor = 2; Rooms.DebugEnter(RoomType.Fight); yield return Wait(.8f);
+            var elite = G.enemies.Find(e => e.elite); CheckMelee(elite != null, "prey brings an elite");
+            if (elite != null) { G.enemies.RemoveAll(e => e != elite); elite.stun = 2; Stand(elite.b.p + Vector2.left * 40); yield return Wait(.3f); Shot("elite"); yield return null; int had = G.P.blood; elite.Hurt(1e9f, Vector2.zero); yield return Wait(3.5f); CheckMelee(G.P.blood - had >= 10, $"the elite pays {G.P.blood - had} gold"); }
+            Items.Reset(); Items.Give("curse", "grudge"); G.enemies.Clear(); var a = Enemies.Spawn("imp", G.PC + Vector2.right * 60); var b = Enemies.Spawn("brute", G.PC + Vector2.right * 75); b.hp = b.maxHp = 9999; a.Hurt(1e9f, Vector2.zero);
+            CheckMelee(b.hp < b.maxHp, "grudge: the fallen burst and hurt their neighbours");
+            G.enemies.Clear(); Items.Reset(); Weapons.Reset(); Shots.Clear(); Stand(G.room.spawn); Inp.bot = () => { Inp.fire = true; G.P.aim = Vector2.right; };
+            for (int i = 0; i < 90 && !Shots.all.Exists(q => q.friendly); i++) yield return null;
+            Inp.bot = null;
+            var shot = Shots.all.Find(q => q.friendly); CheckMelee(shot != null && Mathf.Abs(shot.dmg / Weapons.Power - .85f) < .01f, $"a ranged shot deals {(shot == null ? 0 : shot.dmg / Weapons.Power):F2} of its old damage");
+            Items.Give("curse", "dark"); Items.Give("curse", "myopia"); Items.Give("hell", "archhorn"); Items.Give("hell", "fallen"); Items.Give("tarot", "star"); G.enemies.Clear();
+            G.modal = Modal.Info; yield return Wait(2.2f); Shot("inventory"); yield return null; yield return null; Application.Quit();
+        }
+
+        IEnumerator EnterEvent(string id) // opens the offer of one event
+        {
+            G.enemies.Clear(); Rooms.DebugEnter(RoomType.Heal); Rooms.DebugEnter(RoomType.Event); Props.DebugEvent(id); Stand(Props.At("event", 0) + Vector2.left * 12);
+            yield return Wait(.6f); Shot("ev_" + id); yield return null; yield return PressE();
+            CheckMelee(G.modal == Modal.Pick && Items.pick.Count > 0, $"event {id} opens {Items.pick.Count} offers"); yield return Wait(.1f); Shot("ev_" + id + "_offer"); yield return null;
+        }
+        IEnumerator TownFlow()
+        {
+            Hub.M.crowns = 0; G.NewRun(true); yield return Wait(.6f); CheckMelee(Props.Count("town") == 3 && !Hub.Known, "three people live in the town"); Shot("town0"); yield return null;
+            bool Pool(bool relic, string id) // can it turn up?
+            {
+                for (int i = 0; i < 400; i++)
+                    if (!relic) { if (Items.RandomHell(2) == id) return true; }
+                    else { Items.OpenRelicPick(); bool hit = Items.pick.Exists(o => o.id == id); G.modal = null; Items.pick.Clear(); if (hit) return true; }
+                return false;
+            }
+            var relics = Items.Codex("relic"); var hells = Items.Codex("hell");
+            CheckMelee(relics.FindAll(Town.Has).Count == 6 && hells.FindAll(Town.Has).Count == 15 && relics.Count == 14 && hells.Count == 23, $"at first {relics.FindAll(Town.Has).Count} of {relics.Count} relics and {hells.FindAll(Town.Has).Count} of {hells.Count} items are open");
+            bool leak = false; foreach (string id in relics) if (!Town.Has(id)) leak |= Pool(true, id); foreach (string id in hells) if (!Town.Has(id)) leak |= Pool(false, id);
+            CheckMelee(!leak, "nothing locked turns up"); CheckMelee(!Town.Unlock("lance"), "no unlock without crowns");
+            Hub.M.crowns = 200;
+            for (int i = 0; i < 3; i++)
+            {
+                Stand(Props.At("town", i)); yield return Wait(.3f); Shot("person" + i); yield return null; yield return PressE();
+                CheckMelee(G.modal == Modal.Town, $"person {i} answers E"); yield return Wait(.1f);
+                if (i == 0) CheckMelee(Town.Unlock("lance") && !Town.Unlock("lance") && Hub.M.crowns == 140, "the smith sells the lance once for 60");
+                if (i == 1) CheckMelee(Town.Unlock("maw") && Hub.M.crowns == 100, "the collector sells the maw for 40");
+                yield return Wait(.8f); Shot("screen" + i); yield return null;
+                if (i == 2) { int c = Hub.M.crowns; CheckMelee(Town.Bless(0) && !Town.Bless(1) && Hub.M.crowns < c, "the priest sells one blessing"); yield return Wait(.8f); Shot("blessed"); yield return null; }
+                G.modal = null; yield return Wait(.1f);
+            }
+            CheckMelee(Pool(true, "lance") && Pool(false, "maw"), "both turn up after the unlock");
+            string bought = Hub.M.bless; int left = Hub.M.crowns; Hub.M = new Hub.Meta(); Hub.Load();
+            CheckMelee(Town.Has("lance") && Town.Has("maw") && !Town.Has("halo") && Hub.M.bless == bought && Hub.M.crowns == left && Hub.Known, "the save keeps unlocks, blessing and crowns");
+            float atk = 0, gold = 0, rate = 0, spd = 0, crit = 0, dash = 0; int hp = 0;
+            foreach (string id in new[] { "", "atk", "gold", "rate", "spd", "crit", "dash", "soul", "tarot" })
+            {
+                Hub.M.bless = id; G.NewRun(); var s = Items.S;
+                if (id == "") { atk = s.dmg; gold = s.bloodMul; rate = s.atkSpd; spd = s.moveSpd; crit = s.crit; dash = s.dashCdMul; hp = G.P.maxHp; continue; }
+                bool ok = id switch { "atk" => s.dmg > atk * 1.15f, "gold" => s.bloodMul > gold * 1.4f, "rate" => s.atkSpd > rate * 1.1f, "spd" => s.moveSpd > spd * 1.1f, "crit" => s.crit > crit + .09f, "dash" => s.dashCdMul < dash * .8f, "soul" => G.P.maxHp == hp + 2 && G.P.hp == G.P.maxHp, _ => Props.Count("tarot") == 1 };
+                CheckMelee(ok && Hub.M.bless == "" && Town.Blessing == id, $"blessing {id} works and is spent");
+            }
+            G.modal = Modal.Info; yield return Wait(.2f); Shot("info"); yield return null; G.NewRun(); CheckMelee(Town.Blessing == null && Props.Count("tarot") == 0, "the next run has no blessing");
+            yield return null; Application.Quit();
+        }
+        IEnumerator MapAndStage()
+        {
+            G.NewRun(); yield return Wait(.4f); god = true;
+            int bad = 0; var seen = new System.Collections.Generic.Dictionary<RoomType, int>();
+            for (int n = 0; n < 300; n++)
+            {
+                G.floor = 1 + n % G.LAST; NodeMap.Generate();
+                for (int r = 0; r < NodeMap.RowCount; r++)
+                    foreach (var node in NodeMap.Row(r))
+                    {
+                        seen.TryGetValue(node.Type, out int c); seen[node.Type] = c + 1;
+                        if (r < NodeMap.RowCount - 1 && node.Next.Count is < 1 or > 2) bad++;
+                        if (r > 0) { bool reached = false; foreach (var q in NodeMap.Row(r - 1)) foreach (var t in q.Next) reached |= t == node; if (!reached) bad++; }
+                        if ((r == NodeMap.RowCount - 1) != (node.Type == RoomType.Boss)) bad++;
+                    }
+            }
+            CheckMelee(bad == 0 && NodeMap.RowCount == 15, $"300 floors of 15 rows are sound ({string.Join(", ", System.Linq.Enumerable.Select(seen, s => s.Key + " " + s.Value))})");
+
+            // the door, the map, Esc back, and in again
+            G.floor = 1; Rooms.StartFloor(); G.enemies.Clear(); Rooms.DebugEnter(RoomType.Heal); yield return Wait(.5f); var room = G.room; Stand(room.exit); yield return Wait(.1f);
+            yield return PressE(); for (int i = 0; i < 60 && G.modal == null; i++) yield return null; CheckMelee(G.modal == Modal.Map, "the door opens the map");
+            NodeMap.Close(); yield return Wait(.5f); CheckMelee(G.modal == null && G.room == room && !Rooms.Leaving, "leaving the map returns to the same room");
+            yield return PressE(); for (int i = 0; i < 60 && G.modal == null; i++) yield return null; CheckMelee(G.modal == Modal.Map, "the door opens the map again"); NodeMap.Close();
+            Rooms.StartFloor(); NodeMap.Show(false); yield return Wait(.5f); Shot("map_low"); yield return null; NodeMap.ScrollTo(9999); yield return Wait(.8f); Shot("map_high"); yield return null; NodeMap.Close(); G.enemies.Clear();
+
+            Rooms.DebugEnter(RoomType.Heal); Stand(G.room.slots[0]); yield return Wait(.6f); Shot("spring"); yield return null;
+            G.P.hp = 1; yield return PressE(); CheckMelee(G.modal == Modal.Pick && Items.pick.Count == 2, "the spring offers souls or gold"); yield return Wait(.1f); Shot("spring_offer"); yield return null;
+            Items.Choose(0); CheckMelee(G.P.hp == 5 && G.modal == null, $"the spring heals two souls ({G.P.hp})"); yield return Wait(.2f);
+            yield return PressE(); CheckMelee(G.modal == null, "the spring works once");
+
+            int max = G.P.maxHp; yield return EnterEvent("devil"); Items.Choose(0); yield return Wait(.7f);
+            CheckMelee(G.P.maxHp == max - 2 && Props.Count("hell") == 1 && Props.Grade("hell") >= 3, $"devil: souls {max}->{G.P.maxHp}, item grade {Props.Grade("hell")}");
+            yield return EnterEvent("devil"); Items.Choose(-1); yield return PressE(); CheckMelee(G.modal == Modal.Pick, "walking away keeps an offer open"); Items.Choose(-1);
+            Items.Reset(); G.P.hp = G.P.maxHp;
+
+            for (int wound = 0; wound < 2; wound++)
+            {
+                yield return EnterEvent("duel"); Items.Choose(0); yield return Wait(.7f);
+                CheckMelee(!G.room.cleared && G.enemies.Count == 1 && G.enemies[0].elite, "the duel locks the door with one elite");
+                if (wound == 0) { Shot("duel"); yield return null; }
+                if (wound == 1) { god = false; G.P.inv = 0; G.P.hp = 6; Player.Hurt(1, G.PC); god = true; }
+                G.enemies[0].Hurt(1e9f, Vector2.zero); yield return Wait(.3f);
+                CheckMelee(G.room.cleared && G.modal == null && Props.Count("hell") == (wound == 0 ? 1 : 0), wound == 0 ? "a clean duel drops an item" : "a wounded duel pays gold only");
+            }
+
+            Items.Give("tarot", "star"); yield return EnterEvent("mirror"); Items.Choose(0); yield return Wait(.2f);
+            CheckMelee(Items.tarotRev.Count == 1 && Items.tarots.Count == 1 && Items.curses.Count == 1, "the mirror turns a card negative and binds its curse"); Items.Reset();
+            int won = 0, lost = 0; god = false;
+            for (int n = 0; n < 40; n++)
+            {
+                Events.Open("vault", G.PC, () => { }); if (n == 0) { G.P.blood = 100; yield return Wait(.1f); }
+                G.P.blood = 100; G.P.hp = 6; G.P.inv = 0; Items.Choose(1);
+                if (G.P.blood == 130 && G.P.hp == 6) won++; else if (G.P.blood == 70 && G.P.hp == 5) lost++;
+            }
+            god = true; CheckMelee(won + lost == 40 && won > 8 && lost > 5, $"vault: {won} wins, {lost} traps"); yield return EnterEvent("vault"); Items.Choose(-1);
+            G.P.hp = 1; yield return EnterEvent("soul"); Items.Choose(0); CheckMelee(G.P.hp == G.P.maxHp, "the lost soul heals fully");
+            yield return EnterEvent("soul"); int purse = G.P.blood; Items.Choose(1); CheckMelee(G.P.blood == purse + 40, "or sells for 40 gold");
+            bool twice = false; string prev = null; for (int n = 0; n < 300; n++) { string ev = Events.Next(); twice |= ev == prev; prev = ev; } CheckMelee(!twice, "no event comes twice in a row");
+
+            G.floor = 2; Rooms.DebugEnter(RoomType.Boss); var boss = G.enemies[0]; Vector2 stood = boss.b.p;
+            for (int i = 0; i < 4; i++) { yield return Wait(i == 0 ? .35f : .4f); Shot("intro" + i); yield return null; }
+            CheckMelee(Bosses.Intro && (boss.b.p - stood).magnitude < 1, "the boss waits during its entrance");
+            yield return Wait(1.6f); CheckMelee(!Bosses.Intro && Mathf.Approximately(Cam.cam.orthographicSize, G.VH / 2f), "the entrance ends and the view is back");
+            Rooms.DebugEnter(RoomType.Boss); yield return Wait(1f); yield return PressE(); yield return Wait(.6f); CheckMelee(!Bosses.Intro, "E skips the entrance");
+            Shot("boss"); yield return null;
+
+            god = false; G.enemies.Clear(); Items.Reset(); G.floor = 1; Rooms.DebugEnter(RoomType.Fight); yield return Wait(1.2f);
+            G.P.inv = 0; G.P.hp = 1; float died = Time.time; Player.Hurt(1, G.PC + Vector2.right * 10);
+            CheckMelee(G.P.dead, "the last hit kills"); for (int i = 0; G.modal != Modal.Dead && i < 400; i++) { if (i % 35 == 10) Shot("death" + i / 35); yield return null; }
+            float beat = Time.time - died; CheckMelee(G.modal == Modal.Dead && beat > 2 && beat < 3.2f, $"death plays in slow motion ({beat:F1} s)");
+            yield return Wait(2.5f); Shot("ending"); yield return null; G.NewRun(); yield return Wait(.2f); CheckMelee(Mathf.Approximately(Cam.cam.orthographicSize, G.VH / 2f), "a new run starts with the normal view"); yield return null; Application.Quit();
+        }
+
+        // One attack from start to finish with a still whenever the pose changes.
+        IEnumerator RiderAttack(string name, float gap, bool dodge)
+        {
+            G.enemies.Clear(); G.P.hp = G.P.maxHp; float y = G.room.spawn.y, x = G.room.PxW / 2f;
+            var e = Enemies.SpawnElite(Rider.Kind, new Vector2(x - 60, y), 1); e.face = 1; Stand(new Vector2(x - 60 + gap, y));
+            yield return Wait(.6f); e.f[0] = 0; god = false; G.P.inv = 0; int hp = G.P.hp; string last = "", path = ""; int n = 0, snaps = 0; bool dodged = false;
+            for (int i = 0; i < 260; i++)
+            {
+                string now = Rider.Frame(e);
+                if (now != last)
+                {
+                    if (last != "" && !(now.StartsWith("rider_move") && last.StartsWith("rider_move")) && !(now.StartsWith("rider_idle") && last.StartsWith("rider_idle")) && !Rider.Blending(e)) snaps++;
+                    if (e.state > 0 || n > 0) { path += now.Replace("rider_", "") + " "; if (n < 14) Shot(name + n.ToString("00")); n++; }
+                    last = now;
+                }
+                if (dodge && e.state == 1 && e.st > .5f && !dodged) { dodged = true; Stand(new Vector2(e.b.p.x - e.face * 70, y)); }
+                if (n > 4 && e.state == 0) break;
+                yield return null;
+            }
+            god = true; CheckMelee(snaps == 0, name + " poses all blend: " + path);
+            CheckMelee(dodge ? G.P.hp == hp : G.P.hp < hp, name + (dodge ? " can be dodged" : " hurts") + $" ({hp}->{G.P.hp})");
+            CheckMelee(e.state == 0, name + " returns to walking");
+        }
+
+        IEnumerator RiderFlow()
+        {
+            G.NewRun(); god = true; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
+            foreach (var (sheet, count) in new[] { ("rider_move", 6), ("rider_idle", 2), ("rider_axe", 6), ("rider_charge", 5) }) CheckMelee(Draw.Has(sheet) && Draw.Frames(sheet) == count, $"{sheet} has {count} frames");
+            float y = G.room.spawn.y; var e = Enemies.SpawnElite(Rider.Kind, new Vector2(90, y), 1); e.f[0] = 99; Stand(new Vector2(330, y)); yield return Wait(1.2f);
+            for (int i = 0; i < 12; i++) { Shot("walk" + i.ToString("00")); yield return Wait(.125f); }
+            yield return RiderAttack("axe", 40, false); yield return RiderAttack("axemiss", 40, true);
+            yield return RiderAttack("charge", 130, false); yield return RiderAttack("chargemiss", 130, true);
+            G.enemies.Clear(); e = Enemies.SpawnElite(Rider.Kind, new Vector2(200, y), 1); Stand(new Vector2(235, y)); yield return Wait(.6f); e.f[0] = 0;
+            for (int i = 0; i < 60 && e.state != 1; i++) yield return null; e.Hurt(1, Vector2.right); yield return null; CheckMelee(e.state == 1, "a hit does not break the wind-up");
+            int gold = Props.Count("blood") + Props.Count("gold"); e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the rider can be killed"); yield return Wait(.3f);
+            int good = 0, stuck = 0, tries = 0;
+            for (int f = 1; f <= 6; f++) for (int k = 0; k < 4; k++)
+            {
+                G.floor = f; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); tries++;
+                Enemies.SpawnWave(G.room, true, true); var r = G.enemies.Find(q => q.kind == Rider.Kind); if (r == null) continue; good++;
+                r.f[0] = 99; var body = r.R; for (float px = body.xMin + 1; px < body.xMax; px += 6) for (float py = body.yMin + 2; py < body.yMax; py += 6) if (G.room.Solid(new Vector2(px, py))) { stuck++; px = 1e9f; break; }
+            }
+            CheckMelee(good == tries, $"every elite second wave brings a rider ({good}/{tries})"); CheckMelee(stuck == 0, $"no rider starts inside a wall ({stuck})");
+            G.floor = 3; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, true, true); var boss = G.enemies.Find(q => q.kind == Rider.Kind);
+            if (boss != null) { Stand(boss.b.p + Vector2.left * 60); yield return Wait(1f); Shot("room"); yield return null; }
+            yield return null; Application.Quit();
+        }
+
         IEnumerator Run()
         {
             if (qfloor == 11) { yield return DepthPrototype(); yield break; }
             if (qfloor == 10) { yield return MeleePrototype(); yield break; }
+            if (qfloor == 17) { yield return RiderFlow(); yield break; }
+            if (qfloor == 16) { yield return TownFlow(); yield break; }
+            if (qfloor == 15) { yield return MapAndStage(); yield break; }
+            if (qfloor == 14) { yield return ItemFlow(); yield break; }
+            if (qfloor == 13) { yield return CombatFeel(); yield break; }
             if (qfloor == 12) { yield return LevelWalkthrough(); yield break; }
             yield return Wait(.5f); Shot("title"); yield return null;
             G.NewRun(true); yield return Wait(.6f); HubLog("enter"); Shot("hub0"); yield return null;
@@ -504,11 +813,10 @@ namespace Hell
             panel = true; yield return null; Shot("debug"); yield return null; panel = false;
             Items.OpenRelicPick(); yield return null; yield return null; Shot("grade"); yield return null; Items.Choose(0); yield return null;
             if (qfloor == 9) { Rooms.DebugEnter(RoomType.Rift); yield return Wait(1f); Shot("rift"); yield return null; Application.Quit(); yield break; } // -qafloor 9 = rift room still
-            if (qfloor == 8) // curse still: prices with the tax curse, then the dizzy spin over one dash
+            if (qfloor == 8) // curse still: prices with the tax curse
             {
-                Prices(); Items.Give("curse", "dizzy"); Items.Give("curse", "tax"); Prices();
-                Rooms.DebugEnter(RoomType.Rift); yield return Wait(1f); Inp.dash = true; yield return null;
-                for (int i = 0; i < 6; i++) { Shot("dz" + i); yield return Wait(4f / 60); }
+                Prices(); Items.Give("curse", "tax"); Prices();
+                Rooms.DebugEnter(RoomType.Rift); yield return Wait(1f); Shot("tax"); yield return null;
                 Application.Quit(); yield break;
             }
             Actives.Equip("hellfire"); // so the bot has an active to fire for the ac burst

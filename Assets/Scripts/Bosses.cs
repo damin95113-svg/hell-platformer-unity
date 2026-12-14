@@ -70,6 +70,14 @@ namespace Hell
         static readonly List<Enemy> minions = new();
         static readonly List<Beam> beams = new();
         static Enemy cur; static bool done = true;
+        const float INTRO = 2.6f, INTRO_OUT = .45f, INTRO_ZOOM = 1.7f; // the entrance: length, the way back to the player, how close the camera comes
+        static float intro; static Enemy star;
+        /// True while the camera presents a boss; nothing else moves.
+        public static bool Intro => intro > 0;
+        /// 0-1: how far the presentation is in. Read by Hud for the name card.
+        public static float IntroK { get; private set; }
+        public static string IntroName { get; private set; }
+        public static string IntroSub { get; private set; }
         static float floorY, L, R, top;        // arena, read from the room at spawn
 
         /// True once the floor's boss fight is completely over (floor 6: after the angel dies).
@@ -80,8 +88,22 @@ namespace Hell
         public static void Init()
         {
             G.OnNewRun += () => { pool.Clear(); pool.AddRange(SOL); cur = null; done = true; };
-            G.OnRoomEnter += () => { beams.Clear(); minions.Clear(); cur = null; };
+            G.OnRoomEnter += () => { beams.Clear(); minions.Clear(); cur = null; intro = IntroK = 0; };
             G.OnKill += OnKill; G.OnHit += OnHit;
+        }
+
+        static void Present(Enemy e, string sub) { star = e; IntroName = e.name; IntroSub = sub; intro = INTRO; IntroK = 0; }
+        /// One tick of the entrance; false when none is running. Jump, E or a click skips to the end.
+        public static bool IntroTick()
+        {
+            if (intro <= 0) return false;
+            float t = INTRO - intro;
+            if (t > .8f && intro > INTRO_OUT && (Inp.jump || Inp.interact || Inp.fireDown)) intro = INTRO_OUT;
+            intro = star.dead ? 0 : intro - G.DT;
+            star.t += G.DT;
+            IntroK = Mathf.SmoothStep(0, 1, Mathf.Min((t - .2f) / .6f, intro / INTRO_OUT));
+            Cam.Focus(star.C, IntroK, INTRO_ZOOM);
+            return true;
         }
 
         /// Spawns the boss of G.floor at feet: floors 1-5 a random Solomon demon not yet met this run, floor 6 Belial then the fallen angel.
@@ -91,7 +113,7 @@ namespace Hell
             string id = "belial";
             if (G.floor < G.LAST) { if (pool.Count == 0) pool.AddRange(SOL); id = G.Pick(pool); pool.Remove(id); }
             var e = Make(id, new Vector2(X(feet.x), floorY));
-            var d = ((B)e.data).d; Hud.Banner(d.name, d.sub);
+            Present(e, ((B)e.data).d.sub);
             return e;
         }
 
@@ -170,7 +192,7 @@ namespace Hell
         {
             if (e != cur) return;
             cur = null; done = true; EndFight(e.C);
-            if (G.floor < G.LAST) Props.Spawn("relic", new Vector2(X(e.b.p.x), floorY));
+            if (G.floor < G.LAST) Props.SpawnChoice(new Vector2(e.b.p.x, floorY), L, R);
         }
         // Belial must not leave the enemy list (nothing else ticks us), so his fatal hit is caught here: he stays at 1 hp,
         // plays a short fall, then spawns the angel from his own tick.
@@ -191,7 +213,7 @@ namespace Hell
             if (s.dying > 0) return;
             e.dead = true;
             var a = Make("angel", new Vector2((L + R) / 2, floorY)); a.st = 1.8f;
-            Hud.Banner("상인이 후드를 벗었다", "타락천사");
+            Present(a, "상인이 후드를 벗었다");
             Hud.Toast("상인: 수고했어, 꼬마 악마. 왕좌는 내가 가져갈게.");
             Cam.Shake(6); Fx.Burst(a.C, HOLY, 40, 220, .8f, 3);
         }

@@ -2,7 +2,7 @@
 // the Stats rebuild, the pick modal data and the broker's stock. Ported from card-dungeon-unity Relics.cs / ItemCards.cs / Rift.cs
 // (plan v1 numbers kept). Weapons.cs reads Items.S and the helpers here to fire.
 // Icon frames: icon_relic = RELICS order, icon_hell = HELL order,
-// icon_curse = CURSES order: rust, shackle, hwing, crack, myopia, leak, tax, back, dizzy, shaky, dark, thirteen, grudge, prey, fly
+// icon_curse = the frame column of CURSES
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,7 +21,7 @@ namespace Hell
     public class Option
     {
         public string kind;            // "tarot" | "relic" | "hell" | "rift" | "shop" | "active"
-        public string id, name, desc, curse; // curse = name of the curse that comes with it, or null
+        public string id, name, desc, curse, gain; // curse = name and price of the curse that comes with a card, gain = what that curse pays; or null
         public string sheet; public int frame; // icon (may be missing)
         public int grade;              // 1-4 = 일반/희귀/영웅/전설 (0 = no grade)
         public bool reversed;          // tarot only: reversed card (draw the cursed card face)
@@ -38,6 +38,7 @@ namespace Hell
         // the benched relic (Q swaps it with the active one); benchId null = empty slot
         public static string benchId; public static int benchUp = 1, benchLv = 1; public static readonly List<string> benchMods = new();
         public const float SWAP_CD = 1; public static float swapCd;               // seconds left before Q works again
+        public static int soulDebt;                                              // whole souls sold to the devil this run (Events)
         public static int shards;                                                 // 조각: second currency from passed / replaced relics, spent at the statue (OpenForge)
         public static readonly List<string> tarots = new(), hells = new(), curses = new(); // owned ids (duplicates = stacks)
         public static readonly List<string> tarotRev = new();                     // the reversed copies (also listed in tarots)
@@ -53,7 +54,7 @@ namespace Hell
         // kind for the tarot translation table (shot / laser / zone / melee), sheet of its shots
         public static readonly (string id, string n, string s, string d, float cd, float dm, string col, string kind, string sheet)[] RELICS =
         {
-            ("light", "금빛 초승달", "탄막", "금빛 초승달 칼날을 탄막으로 던진다", 1f, 1f, "#ffd23f", "shot", "shot_moon"),
+            ("light", "금빛 초승달", "탄막", "금빛 초승달 칼날을 탄막으로 던진다", 1.2f, 1f, "#ffd23f", "shot", "shot_moon"),
             ("feather", "세라핌의 깃털", "산탄", "빛 깃털 다섯 개를 부채꼴로 흩뿌린다", 1.35f, .5f, "#fff2b0", "shot", "shot_feather"),
             ("halo", "천사의 고리", "레이저", "조준한 방향을 꿰뚫는 레이저", 1.2f, 1f, "#9be7ff", "laser", "shot_card"),
             ("lance", "롱기누스의 창", "저격", "느리지만 무겁게 꿰뚫는 창", 1.7f, 2.4f, "#ffd166", "shot", "shot_lance"),
@@ -81,13 +82,13 @@ namespace Hell
         // number card (reversed = +1 instead of x1.5), the fixed curse of its reversed copy
         static readonly (string id, string n, string cls, int cap, bool num, string curse)[] TAROT =
         {
-            ("fool", "바보", "특수", 2, false, "leak"), ("magician", "마법사", "형태", 3, false, "shackle"), ("priestess", "여사제", "적중", 1, false, "dark"),
+            ("fool", "바보", "특수", 2, false, "tax"), ("magician", "마법사", "형태", 3, false, "rust"), ("priestess", "여사제", "적중", 1, false, "dark"),
             ("empress", "여황제", "처치", 2, false, "grudge"), ("emperor", "황제", "수", 3, true, "tax"), ("hierophant", "교황", "적중", 2, false, "thirteen"),
-            ("lovers", "연인", "궤적", 2, false, "back"), ("chariot", "전차", "기동", 1, false, "shackle"), ("strength", "힘", "적중", 1, false, "hwing"),
-            ("hermit", "은둔자", "궤적", 2, false, "shaky"), ("wheel", "운명의 수레바퀴", "특수", 1, false, "dizzy"), ("justice", "정의", "방어", 1, false, "crack"),
-            ("hanged", "매달린 남자", "조건", 1, false, "hwing"), ("death", "죽음", "적중", 3, false, "crack"), ("temperance", "절제", "회복", 1, false, "leak"),
+            ("lovers", "연인", "궤적", 2, false, "myopia"), ("chariot", "전차", "기동", 1, false, "thirteen"), ("strength", "힘", "적중", 1, false, "rust"),
+            ("hermit", "은둔자", "궤적", 2, false, "dark"), ("wheel", "운명의 수레바퀴", "특수", 1, false, "prey"), ("justice", "정의", "방어", 1, false, "crack"),
+            ("hanged", "매달린 남자", "조건", 1, false, "rust"), ("death", "죽음", "적중", 3, false, "crack"), ("temperance", "절제", "회복", 1, false, "tax"),
             ("devil", "악마", "저주", 1, false, "prey"), ("tower", "탑", "주기", 2, false, "grudge"), ("star", "별", "수", 3, true, "myopia"),
-            ("moon", "달", "수", 2, true, "dark"), ("sun", "태양", "적중", 2, false, "rust"), ("judgement", "심판", "수", 1, true, "back"), ("world", "세계", "적중", 1, false, "rust"),
+            ("moon", "달", "수", 2, true, "dark"), ("sun", "태양", "적중", 2, false, "grudge"), ("judgement", "심판", "수", 1, true, "myopia"), ("world", "세계", "적중", 1, false, "crack"),
         };
         static readonly Dictionary<string, int> TI = Map(TAROT, t => t.id);
         /// Row of a tarot id (= its cell in the card atlas), or -1.
@@ -144,7 +145,7 @@ namespace Hell
             ("wing", "그을린 날개", "탄속 +25%, 탄 크기 +5%", 0, false, a => { a.shot += .25f; a.size += .05f; }),
             ("fang", "독사의 송곳니", "치명타 +8%", 0, false, a => a.crit += .08f),
             ("tail", "임프의 꼬리", "구르기 쿨 -15%", 0, false, a => a.roll += .15f),
-            ("pouch", "말라붙은 피주머니", "피 획득 +30%", 0, false, a => a.blood += .3f),
+            ("pouch", "해진 금화 주머니", "골드 획득 +30%", 0, false, a => a.blood += .3f),
             ("lamp", "영혼 등잔", "영혼 드랍 확률 2배", 0, false, a => a.s.soulDropMul *= 2),
             ("leash", "지옥견의 목줄", "최대 영혼 +1칸, 1칸 회복", 1, false, null),
             ("chalice", "피의 성배", "영혼 절반 이하일 때 피해 +45%", 1, true, null),
@@ -156,10 +157,10 @@ namespace Hell
             ("hourglass", "깨진 모래시계", "방에 들어가면 4초 동안 공격 속도 +50%", 1, true, null),
             ("archhorn", "대악마의 뿔", "공격력 +40%, 최대 영혼 -1칸", 3, true, a => a.atk += .4f),
             ("crown", "죄인의 왕관", "저주 하나당 공격력 +15%, 공격 속도 +5%", 3, true, a => { a.atk += .15f * a.nc; a.rate += .05f * a.nc; }),
-            ("maw", "탐욕의 아귀", "가진 피 10개당 공격력 +2%", 2, true, a => a.atk += Mathf.Min(.3f, .02f * (G.P.blood / 10))),
-            ("fallen", "타락한 후광", "천계 균열 성공률 +15%, 천벌 없음", 2, true, null),
+            ("maw", "탐욕의 아귀", "가진 골드 10개당 공격력 +2%", 2, true, a => a.atk += Mathf.Min(.3f, .02f * (G.P.blood / 10))),
+            ("fallen", "타락한 후광", "성물 강화 비용 -30%", 2, true, null),
             ("heart", "지옥불 심장", "영혼 1칸 이하일 때 화상 공격, 무적 시간 2배", 3, true, a => { if (G.P.hp <= 2) a.s.invMul *= 2; }),
-            ("receipt", "브로커의 영수증", "상인 제단 균열 비용 -30%", 2, true, a => a.s.shopMul *= .7f),
+            ("receipt", "브로커의 영수증", "상점·제단·강화 비용 -30%", 2, true, a => a.s.shopMul *= .7f),
         };
         static readonly Dictionary<string, int> HI = Map(HELL, h => h.id);
         // grades 1-4, shared by relics (= relicUp) and hell items (= tier + 1): name, colour, shards for a passed / replaced relic, shop price factor
@@ -183,14 +184,18 @@ namespace Hell
             for (int i = 0; i < 3; i++) { x -= GRADE_ODDS[src, band, i]; if (x < 0) break; g++; }
             return g;
         }
-        // curses (3 slots, the oldest is pushed out): id, name, description, stat change (null = read where it acts, HasCurse)
-        static readonly (string id, string n, string d, Action<Acc> f)[] CURSES =
+        // curses (3 slots, the oldest is pushed out): a price and what it pays, always together. id, name, price, gain, icon_curse frame,
+        // stat change (null = read where it acts, HasCurse). High risk, high return: none of them touches the controls.
+        static readonly (string id, string n, string cost, string gain, int icon, Action<Acc> f)[] CURSES =
         {
-            ("rust", "녹슨 뿔", "공격력 -20%", a => a.atk -= .2f), ("shackle", "납 족쇄", "이동 속도 -20%", a => a.spd -= .2f), ("hwing", "무거운 날개", "공격 속도 -15%", a => a.rate -= .15f),
-            ("crack", "금 간 그릇", "최대 영혼 -1칸", null), ("myopia", "근시", "사거리 -30%", a => a.range -= .3f), ("leak", "새는 피주머니", "피 획득 -50%", a => a.blood -= .5f),
-            ("tax", "탐욕세", "상인 제단 균열 비용 +30%", a => a.s.shopMul *= 1.3f), ("back", "거꾸로 걷기", "이동 방향이 반대가 된다", null), ("dizzy", "멀미", "구르면 화면이 한 바퀴 돈다", null),
-            ("shaky", "떨리는 손", "조준이 흔들린다", null), ("dark", "어둠 시야", "화면 가장자리가 어두워진다", null), ("thirteen", "미신", "13번째 공격은 피해가 없다", null),
-            ("grudge", "원한", "쓰러진 적이 가끔 탄을 남긴다", null), ("prey", "사냥감", "층마다 엘리트가 하나 더 나온다", null), ("fly", "똥파리", "효과 없이 저주 칸만 차지한다", null),
+            ("crack", "유리 심장", "최대 영혼 -2칸", "공격력 +70%", 3, a => a.atk += .7f),
+            ("rust", "녹슨 뿔", "공격 속도 -30%", "한 방 피해 +90%", 0, a => { a.rate -= .3f; a.atk += .9f; }),
+            ("myopia", "근시", "사거리 -40%", "피해 +60%", 4, a => { a.range -= .4f; a.atk += .6f; }),
+            ("tax", "탐욕세", "상점·제단·강화 비용 +50%", "골드 획득 +100%", 6, a => { a.s.shopMul *= 1.5f; a.blood += 1; }),
+            ("prey", "사냥감", "전투방마다 정예 +1", "정예가 골드 10개를 떨군다", 13, null),
+            ("grudge", "원한", "쓰러진 적이 탄을 남긴다", "쓰러진 적이 폭발한다", 12, null),
+            ("dark", "어둠 시야", "시야가 좁아진다", "치명타 +25%", 10, a => a.crit += .25f),
+            ("thirteen", "미신", "받는 피해 2배", "이동·공격 속도 +35%", 11, a => { a.spd += .35f; a.rate += .35f; }),
         };
         static readonly Dictionary<string, int> CI = Map(CURSES, c => c.id);
         public const int CURSE_MAX = 3;
@@ -200,14 +205,12 @@ namespace Hell
 
         // rift (Rift.cs): index = current stage - 1. rel null = common boost, otherwise only for that relic.
         static readonly int[] RIFT_COST = { 15, 35, 70 };
-        static readonly float[] RIFT_SUCCESS = { .70f, .40f, .10f }, RIFT_SMITE = { .05f, .10f, .15f };
         static int RiftI => Mathf.Clamp(relicUp, 1, 3) - 1;
-        /// A blood price after the shop multiplier (broker, altar and rift all pay through this).
+        /// A gold price after the shop multiplier (broker, altar and rift all pay through this).
         static int Price(float b) => Mathf.CeilToInt(b * S.shopMul);
-        public static int RiftCost => Price(RIFT_COST[RiftI]);
+        /// Raising the relic never fails; only the price climbs with every stage.
+        public static int RiftCost => Price(RIFT_COST[RiftI] * (HasHell("fallen") ? .7f : 1));
         public static int AltarCost => Price(20); // BloodAltar.cs
-        public static float RiftRate => Mathf.Min(1, RIFT_SUCCESS[RiftI] + (HasHell("fallen") ? .15f : 0));
-        public static float RiftSmite => HasHell("fallen") ? 0 : RIFT_SMITE[RiftI]; // on a failed try: chance of losing half a soul
         // id, name, relic (null = common), stat change (null = read where it acts, Weapons: HasMod)
         static readonly (string id, string n, string rel, Action<Acc> f)[] RELIC_MODS =
         {
@@ -237,7 +240,7 @@ namespace Hell
         public static void Reset()
         {
             relicId = "light"; relicUp = relicLv = 1; relicMods.Clear(); saved.Clear();
-            benchId = null; benchUp = benchLv = 1; benchMods.Clear(); swapCd = 0; shards = 0; shardPaid.Clear(); Actives.Reset();
+            benchId = null; benchUp = benchLv = 1; benchMods.Clear(); swapCd = 0; shards = soulDebt = 0; shardPaid.Clear(); Actives.Reset();
             tarots.Clear(); tarotRev.Clear(); hells.Clear(); curses.Clear(); pick.Clear(); shop = null; atShop = false; Rebuild();
             Debug.Assert(benchId == null && relicId == "light" && Actives.id == null, "Items.Reset: run must start with the light active, an empty bench and no active skill");
         }
@@ -279,13 +282,22 @@ namespace Hell
             foreach (var id in relicMods) { int i = Ix(MI, id); if (i >= 0) RELIC_MODS[i].f?.Invoke(a); }
             // permanent growth from the hub (Hub.UPS) feeds the same sums and caps
             a.atk += .15f * Hub.Lv("dmg"); a.rate += .1f * Hub.Lv("rate"); a.roll += .12f * Hub.Lv("dash"); s.shopMul *= 1 - .1f * Hub.Lv("deal");
+            switch (Town.Blessing) // one run only
+            {
+                case "atk": a.atk += .2f; break;
+                case "gold": a.blood += .5f; break;
+                case "rate": a.rate += .15f; break;
+                case "spd": a.spd += .15f; break;
+                case "crit": a.crit += .1f; break;
+                case "dash": a.roll += .25f; break;
+            }
             // caps: rate +100%, speed +50%, crit 50%, dash cooldown -50%
             s.atkSpd *= 1 + Mathf.Clamp(a.rate, -.8f, 1f); s.moveSpd *= 1 + Mathf.Clamp(a.spd, -.8f, .5f); s.range *= 1 + Mathf.Max(-.8f, a.range);
             s.shotSpd *= 1 + Mathf.Max(-.8f, a.shot); s.size *= 1 + Mathf.Max(-.5f, a.size); s.crit = Mathf.Min(.5f, s.crit + a.crit);
             s.dashCdMul *= 1 - Mathf.Min(.5f, a.roll); s.bloodMul *= Mathf.Max(0, 1 + a.blood);
             s.dmg = Mathf.Max(.1f, 1 + a.atk) * (1 + .3f * (relicLv - 1)) * a.dmgMul; // attack = 80 x this x the relic's multiplier (Weapons)
             S = s;
-            G.P.maxHp = Mathf.Max(2, 6 + 2 * Hub.Lv("hp") + 2 * hells.Count(h => h == "leash") - (HasHell("archhorn") ? 2 : 0) - (HasCurse("crack") ? 2 : 0));
+            G.P.maxHp = Mathf.Max(2, 6 + 2 * Hub.Lv("hp") + (Town.Blessing == "soul" ? 2 : 0) + 2 * hells.Count(h => h == "leash") - (HasHell("archhorn") ? 2 : 0) - (HasCurse("crack") ? 4 : 0) - 2 * soulDebt);
             if (G.P.hp > G.P.maxHp) G.P.hp = G.P.maxHp;
             key = (G.P.hp, G.P.blood / 10, relicUp, G.P.maxHp);
         }
@@ -307,26 +319,40 @@ namespace Hell
                     if (id == null) { var ok = TAROT.Where(t => Own(t.id) < Cap(t.id)).ToArray(); id = G.Pick(ok.Length > 0 ? ok : TAROT).id; }
                     TakeTarot(id, false); break;
                 case "relic":
-                    if (id == null) { var ok = RELICS.Where(r => r.id != relicId && r.id != benchId).ToArray(); id = G.Pick(ok).id; }
+                    if (id == null) { var ok = RELICS.Where(r => Town.Has(r.id) && r.id != relicId && r.id != benchId).ToArray(); id = G.Pick(ok).id; }
                     Swap(id, grade > 0 ? grade : RollGrade()); break;
                 case "curse": BindCurse(id ?? RollCurse()); break;
                 case "active": Actives.Equip(id ?? Actives.RandomId(Actives.id)); break;
             }
         }
-        /// Grade rolled by RollGrade (floor table). Unique items never repeat.
-        public static string RandomHell()
+        /// Grade rolled by RollGrade (floor table, src as there). Unique items never repeat; ids in `not` are skipped, min = lowest grade.
+        public static string RandomHell(int src = 0, List<string> not = null, int min = 1)
         {
-            int tier = RollGrade() - 1;
-            var pool = HELL.Where(h => h.tier == tier && (!h.u || !HasHell(h.id))).ToArray();
-            if (pool.Length == 0) pool = HELL.Where(h => !h.u || !HasHell(h.id)).ToArray();
+            int tier = Mathf.Max(RollGrade(src), min) - 1;
+            bool Ok(string id, bool unique) => Town.Has(id) && (!unique || !HasHell(id)) && (not == null || !not.Contains(id));
+            var pool = HELL.Where(h => h.tier == tier && Ok(h.id, h.u)).ToArray();
+            if (pool.Length == 0) pool = HELL.Where(h => h.tier >= min - 1 && Ok(h.id, h.u)).ToArray();
+            if (pool.Length == 0) pool = HELL.Where(h => Ok(h.id, h.u)).ToArray();
             return G.Pick(pool).id;
         }
+        /// True if an item of at least this grade can still turn up.
+        public static bool HellLeft(int min) => HELL.Any(h => h.tier >= min - 1 && Town.Has(h.id) && (!h.u || !HasHell(h.id)));
+        /// Every id of a kind ("relic" | "hell"), in codex order.
+        public static List<string> Codex(string kind) => kind == "relic" ? RELICS.Select(r => r.id).ToList() : HELL.OrderBy(h => h.tier).Select(h => h.id).ToList();
+        public static string HellName(string id) => HELL[HI[id]].n;
+        /// n different items at boss odds.
+        public static List<string> BossRewards(int n)
+        {
+            var ids = new List<string>(); for (int i = 0; i < n; i++) ids.Add(RandomHell(2, ids));
+            return ids;
+        }
         static string RollCurse() { var cs = CURSES.Where(c => !HasCurse(c.id)).ToArray(); if (cs.Length == 0) cs = CURSES; return G.Pick(cs).id; }
-        static (string id, string n, string d, Action<Acc> f) Curse(string id) => CURSES[Mathf.Max(0, Ix(CI, id))];
+        static (string id, string n, string cost, string gain, int icon, Action<Acc> f) Curse(string id) => CURSES[Mathf.Max(0, Ix(CI, id))];
         static void BindCurse(string id)
         {
+            if (HasCurse(id)) return;
             if (curses.Count >= CURSE_MAX) curses.RemoveAt(0); // the oldest curse is pushed out
-            curses.Add(id); Rebuild(); Hud.Toast("저주 · " + Curse(id).n + " · " + Curse(id).d);
+            curses.Add(id); Rebuild(); var c = Curse(id); Hud.Toast(c.n + " · " + c.cost + " / " + c.gain);
         }
         static void TakeTarot(string id, bool rev)
         {
@@ -395,10 +421,23 @@ namespace Hell
             {
                 string d = TarotDesc(t.id);
                 if (i >= rev) return new Option { kind = "tarot", id = t.id, name = t.n, desc = d, take = () => TakeTarot(t.id, false) };
-                var c = Curse(G.Chance(.05f) ? "fly" : t.curse);
-                return new Option { kind = "tarot", id = t.id, name = t.n + " 역방향", desc = d + ", 효과 1.5배, 저주 " + c.n + " (" + c.d + ")", curse = c.n, reversed = true, take = () => { TakeTarot(t.id, true); BindCurse(c.id); } };
+                var c = Curse(HasCurse(t.curse) ? RollCurse() : t.curse); // a curse already carried would be a free ride
+                return new Option { kind = "tarot", id = t.id, name = t.n, desc = d + " (효과 1.5배)", curse = c.n + " · " + c.cost, gain = c.gain, reversed = true, take = () => { TakeTarot(t.id, true); BindCurse(c.id); } };
             }).ToList(); opts = G.Shuffled(opts).ToList();
-            Open(cursed ? "저주받은 타로 · 한 장은 가져가야 한다" : "타로를 한 장 고른다", opts, cursed);
+            Open(cursed ? "네거티브 카드 · 한 장은 가져가야 한다" : "타로를 한 장 고른다", opts, cursed);
+        }
+        /// An offer built elsewhere (Events); the player may walk away from it.
+        internal static void OpenChoice(string title, List<Option> opts) => Open(title, opts, false);
+        /// Owned tarot cards that still have an upright copy (the fool does nothing once taken).
+        internal static IEnumerable<string> MirrorCards => tarots.Distinct().Where(id => id != "fool" && Own(id) > tarotRev.Count(q => q == id));
+        /// The cursed mirror: one owned card turns negative, with its effect x1.5 and its curse. done runs when a card is chosen.
+        public static void OpenMirror(Action done)
+        {
+            Open("저주의 거울 · 뒤집을 카드를 고른다", G.Shuffled(MirrorCards).Take(3).Select(id =>
+            {
+                var t = Tarot(id); var c = Curse(HasCurse(t.curse) ? RollCurse() : t.curse);
+                return new Option { kind = "tarot", id = id, name = t.n, desc = TarotDesc(id) + " (효과 1.5배)", curse = c.n + " · " + c.cost, gain = c.gain, reversed = true, take = () => { tarotRev.Add(id); BindCurse(c.id); done(); } };
+            }).ToList(), false);
         }
         public static void OpenMeleePick()
         {
@@ -414,10 +453,10 @@ namespace Hell
 
         public static void OpenRelicPick()
         {
-            var opts = G.Shuffled(RELICS.Where(r => r.id != relicId && r.id != benchId)).Take(3).Select(r => { var o = Info("relic", r.id); int g = saved.TryGetValue(r.id, out var sv) ? sv.up : RollGrade(1); o.grade = g; o.name = Graded(g, o.name); o.take = () => Swap(r.id, g); return o; }).ToList();
+            var opts = G.Shuffled(RELICS.Where(r => Town.Has(r.id) && r.id != relicId && r.id != benchId)).Take(3).Select(r => { var o = Info("relic", r.id); int g = saved.TryGetValue(r.id, out var sv) ? sv.up : RollGrade(1); o.grade = g; o.name = Graded(g, o.name); o.take = () => Swap(r.id, g); return o; }).ToList();
             Open("성물을 하나 고른다", opts, false);
         }
-        /// A rift success (Props rolled it): next stage, banner, then pick 1 of 3 boosts, one of them relic-only.
+        /// A paid rift: next stage, banner, then pick 1 of 3 boosts, one of them relic-only.
         public static void OpenRiftPick()
         {
             if (relicUp < UP_MAX) relicUp++;
@@ -476,7 +515,7 @@ namespace Hell
         public static void OpenShop(List<Option> stock)
         {
             if (stock == null || stock.Count == 0) { Hud.Toast("상인: 오늘은 다 팔렸어."); return; }
-            Open("후드 쓴 상인 · 피로 산다", stock, false); shop = stock; atShop = true;
+            Open("후드 쓴 상인 · 골드로 산다", stock, false); shop = stock; atShop = true;
         }
         public static void Choose(int i)                            // i = index in pick, or -1 = pass/close
         {
@@ -492,10 +531,10 @@ namespace Hell
             atShop = false; G.modal = null; o.take?.Invoke();       // shop goods open their own pick
             if (G.modal == null) Done();
         }
-        /// Takes `cost` blood; without enough it says so and returns false.
+        /// Takes `cost` gold; without enough it says so and returns false.
         public static bool Pay(int cost)
         {
-            if (G.P.blood < cost) { Hud.Toast("피가 부족하다 · " + cost + " 필요"); return false; }
+            if (G.P.blood < cost) { Hud.Toast("골드가 부족하다 · " + cost + " 필요"); return false; }
             G.P.blood -= cost; return true;
         }
         // back to the shop while it has stock, else close
@@ -510,7 +549,7 @@ namespace Hell
                 case "relic": { int i = Ix(RI, id); if (i < 0) break; o.name = RELICS[i].n; o.grade = id == relicId ? relicUp : id == benchId ? benchUp : 0; o.desc = RELICS[i].s + " · " + RELICS[i].d; o.sheet = i < 12 ? "icon_relic" : null; o.frame = i; break; }
                 case "tarot": { int i = TarotIndex(id); if (i < 0) break; o.name = TAROT[i].n; o.desc = TarotDesc(id); o.reversed = tarotRev.Contains(id); break; }
                 case "hell": { int i = Ix(HI, id); if (i < 0) break; o.name = Graded(HELL[i].tier + 1, HELL[i].n); o.grade = HELL[i].tier + 1; o.desc = HELL[i].d; o.sheet = "icon_hell"; o.frame = i; break; }
-                case "curse": { int i = Ix(CI, id); if (i < 0) break; o.name = CURSES[i].n; o.desc = CURSES[i].d; o.sheet = "icon_curse"; o.frame = i; break; }
+                case "curse": { int i = Ix(CI, id); if (i < 0) break; o.name = CURSES[i].n; o.desc = CURSES[i].cost + " / " + CURSES[i].gain; o.sheet = "icon_curse"; o.frame = CURSES[i].icon; break; }
                 case "rift": { int i = Ix(MI, id); if (i < 0) break; o.name = RELIC_MODS[i].n; o.desc = "성물 강화"; break; }
                 case "active": { int i = Actives.Index(id); if (i < 0) break; var a = Actives.ACTIVES[i]; o.name = a.n; o.grade = a.grade; o.desc = a.d + " · 재사용 " + a.cd + "초 · R"; break; }
             }

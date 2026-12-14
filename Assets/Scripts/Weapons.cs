@@ -16,22 +16,27 @@ namespace Hell
         class Slash { public Vector2 p; public float a, r, h, t = .16f; public Color col; }
         class Zap { public Vector2 a, b; public float t = .15f; }
         class Pop { public Vector2 p; public float t, scale; public string sheet; }
+        const float RANGED_RECOVERY = 1.3f, RANGED_DAMAGE = .85f; // ranged relics (shots, lasers, thrown zones) rest longer and hit softer than melee ones
         static readonly List<Beam> beams = new(); static readonly List<Zone> zones = new(); static readonly List<Slash> slashes = new();
         static readonly List<Zap> zaps = new(); static readonly List<Pop> pops = new(); static readonly List<(float t, Action f)> later = new();
         static readonly Dictionary<Enemy, float> burnDps = new();       // burn damage per second by enemy
         static readonly Shot critSrc = new() { crit = true };            // src for direct hits that crit (gold number)
         static readonly Color GOLD = new(1, .91f, .66f), CYAN = Pal.Cyan, WATER = new(.56f, .85f, 1), BURN = new(1, .48f, .1f);
         static float cd, charge, trumpetCd, stillT, roomT, dashAt = -9, stunNext, burnT, atkNow = 1;
-        static int throwN, omenN, towerN, swingN, blockN, lanceStack, killN;
+        static int omenN, towerN, swingN, blockN, lanceStack, killN;
         static Vector2 org, aim = Vector2.right;
-        static int daggerStep, lungeFacing, maulFacing;
+        static int daggerStep, maulFacing, fanSide = 1;
+        static float lungeSpeed;
         static float daggerTimeout, lungeTime, maulWindup;
         static readonly List<(Enemy enemy, int dir, float time, float damage)> wallPushes = new();
 
         public static bool UsesDeliberateTiming => Rid is "daggers" or "maul";
-        public static float RelicLunge => lungeTime > 0 ? lungeFacing : 0;
+        public static float RelicLunge => lungeTime > 0 ? lungeSpeed : 0;
 
-        public static void CancelRelicWindup()
+        /// A dash ends the dagger combo. A maul wind-up keeps charging through it and lands once the dash is over.
+        public static void OnDashStart() { daggerStep = 0; daggerTimeout = lungeTime = 0; }
+
+        static void CancelRelicWindup()
         {
             daggerStep = 0;
             daggerTimeout = lungeTime = maulWindup = 0;
@@ -41,11 +46,15 @@ namespace Hell
         static float Tc(string id) => Items.Tc(id);
         static bool RM(string id) => Items.HasMod(id);
         static float Atk => Power * atkNow;                              // x the relic's damage multiplier for its own attack
-        static float Cd => Items.Relic(Rid).cd / (RATE * S.atkSpd * Player.Haste);
+        static bool Ranged => Items.RK is "shot" or "laser" || Rid is "censer" or "water";
+        static float Cd => Items.Relic(Rid).cd * (Ranged ? RANGED_RECOVERY : 1) / (RATE * S.atkSpd * Player.Haste);
         static float Reach => RANGE * S.range;
+        /// Reach factor of blades and pulses: only a range penalty shortens them, bonuses are for shots.
+        internal static float Arm => Mathf.Min(1, S.range);
         static float Sp => SPEED * S.shotSpd;
         static float Knock => 40 + S.knock;
-        static float Fan(float b, int i, int n, float s) => b + V.Mid(i, n) * s;
+        /// Angle of item i of n: item 0 always flies exactly along b, the rest alternate beside it. An even count has one side heavier; fanSide flips it every attack.
+        static float Fan(float b, int i, int n, float s) => b + (i % 2 == 1 ? (i + 1) / 2 : -(i / 2)) * fanSide * s;
         /// f(angle) for n angles fanned `step` apart around a, and again around every extra direction (judgement).
         static void Spread(float a, int n, float step, Action<float> f) { foreach (var b in Dirs(a)) for (int i = 0; i < n; i++) f(Fan(b, i, n, step)); }
         static float Rad(Enemy e) => Mathf.Max(e.b.w, e.b.h) / 2;
@@ -55,7 +64,7 @@ namespace Hell
         static void Soul(string msg) { if (G.P.hp >= G.P.maxHp) return; Player.Heal(1); Hud.Toast(msg); }
 
         public static void Init() { G.OnKill += OnKill; G.OnPlayerHurt += OnHurt; G.OnDashEnd += OnDashEnd; G.OnRoomEnter += () => { ClearFx(); roomT = 0; }; }
-        public static void Reset() { ClearFx(); cd = charge = trumpetCd = stillT = roomT = stunNext = burnT = 0; dashAt = -9; atkNow = 1; throwN = omenN = towerN = swingN = blockN = lanceStack = killN = 0; }
+        public static void Reset() { ClearFx(); cd = charge = trumpetCd = stillT = roomT = stunNext = burnT = 0; dashAt = -9; atkNow = 1; omenN = towerN = swingN = blockN = lanceStack = killN = 0; }
         /// Base attack of the build (no per-attack bonuses), for actives and the swap burst.
         public static float Power => ATK_BASE * S.dmg;
         /// Rolls a crit for a direct hit: on a crit d is multiplied and the gold-number src comes back, else null.
@@ -75,17 +84,19 @@ namespace Hell
             org = origin; if (dir.sqrMagnitude > .01f) aim = dir.normalized;
             if (Rid == "maul")
             {
-                if (G.P.dashing || G.P.dead) return;
+                if (G.P.dead) return;
                 if (maulWindup > 0)
                 {
+                    maulFacing = Facing(aim);
                     maulWindup -= G.DT;
+                    if (G.P.dashing) maulWindup = Mathf.Max(maulWindup, .001f); // fully charged: wait for the dash to end
                     if (maulWindup <= 0)
                     {
-                        Attack(Vector2.right * maulFacing);
+                        Attack(aim);
                         cd = .67f;
                     }
                 }
-                else if (held && cd <= 0)
+                else if (held && cd <= 0 && !G.P.dashing)
                 {
                     maulFacing = Facing(aim);
                     maulWindup = .20f / Mathf.Max(.5f, S.atkSpd * Player.Haste);
@@ -109,13 +120,11 @@ namespace Hell
         {
             if (UsesDeliberateTiming) Player.ShowAttackPose();
             float a = Mathf.Atan2(dir.y, dir.x);
-            if (Items.HasCurse("shaky")) a += G.Range(-8, 8) * Mathf.Deg2Rad;
-            atkNow = 1;
+            atkNow = 1; fanSide = -fanSide;
             if (Items.HasHell("die13") && ++omenN % 13 == 0) { atkNow *= 4; Fx.Num(G.P.b.C + Vector2.up * 18, "XIII", GOLD); }
             if (Items.HasHell("chalice") && G.P.hp * 2 <= G.P.maxHp) atkNow *= 1.45f;
             if (Items.HasHell("cloak") && G.time - dashAt < 1) atkNow *= 1.35f;
             if (Rid == "lance" && lanceStack > 0) { atkNow *= 1 + .2f * lanceStack; lanceStack = 0; }
-            if (Items.HasCurse("thirteen") && ++throwN % 13 == 0) atkNow = 0; // superstition: this attack does nothing
             Volley(a); AfterFire(a); atkNow = 1;
         }
         // judgement: fire backwards too (a reversed one adds both sides)
@@ -137,7 +146,7 @@ namespace Hell
         }
         static void Volley(float a)
         {
-            var rd = Items.Relic(Rid); var col = Items.Col(Rid); float d = Atk * rd.dm, sp = Sp; int k = 1 + S.extra, n = k + S.spread;
+            var rd = Items.Relic(Rid); var col = Items.Col(Rid); float d = Atk * rd.dm * (Ranged ? RANGED_DAMAGE : 1), sp = Sp; int k = 1 + S.extra, n = k + S.spread;
             switch (Rid)
             {
                 case "daggers":
@@ -147,7 +156,7 @@ namespace Hell
                     daggerTimeout = .78f;
                     if (step == 1)
                     {
-                        lungeFacing = Facing(V.Dir(a)) * 225;
+                        lungeSpeed = Mathf.Cos(a) * 225;
                         lungeTime = .055f;
                     }
                     RelicStrike(a, d * (step == 3 ? 1.20f : .70f), step == 3 ? 43 : 32, false, twin: step == 3);
@@ -194,7 +203,7 @@ namespace Hell
                     }
                 case "bell": // pulses around the player
                     {
-                        float r = 57 * S.size * (1 + .25f * Tc("judgement")); int reps = k + (RM("bell_a") ? 1 : 0);
+                        float r = 57 * Arm * S.size * (1 + .25f * Tc("judgement")); int reps = k + (RM("bell_a") ? 1 : 0);
                         BellPulse(G.P.b.C, r, d);
                         for (int i = 1; i < reps; i++) later.Add((.25f * i, () => BellPulse(G.P.b.C, r, d)));
                         for (int i = 0; i < S.spread; i++) // emperor: small pulses at the aim point (hermit: on an enemy)
@@ -241,13 +250,12 @@ namespace Hell
 
         static void RelicStrike(float angle, float damage, float reach, bool heavy, bool twin = false)
         {
-            int face = Facing(new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)));
-            var direction = Vector2.right * face;
+            var direction = V.Dir(angle); // the strike follows the cursor; only the maul push stays horizontal
+            int face = Facing(direction);
             Vector2 center = G.PC;
-            reach *= Mathf.Sqrt(S.size);
+            reach *= Mathf.Sqrt(S.size) * Arm;
             float height = heavy ? 34 : 25;
-            var box = new Rect(center.x + (face < 0 ? -reach : 0), center.y - height / 2, reach, height);
-            float heading = face > 0 ? 0 : Mathf.PI;
+            float heading = angle;
             slashes.Add(new Slash { p = center, a = heading + (twin ? .34f * face : 0),
                 r = reach, h = heavy ? 1f : .56f, col = Items.Col(Rid) });
             if (twin)
@@ -256,7 +264,7 @@ namespace Hell
             bool hit = false;
             G.Each(enemy =>
             {
-                if (!box.Overlaps(enemy.R) || !Phys.Sight(center, enemy.C) || damage <= 0) return;
+                if (!Melee.BladeHits(center, direction, 0, reach, height / 2, enemy.R) || !Phys.Sight(center, enemy.C) || damage <= 0) return;
                 hit = true;
                 float amount = damage;
                 var source = Crit(ref amount);
@@ -310,7 +318,7 @@ namespace Hell
         {
             float wt = Tc("wheel"); int wf = wt > 0 ? G.rng.Next(4) : -1, wf2 = wt > 1 && G.Chance(.5f) ? G.rng.Next(4) : -1; // wheel: a random effect per hit
             bool W(int k) => wf == k || wf2 == k;
-            if (d <= 0) return; // a superstition miss procs nothing
+            if (d <= 0) return;
             bool mini = b != null && b.tag as string == "mini"; float a = Mathf.Atan2(dir.y, dir.x);
             float ch = S.chain + (W(1) ? .5f : 0);
             if (ch > 0 && G.Chance(ch * pk)) // chain lightning to another enemy
@@ -359,7 +367,11 @@ namespace Hell
             if (Rid == "lance" && RM("lance_b")) lanceStack = Mathf.Min(5, lanceStack + 1);
             if (e.burn > 0 && Tc("sun") > 0 && burnDps.TryGetValue(e, out var bd)) // sun: the burn jumps to a neighbour
             { var o = Other(e, 66); if (o != null) { Burn(o, Mathf.Max(bd, burnDps.TryGetValue(o, out var ob) ? ob : 0)); zaps.Add(new Zap { a = e.C, b = o.C }); } }
-            if (Items.HasCurse("grudge") && G.Chance(.1f)) Enemies.Bullet(e.C, (G.P.b.C - e.C).normalized * 85); // curse: the fallen leave a shot behind
+            if (Items.HasCurse("grudge")) // the fallen burst, and half of them leave a shot behind
+            {
+                Pulse(e.C, 42, Power, GOLD);
+                if (G.Chance(.5f)) Enemies.Bullet(e.C, (G.P.b.C - e.C).normalized * 85);
+            }
             burnDps.Remove(e);
         }
         static void OnHurt() // justice, thorns, low-soul items
@@ -416,7 +428,7 @@ namespace Hell
         static void Swing(float a, float d, bool echo)
         {
             bool sh = Rid == "shield"; var c = G.P.b.C; var dv = V.Dir(a); var col = sh ? Items.Col("shield") : Color.white;
-            float r = (sh ? 42 : 48) * S.size, half = S.rear > 0 ? 180 : (sh ? 55 : 70) + 15 * Items.Num("emperor");
+            float r = (sh ? 42 : 48) * S.size * Arm, half = S.rear > 0 ? 180 : (sh ? 55 : 70) + 15 * Items.Num("emperor");
             slashes.Add(new Slash { p = c, a = a, r = r, h = half * Mathf.Deg2Rad, col = col });
             bool In(Vector2 p, float rr) => (p - c).magnitude < rr && Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, Mathf.Atan2(p.y - c.y, p.x - c.x) * Mathf.Rad2Deg)) < half;
             G.Each(e =>
@@ -578,8 +590,6 @@ namespace Hell
                 Arc(pc, 14, Mathf.PI / 2, Mathf.PI / 2 - k * TAU, 2, col, 46); D.Disc(org + aim * 6, 2 + 3 * k, col.A(.8f), 46);
                 D.Line(org, org + aim * Phys.Ray(org, aim, Reach * 1.15f), 1, col.A(.25f + .25f * k), 44);
             }
-            if (Items.HasCurse("fly")) // gag curse: two flies circle the head
-                for (int k = 0; k < 2; k++) { float a = G.time * (5 + k) + k * 3.1f; D.Rect(new Rect(pc.x + Mathf.Cos(a) * 10, pc.y + 14 + Mathf.Sin(a * 2) * 3, 2, 2), new Color(.16f, .23f, .13f), 46); }
             if (Items.HasCurse("dark")) { Dark(pc, 104, .6f); Dark(pc, 88, .35f); } // curse: dark vision (shortcut: a square window made of rects, layer 60 over the world)
         }
         static void Dark(Vector2 c, float h, float a)

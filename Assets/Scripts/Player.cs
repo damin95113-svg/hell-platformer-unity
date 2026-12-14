@@ -7,11 +7,12 @@ namespace Hell
     {
         // Fun bar numbers (CONTRACT.md)
         const float RUN = 135, ACC_GROUND = .05f, ACC_AIR = .08f;
-        const float JUMP_V = 319.3f;            // sqrt(2 * 980 * 52): apex ~52 px
+        const float JUMP_V = 365.1f;            // sqrt(2 * 980 * 68): apex ~68 px
         const float JUMP_CUT = .45f, FALL_G = 1.6f, COYOTE = .10f, JUMP_BUF = .12f;
         const float DASH_T = .13f, DASH_V = 370, DASH_CD = .45f, DASH_BUF = .12f, FIRE_BUF = .12f; // same 48 px dash, faster
         const float MOM_T = 2, MOM_STEP = .06f, MOM_DASH = .15f; const int MOM_MAX = 3; // kill momentum: +6% move/attack speed per kill (cap 3), 2 s, each kill shaves the dash cooldown
-        const float INV = 1f, HURT_T = .25f, DEATH_BEAT = 1.2f, THROW_T = .15f;
+        const float INV = 1f, HURT_T = .25f, DEATH_BEAT = .75f, DEATH_ZOOM = 1.8f, THROW_T = .15f;
+        internal const float DEATH_SLOW = .3f; // speed of the world while dying: the beat above lasts 2.5 s on the clock
         static readonly Color PINK = Pal.Pink, DUST = new(.55f, .45f, .5f);
 
         static float coyote, jumpBuf, dashBuf, fireBuf, dashT, dashCd, dashCdMax = DASH_CD, dropT, hurtT, deathT, throwT, throwCd, fireFace, animT;
@@ -52,6 +53,7 @@ namespace Hell
             if (P.dead)
             {
                 deathT += dt; b.g = 1; b.v.x = Mathf.MoveTowards(b.v.x, 0, 300 * dt); b.drop = false; Phys.Move(b);
+                Cam.Focus(b.C, Mathf.SmoothStep(0, 1, deathT / (DEATH_BEAT * .5f)), DEATH_ZOOM, leaveRoom: true);
                 if (deathT >= DEATH_BEAT && G.modal == null) G.modal = Modal.Dead;
                 return;
             }
@@ -64,7 +66,7 @@ namespace Hell
             if (Inp.melee) Melee.Swing();
 
             var S = Items.S; if ((momT -= dt) <= 0) momN = 0;
-            float run = RUN * S.moveSpd * Haste, ix = Items.HasCurse("back") ? -Inp.x : Inp.x; // curse: reversed steering
+            float run = RUN * S.moveSpd * Haste, ix = Inp.x;
             if (b.ground) { coyote = COYOTE; airLeft = S.airJumps; airDash = true; }
 
             // dash start
@@ -77,9 +79,8 @@ namespace Hell
                 dashCdMax = DASH_CD * S.dashCdMul; dashCd = dashCdMax; ghostTick = 0;
                 if (dashDir.x != 0) P.face = dashDir.x > 0 ? 1 : -1;
                 Fx.Burst(b.p + Vector2.up * 4, DUST, 6, 60, .25f, 2, 100);
-                Weapons.CancelRelicWindup();
+                Weapons.OnDashStart(); // ends a dagger combo; a maul wind-up survives the dash
                 Melee.Cancel(); // dash cancels the swing; a swing pressed during the dash is buffered by Melee
-                if (Items.HasCurse("dizzy")) Cam.Spin(.5f); // curse: the screen turns once per dash
             }
 
             if (Melee.Tick()) { throwT = THROW_T; fireFace = .3f; }
@@ -169,6 +170,8 @@ namespace Hell
             else if (!b.ground) { s = "player_jump"; f = b.v.y > 0 ? 0 : 1; }
             else if (Mathf.Abs(b.v.x) > 10) { s = "player_run"; f = Hell.Draw.Anim(s, 12, animT); }
             else { s = "player_idle"; f = Hell.Draw.Anim(s, 4, animT); }
+            if (P.dead) // everything but the body goes dark
+                Hell.Draw.Rect(new Rect(b.C.x - 600, b.C.y - 400, 1200, 800), Color.black.A(.94f * Mathf.Clamp01(deathT / (DEATH_BEAT * .8f))), 28);
             Hell.Draw.Sprite(s, f, b.p, flip, 30);
         }
 
@@ -177,13 +180,14 @@ namespace Hell
         {
             var P = G.P; var b = P.b;
             if (P.dead || P.inv > 0 || DashInvulnerable || halves <= 0) return false;
+            if (Items.HasCurse("thirteen")) halves *= 2; // superstition: every hit counts twice
             P.hp = Mathf.Max(0, P.hp - halves);
             P.inv = INV * Items.S.invMul; hurtT = HURT_T; cutDone = true;
             float dx = b.C.x - from.x; int sx = Mathf.Abs(dx) < .5f ? -P.face : (dx > 0 ? 1 : -1);
             b.v = new Vector2(sx * 150, 150);
             Cam.Shake(3); Fx.Burst(b.C, PINK, 8, 90);
             G.OnPlayerHurt?.Invoke();
-            if (P.hp <= 0 && !Hub.Revive()) { P.dead = true; deathT = 0; ghosts.Clear(); Fx.Burst(b.C, PINK, 16, 140, .6f, 3); }
+            if (P.hp <= 0 && !Hub.Revive()) { P.dead = true; deathT = 0; ghosts.Clear(); Shots.Clear(); Fx.Burst(b.C, PINK, 16, 140, .6f, 3); }
             return true;
         }
         /// Hurt if the rect touches the player's body.

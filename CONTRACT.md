@@ -7,7 +7,7 @@ jump + dash, a build that snowballs. Do not copy any existing game's characters,
 
 Lore (cute and casual tone): a grunt demon picks up a fallen **heavenly relic** and stages a hell coup. Relic = weapon
 (one equipped, swap), tarot = attack-shape augment, hell item = plain stats, curses ride on reversed tarot. Currency =
-피 (blood), HP = 영혼 (souls, counted in halves). Floors 1-5 end in a random Solomon demon (of 8), floor 6 = fake king
+골드 (gold; `blood` in the code), HP = 영혼 (souls, counted in halves). Floors 1-5 end in a random Solomon demon (of 8), floor 6 = fake king
 Belial, then the hooded shop broker reveals himself as the fallen angel. All player-facing text is Korean.
 Source of truth for data and numbers: the source project's `Assets/Scripts/*.cs` (Relics.cs, ItemCards.cs, Enemies.cs,
 BossPatterns.cs, Npcs.cs, Rift.cs, BloodAltar.cs, Chest.cs, Stage3.cs dice rules, Traps.cs, Inventory.cs). Port names,
@@ -31,14 +31,14 @@ texts, probabilities and numbers as they are; translate only the geometry (top-d
 7. Finish with a short report: files written, public API added, anything another module must call, known gaps.
 
 ## Fun bar (what "feels good" means here; code owners must hit these numbers)
-- Player: run 135 px/s with ~0.05 s accel on ground, 0.08 s in air; jump apex ~3.2 tiles (52 px), variable height (release cuts
+- Player: run 135 px/s with ~0.05 s accel on ground, 0.08 s in air; jump apex ~4.2 tiles (68 px), variable height (release cuts
   upward speed to 45%), gravity x1.6 when falling; coyote time 0.10 s; jump buffer 0.12 s; air jump (Stats.airJumps);
   dash 0.13 s at 370 px/s, i-frames for the whole dash, cooldown 0.45 s (x Stats.dashCdMul), 8-way if a direction is held else facing,
   one air dash per airtime, dash buffer 0.12 s; drop through platforms with Down+Jump; wall slide is NOT in.
-  Fire while moving and in the air; firing never locks movement. Aim = mouse (G.P.aim). Fire input buffer 0.12 s. Melee: 3-hit combo, 0.14 s between hits (0.22 s after the finisher), buffer 0.12 s, dash cancels a swing.
+  Fire while moving and in the air; firing never locks movement. Aim = mouse (G.P.aim). Fire input buffer 0.12 s. Melee: 3-hit combo that follows the cursor all the way around, 0.14 s between hits (0.22 s after the finisher), buffer 0.12 s, dash cancels a swing, but a maul wind-up charges through it. Ranged relics recover 30% slower and hit 15% softer (Weapons.RANGED_RECOVERY, RANGED_DAMAGE). One shot of a volley always flies on the aim line.
   Kill momentum: each kill gives +6% move and attack speed (cap 3 kills) for 2 s and takes 0.15 s off the dash cooldown.
 - Hits: enemies flash white 0.1 s (`e.flash > 0` → draw with white:true), squash, knockback, particles in the shot's colour,
-  damage numbers (Core does numbers). Camera kick (Cam.Kick, gone in under 0.1 s) of 4 px on a melee hit, 6 px on the finisher and 4 px on a kill; shake 3 px on player hurt, 6 px on boss slams. No hit-stop (user turned it off).
+  damage numbers (Core does numbers). Camera kick (Cam.Kick, gone in under 0.1 s) of 4 px on a melee hit, 6 px on the finisher and 4 px on a kill; shake 3 px on player hurt, 6 px on boss slams. Core halves all of them (Cam.MOTION) to keep the screen calm. No hit-stop (user turned it off).
 - Every enemy attack has a telegraph the player can read: 0.35-0.6 s wind-up pose/flash/line before damage; bosses 0.6-0.9 s.
   Contact damage only from attacking states or chargers, never from idle walkers standing still.
 - Player hurt: 1 half soul (bosses' big moves 2), 1.0 s invulnerability (x Stats.invMul) with blinking, knockback away.
@@ -61,11 +61,14 @@ Enemy → player damage is in half souls.
 |---|---|
 | Player.cs | movement, jump, dash, hurt/heal/death, calls `Weapons.Fire`, player drawing (idle/run/jump/dash/hurt + card-throw arm pose) |
 | Items.cs + Weapons.cs | Stats, 12 relics, 22 tarot (+reversed, curses), hell items, pick modal data, shop stock, rift upgrades; firing every relic style in side view, on-hit effects |
+| Rider.cs | the elite rooms' boar rider: axe and charge attacks, pose blending |
 | Enemies.cs | 8 minion kinds, waves by floor, enemy bullets, blood/soul/hell drops on kill (via Props) |
-| Bosses.cs | 8 Solomon bosses, Belial, fallen angel; patterns with telegraphs; relic orb on kill |
+| Bosses.cs | 8 Solomon bosses, Belial, fallen angel; patterns with telegraphs; five items on kill, one to keep |
 | Rooms.cs | room templates, floor flow and door choices, tiles/background drawing, traps, clear detection, floor change, win |
 | Props.cs | pickups, chest, blood altar, rift, broker shop NPC + hint lines, Orobas dice game modal, interaction prompts |
 | Hud.cs | HUD (souls, blood, relic, tarot/hell/curse rows, floor/room), boss bar, pick modal, title, pause, info(Tab), death, win, toasts, banners |
+| Events.cs | the five "?" rooms (devil, duel, mirror, vault, soul) and the heal room's spring: looks, offers, results |
+| Town.cs | people of the hub: blessing for one run, relic and hell item unlocks with the codex. `Town.Has(id)` gates every random relic and hell item |
 | Hub.cs | throne room between runs (`G.NewRun(true)`), permanent growth bought with 왕관 조각 (`Hub.UPS`, read by `Items.Rebuild` through `Hub.Lv(id)`), run earnings (`Hub.Bank`), save in PlayerPrefs key `hellcoup_meta` |
 | Core.cs, Qa.cs, Editor/* | coordinator |
 
@@ -74,8 +77,9 @@ Who calls what:
   Fight rooms `Enemies.SpawnWave()`, for Boss rooms `Bosses.Spawn(feet)`. When a Fight room has no enemies left: `room.cleared = true; G.OnRoomClear?.Invoke()`,
   open the exit doors. Boss room is cleared when `Bosses.Done`. After floor 6: `G.modal = "win"`.
 - Props subscribes `G.OnRoomClear` to drop the clear reward (chest rules from Chest.cs) at `room.slots[0]`.
-- Enemies subscribes `G.OnKill` for drops (blood always; soul and hell item by the source's drop rates) through `Props.DropBlood/Spawn`.
-- Bosses: on the floor boss's death spawn a relic orb `Props.Spawn("relic", pos)`; floor 6 has none.
+- Enemies subscribes `G.OnKill` for drops (gold always, a soul rarely, never items) through `Props.DropBlood/Spawn`. Gold flies to the player after 1.5 s; items, tarot packs and relics are taken with E.
+- Bosses: on the floor boss's death `Props.SpawnChoice` lays out five items, one to keep; floor 6 has none.
+- The rift raises the relic every time it is paid (15, 35, 70 gold). A curse always pays for its price (`Items.CURSES`); none of them touches the controls.
 - Player death: `G.P.dead = true; G.modal = "dead"`. Hud restarts with `G.NewRun()`.
 - Pick modal: Items fills `Items.pick`, sets `G.modal = "pick"`; Hud draws it and calls `Items.Choose(i)`; Items sets `G.modal = null` when done.
 

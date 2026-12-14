@@ -16,7 +16,7 @@ namespace Hell
         static float bannerStart, entered, trail;
         static Enemy boss;
         static int page;
-        static bool info, shop;
+        static bool shop;
         static Vector2 scroll;
         static Option tooltip;
         static float Now => Time.unscaledTime;
@@ -71,7 +71,7 @@ namespace Hell
             bannerStart = Now;
         }
 
-        // The throne room is available after a run; the title and pause restart go straight to combat.
+        // The first run starts in combat; once the player owns anything the title leads to the town. Pause restart always goes to combat.
         static void NewRun(bool hub = true)
         {
             notices.Clear();
@@ -96,12 +96,11 @@ namespace Hell
         public static void Update()
         {
             ObserveModal();
-            info = false;
             switch (G.modal)
             {
                 case Modal.Dice: return;
                 case Modal.Title:
-                    if (KeyboardDown) NewRun(hub: false);
+                    if (KeyboardDown) NewRun(hub: Hub.Known);
                     return;
                 case Modal.Dead:
                     if (Now - entered >= .8f && KeyboardDown) NewRun();
@@ -112,6 +111,9 @@ namespace Hell
                 case Modal.Pause:
                     if (Input.GetKeyDown(KeyCode.Escape)) G.modal = null;
                     return;
+                case Modal.Info:
+                    if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Escape)) G.modal = null;
+                    return;
                 case Modal.Pick:
                     int num = Inp.NumDown();
                     if (Input.GetKeyDown(KeyCode.Escape) && !Items.pickForced) Items.Choose(-1);
@@ -119,8 +121,7 @@ namespace Hell
                     return;
                 case null:
                     if (Input.GetKeyDown(KeyCode.Escape)) { G.modal = Modal.Pause; return; }
-                    info = Inp.infoHeld; // Q (swap) and R (active) are latched by Inp.Poll
-                    if (!info) scroll = Vector2.zero;
+                    if (Input.GetKeyDown(KeyCode.Tab)) { G.modal = Modal.Info; scroll = Vector2.zero; return; } // Q (swap) and R (active) are latched by Inp.Poll
                     break;
                 default: return;
             }
@@ -174,14 +175,17 @@ namespace Hell
                 case Modal.Title: Title(); return;
                 case Modal.Pick: Pick(); return;
                 case Modal.Pause: Pause(); return;
+                case Modal.Info: BuildInfo(); return;
                 case Modal.Grow: Hub.OnGUI(); return;
+                case Modal.Town: Town.OnGUI(); return;
                 case Modal.Dead: case Modal.Win: Ending(); return;
                 case null: break;
                 default: return;
             }
-            if (info) { BuildInfo(); return; }
+            if (G.P.dead) return;
+            if (Bosses.Intro) { BossCard(); return; }
             tooltip = null;
-            if (Hub.on) { Rect r = new Rect(Ui.W - 150, 10, 140, 32); Panel(r, Gold); Label(r, "★ " + Hub.M.crowns, 18, Gold); }
+            if (Hub.on) { Rect r = new Rect(Ui.W - 150, 10, 140, 32); Panel(r, Gold); Label(r, "★ " + Hub.M.crowns, 18, Gold); string ready = Town.BlessingText(Hub.M.bless); if (ready != null) Label(new Rect(Ui.W - 330, 44, 320, 24), "축복 · " + ready, 14, Gold, TextAnchor.MiddleRight); }
             else Status();
             if (boss != null && !boss.dead) BossBar();
             Announcements();
@@ -196,7 +200,7 @@ namespace Hell
             }
         }
 
-        static void Icon(Rect r, Option o)
+        internal static void Icon(Rect r, Option o)
         {
             if (o.kind == "relic" && o.id == "light" && Crescent(r)) return;
             if (Ui.Sprite(r, o.sheet, o.frame)) return;
@@ -215,7 +219,7 @@ namespace Hell
         static void Blood(Rect r, int count, Color color)
         {
             Rect icon = new Rect(r.x, r.center.y - 8, 16, 16);
-            if (!Ui.Sprite(icon, "ui_blood", 0, color)) Label(icon, "피", 12, color);
+            if (!Ui.Sprite(icon, "ui_gold", 0, color)) Label(icon, "G", 12, color);
             Label(new Rect(r.x + 21, r.y, r.width - 21, r.height), count.ToString(), 15, color, Left);
         }
 
@@ -313,6 +317,17 @@ namespace Hell
                 i++;
             }
             y += ((i + cols - 1) / cols) * 23 + 3;
+        }
+
+        // the entrance of a boss: film bars and the name, sliding in with the camera
+        static void BossCard()
+        {
+            float k = Bosses.IntroK, bar = 58 * k, slide = 60 * (1 - k);
+            Ui.Box(new Rect(0, 0, Ui.W, bar), Color.black); Ui.Box(new Rect(0, Ui.H - bar, Ui.W, bar), Color.black);
+            Label(new Rect(48 - slide, 372, Ui.W - 96, 30), Bosses.IntroSub, 20, White.A(k), Left);
+            Label(new Rect(48 - slide, 400, Ui.W - 96, 62), Bosses.IntroName, 46, Gold.A(k), Left);
+            Ui.Box(new Rect(48, 464, 320 * k, 2), Gold.A(k));
+            Label(new Rect(Ui.W - 208, Ui.H - 42, 190, 26), "E  건너뛰기", 13, White.A(.7f * k), TextAnchor.MiddleRight);
         }
 
         static void BossBar()
@@ -418,8 +433,11 @@ namespace Hell
             Label(new Rect(r.x + 6, r.y + 182, r.width - 12, 30), o.name, 18, o.grade > 0 && affordable ? Items.GradeCol(o.grade) : ink);
             Label(new Rect(r.x + 9, r.y + 212, r.width - 18, 53), o.desc, 13, ink);
             if (o.curse != null)
-                Label(new Rect(r.x + 5, r.y + 263, r.width - 10, 22), "저주 · " + o.curse, 13, Red);
-            if (o.price > 0)
+            {   // the price in red, what it pays in gold
+                Label(new Rect(r.x + 5, r.y + 257, r.width - 10, 22), o.curse, 13, Red);
+                Label(new Rect(r.x + 5, r.y + 278, r.width - 10, 22), o.gain, 14, Gold);
+            }
+            if (o.price > 0 && o.kind != "event") // an event names its stake in the title
                 Blood(new Rect(r.center.x - 26, r.yMax - 25, 70, 23), o.price, ink);
             if (!affordable) Ui.Box(r, new Color(.15f, .15f, .15f, .36f));
         }
@@ -430,7 +448,9 @@ namespace Hell
             Rect panel = Ui.Mid(22, Mathf.Min(640, Ui.W - 24), 496);
             Panel(panel, Gold);
             Label(new Rect(panel.x, 34, panel.width, 40), "보유 장비", 25, White);
-            Rect view = new Rect(panel.x + 16, 89, panel.width - 32, 409);
+            Label(new Rect(panel.x, 66, panel.width, 20), $"골드 {G.P.blood}     조각 ◆ {Items.shards}" + (Town.Blessing == null ? "" : "     축복 · " + Town.BlessingText(Town.Blessing)), 14, Gold);
+            Label(new Rect(panel.x, 497, panel.width, 20), "Tab / Esc  닫기", 13, White);
+            Rect view = new Rect(panel.x + 16, 92, panel.width - 32, 402);
             float width = view.width - 22;
             // Measure wrapped rows with the same font and width used by Ui.Label.
             float height = BuildRows(width, false);
@@ -448,7 +468,7 @@ namespace Hell
             if (Actives.id != null) Section("액티브 (R)", new List<string> { Actives.id }, "active");
             Section("타로", Items.tarots, "tarot");
             Section("지옥 아이템", Items.hells, "hell");
-            Section("저주", Items.curses, "curse");
+            Section("네거티브", Items.curses, "curse");
             return y;
 
             void Section(string heading, List<string> ids, string kind)
@@ -500,7 +520,7 @@ namespace Hell
             Label(Ui.Mid(383, w, 47), "아무 키나 눌러 시작", 23, White.A(blink));
             Panel(Ui.Mid(463, Mathf.Min(730, Ui.W - 16), 55), Gold);
             Label(Ui.Mid(464, Mathf.Min(712, Ui.W - 28), 53),
-                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · E 상호작용 · Tab 정보", 15, White);
+                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · E 상호작용 · Tab 인벤토리", 15, White);
             if (Ui.Click(Ui.Hover(Ui.Full), true)) NewRun();
         }
 

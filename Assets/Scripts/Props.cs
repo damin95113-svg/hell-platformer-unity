@@ -12,7 +12,7 @@ namespace Hell
         {
             public string kind, id, speech;
             public Body body = new();
-            public bool pickup, used, paid;
+            public bool pickup, used, paid, choice; // choice: taking one removes the other choices
             public int amount, rounds = 3;
             public float age, fill, opened = -1;
             public Option info;
@@ -24,14 +24,17 @@ namespace Hell
         // per kind: loose pickup, picked up by touch, pickup height, interaction reach height, [E] label height
         static readonly Dictionary<string, (bool pickup, bool auto, float h, float reach, float label)> Defs = new()
         {
-            ["blood"] = (true, true, 8, 0, 16), ["soul"] = (true, true, 12, 0, 16), ["hell"] = (true, true, 16, 0, 16),
+            ["blood"] = (true, true, 8, 0, 16), ["soul"] = (true, true, 12, 0, 16), ["hell"] = (true, false, 16, 0, 34),
             ["tarot"] = (true, false, 20, 0, 16), ["relic"] = (true, false, 16, 0, 16),
             ["chest"] = (false, false, 0, 24, 38), ["shop"] = (false, false, 0, 38, 51), ["dice"] = (false, false, 0, 38, 51),
             ["altar"] = (false, false, 0, 38, 118), ["rift"] = (false, false, 0, 90, 214),
+            ["spring"] = (false, false, 0, 38, 122), ["event"] = (false, false, 0, 38, 70), // Events draws both and owns their offers
+            ["town"] = (false, false, 0, 38, 62), // the people of the hub (Town)
             ["forge"] = (false, false, 0, 38, 118), ["throne"] = (false, false, 0, 38, 122), // forge = the angel statue that takes shards; throne = the hub's growth screen (Hub draws it)
         };
         static readonly Color gold = new(1, .83f, .42f), red = new(.96f, .25f, .31f), ice = new(.67f, .91f, 1);
         static bool firstFight = true, rewarded;
+        const float GOLD_WAIT = 1.5f; // seconds dropped gold lies around before it flies to the player
         static float bloodFraction;
         static Prop table;
         static Vector2 Slot => G.room.slots.Count > 0 ? G.room.slots[0] : G.room.spawn;
@@ -46,6 +49,7 @@ namespace Hell
 
         static void ClearRoom()
         {
+            foreach (var q in props) if (q.kind == "blood") Bank(q.amount); // gold left lying in the last room is not lost
             props.Clear();
             table = null;
             rewarded = false;
@@ -54,6 +58,7 @@ namespace Hell
 
         public static void Reset()
         {
+            props.Clear();
             ClearRoom();
             firstFight = true;
             bloodFraction = 0;
@@ -69,6 +74,8 @@ namespace Hell
                 case RoomType.Altar: Spawn("altar", Slot); break;
                 case RoomType.Rift: Spawn("rift", Slot); break;
                 case RoomType.Dice: Spawn("dice", Slot); break;
+                case RoomType.Heal: Spawn("spring", Slot); break;
+                case RoomType.Event: Spawn("event", Slot, Events.Next()); break;
             }
         }
 
@@ -131,6 +138,24 @@ namespace Hell
             }
             props.Add(q);
         }
+
+        /// A boss's reward: five items side by side between the arena walls, one to keep.
+        public static void SpawnChoice(Vector2 feet, float left, float right)
+        {
+            const float STEP = 44; var ids = Items.BossRewards(5);
+            float half = STEP * (ids.Count - 1) / 2 + 24; feet.x = Mathf.Clamp(feet.x, left + half, right - half);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                Spawn("hell", feet + Vector2.right * V.Mid(i, ids.Count) * STEP, ids[i]);
+                var q = props[^1]; q.choice = true; q.body.v = new Vector2(0, 120 + 12 * i);
+            }
+            Hud.Toast("아이템을 하나 고른다 · E");
+        }
+        internal static int Count(string kind) => props.Count(q => q.kind == kind);
+        internal static Vector2 At(string kind, int i) => props.Where(q => q.kind == kind).ElementAt(i).body.p;
+
+        internal static int Grade(string kind) => props.First(q => q.kind == kind).info.grade;
+        internal static void DebugEvent(string id) => props.First(q => q.kind == "event").id = id;
 
         static void AddCoins(Prop chest, int count)
         {
@@ -203,7 +228,13 @@ namespace Hell
                     case "dice": OpenDice(target); break;
                     case "forge": Items.OpenForge(); break;
                     case "throne": Hub.Open(); break;
-                    default: props.Remove(target); Take(target); break;
+                    case "town": Town.Open(target.id); break;
+                    case "spring": Events.OpenSpring(() => target.used = true); break;
+                    case "event": Events.Open(target.id, target.body.p, () => target.used = true); break;
+                    default:
+                        props.Remove(target);
+                        if (target.choice) props.RemoveAll(q => { if (q.choice) Fx.Burst(q.body.C, Items.GradeCol(q.info.grade), 8); return q.choice; });
+                        Take(target); break;
                 }
             }
         }
@@ -211,19 +242,23 @@ namespace Hell
         static void MovePickup(Prop q)
         {
             var b = q.body;
-            var delta = G.P.b.C - b.C;
-            if (q.age >= .4f && delta.sqrMagnitude < 32 * 32 && Phys.Sight(b.C, G.P.b.C) &&
-                (q.kind != "soul" || G.P.hp < G.P.maxHp))
-            {
-                b.g = 0;
-                b.v = Vector2.ClampMagnitude(delta / G.DT, 170);
+            float late = q.age - GOLD_WAIT;
+            if (q.kind == "blood" && late >= 0)
+            {   // gold flies home on its own, faster and faster, through walls
+                b.p = Vector2.MoveTowards(b.p, G.P.b.C - Vector2.up * b.h / 2, (140 + 620 * late) * G.DT);
+                return;
             }
-            else
-            {
-                b.g = .58f;
-                if (b.ground) b.v.x = Mathf.MoveTowards(b.v.x, 0, 320 * G.DT);
-            }
+            b.g = .58f;
+            if (b.ground) b.v.x = Mathf.MoveTowards(b.v.x, 0, 320 * G.DT);
             Phys.Move(b);
+        }
+
+        /// Adds gold after the gain multiplier (fractions carry over) and returns the whole coins gained.
+        static int Bank(int amount)
+        {
+            bloodFraction += amount * Items.S.bloodMul;
+            int n = Mathf.FloorToInt(bloodFraction);
+            G.P.blood += n; bloodFraction -= n; return n;
         }
 
         static void Take(Prop q)
@@ -232,10 +267,8 @@ namespace Hell
             switch (q.kind)
             {
                 case "blood":
-                    bloodFraction += q.amount * Items.S.bloodMul;
-                    int n = Mathf.FloorToInt(bloodFraction);
-                    G.P.blood += n; bloodFraction -= n;
-                    name = "피 +" + n; color = red; break;
+                    int n = Bank(q.amount); if (n == 0) return;
+                    name = "골드 +" + n; break;
                 case "soul": Player.Heal(q.amount); name = q.amount == 1 ? "영혼 반 칸" : "영혼"; color = ice; break;
                 case "hell": Items.Give("hell", q.id); name = q.info.name; break;
                 case "tarot": Items.OpenTarotPick(q.id == "cursed"); name = "타로 카드팩"; break;
@@ -266,11 +299,8 @@ namespace Hell
             q.fill = 0; q.paid = false;
             Fx.Burst(q.body.C, rift ? ice : red, 16);
             if (!rift) { Summon(q.body.p); return; }
-            q.used = true;
-            if (G.Chance(Items.RiftRate)) Items.OpenRiftPick();
-            else if (G.Chance(Items.RiftSmite)) { Hud.Banner("천벌!"); Player.Hurt(1, q.body.p); }
-            else Hud.Banner("빛이 흩어졌다 · 단계 유지");
-            Hud.Toast("하늘의 틈이 닫혔다");
+            Items.OpenRiftPick(); // always works; the next stage just costs more
+            q.used = Items.relicUp >= Items.UP_MAX;
         }
 
         static readonly string[] altarMinions = { "imp", "slime", "hound" };
@@ -292,11 +322,11 @@ namespace Hell
             {
                 float prize = G.Rand;
                 int blood = prize < .6f ? 15 : prize < .9f ? 30 : 60;
-                G.P.blood += blood; Hud.Banner("피가 쏟아졌다! +" + blood);
+                G.P.blood += blood; Hud.Banner("금화가 쏟아졌다! +" + blood);
             }
             else if (roll < .80f) { Spawn("hell", p); Hud.Banner("지옥 아이템이 떨어졌다"); }
-            else if (roll < .92f) { Spawn("relic", p); Hud.Banner("성물이 떠올랐다"); }
-            else { Hud.Banner("저주가 기어나왔다"); Items.OpenTarotPick(true); }
+            else if (roll < .92f) { Spawn("hell", p, Items.RandomHell(2)); Hud.Banner("귀한 지옥 아이템이 떠올랐다"); }
+            else { Hud.Banner("네거티브 카드가 기어나왔다"); Items.OpenTarotPick(true); }
         }
 
         public static void Draw()
@@ -307,14 +337,15 @@ namespace Hell
                 if (q.pickup)
                 {
                     p = q.body.C + Vector2.up * Mathf.Round(Mathf.Sin(q.age * 4) * 2);
-                    string sheet = q.kind == "hell" ? "icon_hell" : "pk_" + q.kind;
+                    string sheet = q.kind switch { "hell" => "icon_hell", "blood" => "pk_gold", _ => "pk_" + q.kind };
                     int frame = q.kind switch {
                         "hell" => q.info.frame, "soul" => q.amount == 1 ? 1 : 0,
                         "tarot" => q.id == "cursed" ? 1 : 0, _ => Art.Anim(sheet, 5, q.age) };
+                    if (q.choice) Art.Disc(p, 12, Items.GradeCol(q.info.grade).A(.35f), 11);
                     Art.Sprite(sheet, frame, p, layer: 12);
-                    if (q.kind == "hell")
+                    if (q.kind == "hell" && (!q.choice || Near(q))) // five names side by side would overlap: a choice shows its own up close
                     {
-                        Art.Text(p + Vector2.up * 23, q.info.name, gold);
+                        Art.Text(p + Vector2.up * 23, q.info.name, Items.GradeCol(q.info.grade));
                         Art.Text(p + Vector2.up * 15, q.info.desc, Color.white, 11);
                     }
                 }
@@ -337,6 +368,9 @@ namespace Hell
                             break;
                         case "forge": Art.Sprite("statue", 0, p, layer: 9); break;
                         case "throne": break;
+                        case "town": Town.Draw(q.id, p, q.age, G.modal == null && (G.P.b.p - p).sqrMagnitude < 60 * 60); break;
+                        case "spring": Events.DrawSpring(p, q.age, q.used); break;
+                        case "event": Events.Draw(q.id, p, q.age, q.used, G.modal == null && (G.P.b.p - p).sqrMagnitude < 90 * 90); break;
                         default:
                             string npc = q.kind == "shop" ? "npc_broker" : "npc_orobas";
                             if (q.kind == "shop") Art.Sprite("stall", 0, p, layer: 9);
@@ -355,14 +389,14 @@ namespace Hell
                 }
                 if (G.modal != null || G.P.dead || !Available(q) || !Near(q)) continue;
                 string verb = q.kind switch {
-                    "chest" => "상자 열기", "tarot" => "타로 카드팩 열기", "relic" => (q.info?.name ?? "성물") + " 줍기",
-                    "shop" => "천계 브로커와 거래", "forge" => Items.ForgeHint, "throne" => "반역의 왕좌", "dice" => "오로바스와 주사위 굴리기",
-                    "altar" => q.paid ? "꾹 누르기" : $"피의 제단 · 꾹 (피 {Cost(false)})",
+                    "chest" => "상자 열기", "tarot" => "타로 카드팩 열기", "relic" => (q.info?.name ?? "성물") + " 줍기", "hell" => q.choice ? "하나만 고르기" : "줍기",
+                    "shop" => "천계 브로커와 거래", "forge" => Items.ForgeHint, "throne" => "반역의 왕좌", "town" => Town.Prompt(q.id), "spring" => "영혼의 샘", "event" => Events.Verb(q.id), "dice" => "오로바스와 주사위 굴리기",
+                    "altar" => q.paid ? "꾹 누르기" : $"피의 제단 · 꾹 (골드 {Cost(false)})",
                     "rift" => Items.relicUp >= Items.UP_MAX ? "천계 균열 · 완전체" : q.paid ? "꾹 누르기" :
-                        $"성물 강화 · 꾹 (피 {Cost(true)}, 성공 {Mathf.RoundToInt(Items.RiftRate * 100)}%)",
+                        $"성물 강화 · 꾹 (골드 {Cost(true)})",
                     _ => null };
                 if (verb == null) continue;
-                float height = q.id == "vault" ? 78 : Defs[q.kind].label; // the vault chest sits on a dais
+                float height = q.kind == "chest" && q.id == "vault" ? 78 : q.id == "collector" ? 118 : Defs[q.kind].label; // the vault chest sits on a dais
                 var label = p + Vector2.up * height;
                 Art.Text(label, "[E] " + verb, gold);
                 if (q.paid)
@@ -440,7 +474,7 @@ namespace Hell
             {
                 int value = winnings * 2;
                 if (souls) Player.Heal(value); else G.P.blood += value;
-                result = souls ? "영혼 보상 · 반 칸 ×" + value : "피 +" + value;
+                result = souls ? "영혼 보상 · 반 칸 ×" + value : "골드 +" + value;
             }
             else
             {
@@ -481,7 +515,7 @@ namespace Hell
             Ui.Frame(new Rect(x, 54, 600, 432), new Color(.16f, .07f, .10f), gold);
             void Line(int y, string text, int size, Color color) => Ui.Label(Ui.Mid(y, 580, 40), text, size, color, TextAnchor.MiddleCenter);
             Line(66, "오로바스의 다이스 포커", 26, gold);
-            Line(104, $"남은 판 {table.rounds}회     피 {G.P.blood}     영혼 {G.P.hp * .5f:0.#}칸", 16, Color.white);
+            Line(104, $"남은 판 {table.rounds}회     골드 {G.P.blood}     영혼 {G.P.hp * .5f:0.#}칸", 16, Color.white);
             Line(144, phase == Phase.Guess ? "기준 주사위" : showHand ? hands[Rank()].name : "판돈을 고르세요", 20, ice);
             if (phase == Phase.Guess)
             {
@@ -509,7 +543,7 @@ namespace Hell
                     for (int i = 0; i < bloodBets.Length; i++)
                     {
                         int amount = bloodBets[i];
-                        if (Button(new Rect(x + 20 + i * 140, 350, 132, 42), $"{i + 1} · 피 {amount} 걸기",
+                        if (Button(new Rect(x + 20 + i * 140, 350, 132, 42), $"{i + 1} · 골드 {amount} 걸기",
                             (KeyCode)((int)KeyCode.Alpha1 + i), table.rounds > 0 && G.P.blood >= amount))
                             Bet(amount, false);
                     }
@@ -529,7 +563,7 @@ namespace Hell
                         doubles++; baseDie = Roll(); phase = Phase.Guess;
                         result = "다음 주사위가 높을까 낮을까? 같으면 무승부";
                     }
-                    if (phase == Phase.Won) Line(398, "상금 " + winnings + (souls ? " × 영혼 반 칸" : "피"), 15, ice);
+                    if (phase == Phase.Won) Line(398, "상금 " + winnings + (souls ? " × 영혼 반 칸" : " 골드"), 15, ice);
                     break;
                 case Phase.Guess:
                     if (Button(left, "낮다 (←)", KeyCode.LeftArrow)) Guess(-1);

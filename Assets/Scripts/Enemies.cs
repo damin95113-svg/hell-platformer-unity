@@ -18,20 +18,22 @@ namespace Hell
             ["hound"] = (12, 22, 14, .55f, false, false, 2), ["mage"] = (12, 10, 20, .55f, true, false, 3), ["eye"] = (16, 12, 20, .6f, true, true, 3),
             ["blade"] = (13, 11, 19, .35f, false, false, 1),
             ["guard"] = (18, 16, 22, .5f, false, false, 1),
+            [Rider.Kind] = (40, 34, 46, Rider.AXE_WIND, false, true, 1), // the elite rooms' rider, see Rider.cs
             ["brute"] = (18, 26, 34, .6f, false, true, 4), ["slime"] = (8, 14, 10, .4f, false, false, 1),
         };
-        public static readonly string[] KINDS = K.Keys.ToArray();
+        public static readonly string[] KINDS = K.Keys.Where(k => k != Rider.Kind).ToArray(); // the kinds ordinary waves pick from
         static readonly float[] HARD = { 1, 1, 1.4f, 1.8f, 2.2f };
         const float HP_UP = 6;
         static float HpScale => 2.5f * HP_UP * (1 + .5f * (G.floor - 1)) * HARD[Mathf.Clamp(G.floor - 1, 0, 4)];
         static float Spd => 1 + .04f * (G.floor - 1);
         static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.35f, .1f, .2f), BLOOD = new(.8f, .12f, .22f);
-        static bool inited; static int preyFloor;
+        const int ELITE_GOLD = 10;
+        static bool inited; static Room preyRoom;
 
         public static void Init()
         {
             if (inited) return; inited = true;
-            G.OnKill += OnKill; G.OnNewRun += () => preyFloor = 0;
+            G.OnKill += OnKill;
         }
 
         public static Enemy Spawn(string kind, Vector2 feet)
@@ -51,15 +53,19 @@ namespace Hell
         static Vector2 Hover(Vector2 p) => Phys.FloorAt(p.x, p.y) ? p + Vector2.up * 28 : p;
         /// Spawn at a room spawn point: bats and mages hover (the eye stands on its stalk).
         public static Enemy SpawnAt(string kind, Vector2 p) => Spawn(kind, kind is "bat" or "mage" ? Hover(p) : p);
-        /// Curse prey: one more elite on the first fight of each floor. Called every tick by the main loop.
+        /// A crowned enemy: hp times the health, a purse of gold on death.
+        public static Enemy SpawnElite(string kind, Vector2 p, float hp = 2)
+        {
+            var e = Spawn(kind, p); e.elite = true; e.hp = e.maxHp = e.maxHp * hp; return e;
+        }
+        /// Curse prey: one more elite in every fight room; it carries a purse. Called every tick by the main loop.
         public static void Prey()
         {
-            if (!Items.HasCurse("prey") || preyFloor == G.floor || G.room.type != RoomType.Fight || G.room.cleared || G.enemies.Count == 0 || G.room.spawns.Count == 0) return;
-            preyFloor = G.floor;
+            if (!Items.HasCurse("prey") || preyRoom == G.room || G.room.type != RoomType.Fight || G.room.cleared || G.enemies.Count == 0 || G.room.spawns.Count == 0) return;
+            preyRoom = G.room;
             var points = BattlePoints(G.room, G.room.fightWave == 2);
             if (points.Length == 0) return;
-            var e = Spawn(G.Pick(KINDS), G.Pick(points));
-            e.hp = e.maxHp = e.maxHp * 2; // shortcut: "elite" = double HP, until there is an elite flag
+            SpawnElite(G.Pick(KINDS), G.Pick(points));
             Hud.Toast("사냥감이 쫓긴다");
         }
 
@@ -113,7 +119,8 @@ namespace Hell
                 _ => null
             };
             var kinds = fixedKinds ?? KINDS.Where(k => K[k].floor <= G.floor).ToArray();
-            int count = fixedKinds?.Length ?? Mathf.Clamp(3 + (G.floor >= 3 ? 1 : 0) + (elite && inner ? 1 : 0), 3, 5);
+            int count = fixedKinds?.Length ?? Mathf.Clamp(3 + (G.floor >= 3 ? 1 : 0), 3, 5);
+            if (elite && inner) SpawnElite(Rider.Kind, Rider.Roomiest(points), 1);
             count = Mathf.Min(count, points.Length);
             for (int i = 0; i < count; i++)
             {
@@ -136,21 +143,21 @@ namespace Hell
 
         // ---------- shared AI helpers ----------
         static void Touch(Enemy e, Rect r) => Player.HurtIn(r, 1, e.C);
-        static bool Sees(Enemy e, float range) => (G.PC - e.C).sqrMagnitude < range * range && Phys.Sight(e.C, G.PC);
-        static void Go(Enemy e, int s) { e.state = s; e.st = 0; }
+        internal static bool Sees(Enemy e, float range) => (G.PC - e.C).sqrMagnitude < range * range && Phys.Sight(e.C, G.PC);
+        internal static void Go(Enemy e, int s) { e.state = s; e.st = 0; }
         /// Free and floored `dist` px ahead of the feet in the facing direction.
-        static bool Clear(Enemy e, float dist) { float x = e.b.p.x + e.face * dist; return !G.room.Solid(new Vector2(x, e.b.p.y + 4)) && Phys.FloorAt(x, e.b.p.y); }
+        internal static bool Clear(Enemy e, float dist) { float x = e.b.p.x + e.face * dist; return !G.room.Solid(new Vector2(x, e.b.p.y + 4)) && Phys.FloorAt(x, e.b.p.y); }
         /// Knockback decays instead of being overwritten by the walk speed.
-        static void Steer(Enemy e, float vx) => e.b.v.x = Mathf.Abs(e.b.v.x - vx) > 60 ? e.b.v.x * .85f : vx;
+        internal static void Steer(Enemy e, float vx) => e.b.v.x = Mathf.Abs(e.b.v.x - vx) > 60 ? e.b.v.x * .85f : vx;
         /// Walk forward; at a wall or ledge turn (patrol) or just stop.
-        static void Walk(Enemy e, float sp, bool turn = true)
+        internal static void Walk(Enemy e, float sp, bool turn = true)
         {
             if (e.b.ground && !Clear(e, e.b.w / 2 + 3)) { if (turn) e.face = -e.face; sp = 0; }
             Steer(e, e.face * sp);
         }
-        static Vector2 Front(Enemy e) => new(e.b.p.x + e.face * (e.b.w / 2 + 2), e.b.p.y + e.b.h * .5f);
+        internal static Vector2 Front(Enemy e) => new(e.b.p.x + e.face * (e.b.w / 2 + 2), e.b.p.y + e.b.h * .5f);
         /// Recover state: stand still, then back to moving with a new cooldown in f0.
-        static void Recover(Enemy e, float time, float cdMin, float cdMax) { Steer(e, 0); if (e.st > time) { Go(e, 0); e.f[0] = G.Range(cdMin, cdMax); } }
+        internal static void Recover(Enemy e, float time, float cdMin, float cdMax) { Steer(e, 0); if (e.st > time) { Go(e, 0); e.f[0] = G.Range(cdMin, cdMax); } }
         /// End of a hopper's wind-up: leap forward (straight up if there is no floor ahead).
         static void Hop(Enemy e, float wind, float vx, float vy, float reach) { Steer(e, 0); if (e.st >= wind) { Go(e, 2); e.b.v = new Vector2(Clear(e, reach) && Clear(e, reach / 2) ? e.face * vx : 0, vy); } }
 
@@ -304,6 +311,8 @@ namespace Hell
                     else Recover(e, .5f, .8f, .8f);
                     break;
 
+                case Rider.Kind: Rider.Think(e, d); break;
+
                 case "slime": // f0 wait between hops
                     if (e.state == 0)
                     {
@@ -381,6 +390,7 @@ namespace Hell
 
         static void DrawE(Enemy e)
         {
+            if (e.kind == Rider.Kind) { Rider.Show(e); return; }
             bool atk = e.state >= 1 && e.state <= 3;
             string silhouette = e.kind == "guard" ? "brute" : e.kind == "blade" ? "imp" : e.kind;
             string sh = silhouette + (atk ? "_atk" : "_move");
@@ -393,6 +403,12 @@ namespace Hell
             Draw.Sprite(sh, fr, pose, e.face < 0, 20, col, -e.face * 5 * pull,
                 sc * (1 + .3f * k + .08f * pull), e.flash > 0, sc * (1 - .25f * k - .16f * pull));
             if (e.state == 1) DrawWindupMark(e, prep);
+            if (e.elite) // a small gold crown
+            {
+                var top = new Vector2(e.C.x, e.R.yMax + 5);
+                Draw.Rect(new Rect(top.x - 5, top.y, 10, 2), Pal.Gold, 23);
+                for (int i = -1; i <= 1; i++) Draw.Rect(new Rect(top.x - 1 + i * 4, top.y + 2, 2, i == 0 ? 4 : 3), Pal.Gold, 23);
+            }
             if (e.kind is "blade" or "guard")
             {
                 bool guard = e.kind == "guard";
@@ -419,10 +435,8 @@ namespace Hell
                     var c = Spawn("slime", e.b.p); c.f[6] = 1; c.b.w = 10; c.b.h = 7; c.hp = c.maxHp = e.maxHp * .45f;
                     c.f[7] = .15f; c.b.v = new Vector2(s * 70, 150); c.face = s;
                 }
-            Props.DropBlood(e.C, 1); // contract: blood on every kill (source: 6% for one chip)
+            Props.DropBlood(e.C, e.elite ? ELITE_GOLD : 1); // gold on every kill; items never drop from minions
             if (G.Chance(.01f * Items.S.soulDropMul)) Props.Spawn("soul", e.b.p, null, G.Chance(.25f) ? 2 : 1); // lamp doubles it (source: heartP)
-            if (G.room != null && G.room.type == RoomType.Fight && !G.enemies.Exists(o => !o.dead && !o.boss) && G.Chance(.12f))
-                Props.Spawn("hell", e.b.p, Items.RandomHell());
         }
     }
 }

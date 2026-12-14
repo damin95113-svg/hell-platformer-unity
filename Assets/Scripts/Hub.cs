@@ -9,7 +9,7 @@ namespace Hell
 {
     public static class Hub
     {
-        [Serializable] public class Meta { public int crowns; public int[] lv = new int[16]; } // lv: one slot per UPS row (spare slots for later rows)
+        [Serializable] public class Meta { public int crowns; public int[] lv = new int[16]; public List<string> open = new(); public string bless = ""; } // lv: one slot per UPS row (spare slots for later rows); open: unlocked relics and items, bless: bought for the next run (Town)
         public static Meta M = new();
         public static string key = "hellcoup_meta";   // PlayerPrefs key (one JSON string); Qa swaps it so bot runs never touch the real save
         public static bool on;                        // true while the player is in the throne room
@@ -29,8 +29,8 @@ namespace Hell
             ("hp", 1, "굳센 영혼", new[] { 10, 25, 50 }, v => $"최대 영혼 +{R(v)}칸"),
             ("dash", 1, "그림자 걸음", new[] { 15, 30, 50 }, v => $"대시 재사용 -{R(12 * v)}%"),
             ("revive", 1, "두 번째 숨", new[] { 50, 80, 120 }, v => $"부활 1회 · 영혼 {R(v)}칸"),
-            ("blood", 2, "군자금", new[] { 10, 20, 40 }, v => $"피 {R(15 * v)}개로 시작"),
-            ("deal", 2, "뒷거래", new[] { 15, 30, 50 }, v => $"상점·제단·균열 -{R(10 * v)}%"),
+            ("blood", 2, "군자금", new[] { 10, 20, 40 }, v => $"골드 {R(15 * v)}개로 시작"),
+            ("deal", 2, "뒷거래", new[] { 15, 30, 50 }, v => $"상점·제단·강화 -{R(10 * v)}%"),
             ("shard", 2, "조각 주머니", new[] { 10, 20, 40 }, v => $"조각 {R(10 * v)}개로 시작"),
             ("crown", 2, "왕관 수집가", new[] { 20, 40, 80 }, v => $"왕관 조각 +{R(25 * v)}%"),
         };
@@ -46,15 +46,19 @@ namespace Hell
         {
             try { M = JsonUtility.FromJson<Meta>(PlayerPrefs.GetString(key, "")) ?? new Meta(); } catch (ArgumentException) { M = new Meta(); } // a broken save starts over
             if (M.lv == null || M.lv.Length != 16) Array.Resize(ref M.lv, 16);
+            M.open ??= new(); M.bless ??= "";
             M.crowns = Mathf.Max(0, M.crowns);
             for (int i = 0; i < 16; i++) M.lv[i] = i < UPS.Length ? Mathf.Clamp(M.lv[i], 0, UPS[i].cost.Length) : 0;
             Items.Rebuild();
         }
-        static void Save() { PlayerPrefs.SetString(key, JsonUtility.ToJson(M)); PlayerPrefs.Save(); }
+        /// True once anything was earned or bought: from then on the title leads to the town.
+        public static bool Known => M.crowns > 0 || Total > 0 || M.open.Count > 0;
+        internal static void Save() { PlayerPrefs.SetString(key, JsonUtility.ToJson(M)); PlayerPrefs.Save(); }
 
         /// The start-of-run gifts (G.NewRun, after Items.Reset).
         public static void StartRun()
         {
+            Town.StartRun();
             G.P.blood += 15 * Lv("blood"); Items.shards += 10 * Lv("shard");
             if (Lv("relic") > 0) Items.Give("relic", null, Lv("relic") + 1);
             G.P.hp = G.P.maxHp;

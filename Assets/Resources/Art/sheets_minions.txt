@@ -16,3 +16,8 @@ brute_move 40 40
 brute_atk 40 40
 slime_move 24 24
 slime_atk 24 24
+# elite rider (Rider.cs): move x6, idle x2, axe x6, charge x5; made from the supplied drawings
+rider_move 96 80
+rider_idle 96 80
+rider_axe 96 80
+rider_charge 96 80

@@ -5,12 +5,13 @@ namespace Hell
 {
     public static class NodeMap
     {
-        public const int RowCount = 8;
+        public const int RowCount = 15;
+        const int Last = RowCount - 1, Step = 55, MaxScroll = (RowCount - 8) * Step; // UI points between rows; eight rows fit the screen
         public sealed class Node
         {
             public readonly int Row, Column;
             public RoomType Type { get; internal set; }
-            public bool Elite => Row == 3;
+            public bool Elite => Row is 3 or 9;
             public IReadOnlyList<Node> Next => Links;
             internal readonly List<Node> Links = new(2);
             internal Node(int row, int column) { Row = row; Column = column; }
@@ -24,7 +25,7 @@ namespace Hell
         public static bool InScene => G.modal == Modal.Map;
         static bool readOnly;
         static int selected, pending = -1, inputFrame = -1;
-        static float openedAt, chosenAt;
+        static float openedAt, chosenAt, scroll, scrollTo;
         const float CutTime = .25f;
         static readonly Color gold = new Color32(245, 193, 92, 255), trail = new Color32(92, 79, 101, 255);
 
@@ -33,12 +34,12 @@ namespace Hell
             for (int r = RowCount - 1; r >= 0; r--)
             {
                 // The entry combat has two exits on the map, so the first branch has two nodes.
-                int count = r == 0 || r == 7 ? 1 : r == 1 ? 2 : G.rng.Next(2, 5);
+                int count = r is 0 or Last ? 1 : r is 1 or Last - 1 ? 2 : G.rng.Next(2, 5);
                 var row = rows[r] = new Node[count];
                 for (int i = 0; i < count; i++)
                 {
                     var node = row[i] = new Node(r, i);
-                    if (r < 7)
+                    if (r < Last)
                     {
                         var next = rows[r + 1];
                         int first = i * next.Length / count;
@@ -51,10 +52,11 @@ namespace Hell
                         Debug.Assert(node.Links.Count >= 1 && node.Links.Count <= 2);
                     }
                     node.Type = r switch {
-                        0 or 3 => RoomType.Fight, 7 => RoomType.Boss,
+                        0 or 3 or 9 => RoomType.Fight, Last => RoomType.Boss,
                         1 when i == 0 => RoomType.Start,
                         1 or 5 when G.floor == 1 => RoomType.Fight,
-                        6 => G.rng.Next(2) == 0 ? RoomType.Shop : RoomType.Altar,
+                        7 => RoomType.Event, Last - 1 => RoomType.Heal, // a "?" halfway and a spring before the boss on every path
+                        Last - 2 => G.rng.Next(2) == 0 ? RoomType.Shop : RoomType.Altar,
                         _ => RollType(node) };
                 }
             }
@@ -68,9 +70,10 @@ namespace Hell
             while (true)
             {
                 RoomType type = G.rng.Next(100) switch {
-                    < 45 => RoomType.Fight, < 57 => RoomType.Chest, < 67 => RoomType.Rift,
-                    < 77 => RoomType.Dice, < 85 => RoomType.Altar, < 93 => RoomType.Shop,
-                    _ => RoomType.Fight };
+                    < 42 => RoomType.Fight, < 52 => RoomType.Chest, < 61 => RoomType.Rift,
+                    < 69 => RoomType.Dice, < 77 => RoomType.Altar, < 85 => RoomType.Shop,
+                    < 90 => RoomType.Heal, _ => RoomType.Event };
+                if (type == RoomType.Event && node.Row == 8) continue; // right after the fixed one
                 if (type == RoomType.Fight || !node.Links.Exists(next => next.Type == type)) return type;
             }
         }
@@ -100,6 +103,7 @@ namespace Hell
             pending = -1;
             inputFrame = Time.frameCount;
             openedAt = Time.unscaledTime;
+            scroll = scrollTo = Home;
             G.modal = Modal.Map;
         }
 
@@ -110,12 +114,24 @@ namespace Hell
             chosenAt = Time.unscaledTime;
         }
 
-        // shortcut: fixed row spacing fits the eight-row floor, revisit if floors grow.
+        /// Leaves the map without choosing: the player stands at the door they opened.
+        public static void Close()
+        {
+            if (!InScene || pending >= 0) return;
+            G.modal = null; Inp.Clear();
+        }
+
+        /// The scroll that puts the current room near the bottom, with the way ahead above it.
+        static float Home => Mathf.Clamp((Current.Row - 1) * Step, 0, MaxScroll);
+        internal static void ScrollTo(float v) => scrollTo = Mathf.Clamp(v, 0, MaxScroll);
+        /// Rows fade out under the title and the key help.
+        static float Edge(float y) => Mathf.Clamp01(Mathf.Min(y - 44, 504 - y) / 22);
+
         static Vector2 Center(Node n)
         {
             float width = Mathf.Min(Ui.W - 48, 720);
             return new Vector2(Mathf.Round(Ui.W / 2 + width * ((n.Column + .5f) / rows[n.Row].Length - .5f)),
-                486 - n.Row * 55);
+                478 - n.Row * Step + Mathf.Round(scroll));
         }
 
         static void Keys()
@@ -125,16 +141,19 @@ namespace Hell
                 if (G.modal == null && !Hub.on && !Rooms.Leaving && !G.P.dead && Input.GetKeyDown(KeyCode.M)) Show(true);
                 return;
             }
-            if (readOnly)
-            {
-                if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.Escape)) G.modal = null;
-                return;
-            }
+            float move = Input.mouseScrollDelta.y * 60;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move += 480 * Time.unscaledDeltaTime;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move -= 480 * Time.unscaledDeltaTime;
+            if (move != 0) ScrollTo(scrollTo + move);
+            if (Input.GetKeyDown(KeyCode.Escape) || (readOnly && Input.GetKeyDown(KeyCode.M))) { Close(); return; }
+            if (readOnly) return;
+            int before = selected;
             int count = Current.Links.Count;
             if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) selected = (selected + count - 1) % count;
             if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) selected = (selected + 1) % count;
             int num = Inp.NumDown();
             if (num > 0 && num <= count) selected = num - 1;
+            if (selected != before) scrollTo = Home;
             if (Input.GetKeyDown(KeyCode.E)) Choose(selected);
         }
 
@@ -145,6 +164,7 @@ namespace Hell
             {
                 inputFrame = Time.frameCount;
                 if (!InScene || pending < 0) Keys();
+                scroll = Mathf.Lerp(scroll, scrollTo, 1 - Mathf.Exp(-14 * Time.unscaledDeltaTime));
             }
             if (!InScene) return;
             float now = Time.unscaledTime;
@@ -180,23 +200,27 @@ namespace Hell
                 for (int j = 1; j < steps; j++)
                 {
                     Vector2 p = Vector2.Lerp(a, b, j / (float)steps);
-                    Ui.Box(new Rect(Mathf.Round(p.x) - 1, Mathf.Round(p.y) - 1, 3, 3), color);
+                    float seen = Edge(p.y);
+                    if (seen > 0) Ui.Box(new Rect(Mathf.Round(p.x) - 1, Mathf.Round(p.y) - 1, 3, 3), color.A(seen));
                 }
             }
             foreach (var row in rows)
             foreach (var node in row)
             {
                 Vector2 p = Center(node);
+                float seen = Edge(p.y);
+                if (seen <= 0) continue;
                 int link = Current.Links.IndexOf(node);
                 if (link >= 0) p.y += Mathf.Round(Mathf.Sin(now * 4));
                 int size = node.Type == RoomType.Boss ? 48 : 32;
                 var icon = new Rect(p.x - size / 2, p.y - size / 2, size, size);
                 bool lit = link >= 0 || path.Contains(node);
                 Color tint = lit ? Color.white : new Color(.45f, .4f, .48f);
-                Ui.Sprite(icon, "sign", RoomInfo.SignFrame(node.Type), tint);
+                Ui.Sprite(icon, "sign", RoomInfo.SignFrame(node.Type), tint.A(seen));
                 if (node.Elite)
                 {
                     Color red = lit ? new Color32(255, 77, 66, 255) : new Color32(125, 51, 58, 255);
+                    red.a = seen;
                     Ui.Box(new Rect(p.x - 5, icon.y - 2, 10, 3), red);
                     Ui.Box(new Rect(p.x - 6, icon.y - 6, 3, 5), red);
                     Ui.Box(new Rect(p.x + 3, icon.y - 6, 3, 5), red);
@@ -214,12 +238,16 @@ namespace Hell
                     }
                 }
                 var label = new Rect(p.x - 26, icon.yMax, 52, 18);
-                Ui.Label(label, node.Elite ? "정예" : RoomInfo.Label(node.Type), 14, gold, TextAnchor.MiddleCenter);
+                Ui.Label(label, node.Elite ? "정예" : RoomInfo.Label(node.Type), 14, gold.A(seen), TextAnchor.MiddleCenter);
                 if (!readOnly && pending < 0 && Ui.Click(Ui.Hover(icon) || Ui.Hover(label))) selected = link;
             }
             Vector2 here = Center(Current);
-            Ui.Sprite(new Rect(here.x + 4, here.y - 47, 40, 40), "player_idle", 0);
-            Ui.Label(new Rect(0, Ui.H - 32, Ui.W, 25), readOnly ? "M / Esc  닫기" : "A / D  선택     E  입장",
+            if (Edge(here.y) > 0) Ui.Sprite(new Rect(here.x + 4, here.y - 47, 40, 40), "player_idle", 0, Color.white.A(Edge(here.y)));
+            // a thin rail shows which part of the floor is on screen
+            const float railTop = 60, railH = 430, thumb = railH * 8 / RowCount;
+            Ui.Box(new Rect(Ui.W - 14, railTop, 3, railH), trail.A(.5f));
+            Ui.Box(new Rect(Ui.W - 15, railTop + (railH - thumb) * (1 - scroll / MaxScroll), 5, thumb), gold.A(.8f));
+            Ui.Label(new Rect(0, Ui.H - 32, Ui.W, 25), readOnly ? "휠 / W S  둘러보기     M / Esc  닫기" : "A / D  선택     E  입장     휠 / W S  둘러보기     Esc  방으로 돌아가기",
                 14, Color.white, TextAnchor.MiddleCenter);
             float fade = pending >= 0 ? (now - chosenAt) / CutTime : readOnly ? 0 : 1 - (now - openedAt) / CutTime;
             if (fade > 0) Ui.Box(Ui.Full, new Color(0, 0, 0, Mathf.Clamp01(fade)));

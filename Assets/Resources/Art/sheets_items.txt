@@ -24,6 +24,8 @@ icon_hell 16 16 c
 icon_curse 16 16 c
 ui_soul 12 12 c
 ui_blood 10 10 c
+pk_gold 8 8 c
+ui_gold 10 10 c
 shot_light 8 8 c
 shot_feather 12 6 c
 shot_lance 24 6 c
