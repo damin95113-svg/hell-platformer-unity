@@ -1,0 +1,11 @@
+# bossb sheets: name cellW cellH (bottom-centre pivot: feet on the bottom row, centred in x)
+boss_stolas_idle 64 64
+boss_stolas_atk 64 64
+boss_barbatos_idle 64 64
+boss_barbatos_atk 64 64
+boss_gremory_idle 64 64
+boss_gremory_atk 64 64
+boss_belial_idle 64 64
+boss_belial_atk 64 64
+boss_angel_idle 80 80
+boss_angel_atk 80 80

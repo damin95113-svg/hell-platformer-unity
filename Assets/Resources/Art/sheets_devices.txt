@@ -1,0 +1,5 @@
+# level devices (Devices.cs), made by _art/devices/make.mjs. pivot bottom-centre
+dev_plat 48 8
+dev_crumble 16 8
+dev_nozzle 16 16
+dev_flame 16 48

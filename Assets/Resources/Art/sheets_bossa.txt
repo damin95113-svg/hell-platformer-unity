@@ -1,0 +1,11 @@
+# bossa: Solomon bosses (pixelcore). idle x2 (breath), atk x2 (0 wind-up telegraph, 1 strike). Facing right, bottom-centre pivot.
+boss_bael_idle 64 64
+boss_bael_atk 64 64
+boss_paimon_idle 64 64
+boss_paimon_atk 64 64
+boss_asmodeus_idle 64 64
+boss_asmodeus_atk 64 64
+boss_astaroth_idle 64 64
+boss_astaroth_atk 64 64
+boss_amon_idle 64 64
+boss_amon_atk 64 64

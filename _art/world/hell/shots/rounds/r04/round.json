@@ -1,0 +1,611 @@
+{
+  "round": 4,
+  "at": 1797080487,
+  "elapsedMin": 32.31,
+  "budgetMin": 180,
+  "pct": 18,
+  "phase": "build",
+  "verdict": "NOT DONE at 18 %: 5 open, first: plane-shares — far 7.0 % of the frame (a plane behind the play plane: 8 % or more): each p; 112 min of look rounds left, capture from min 144",
+  "nextRoundAt": 40,
+  "clock": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\world\\.t0",
+  "kind": "still",
+  "kindFrom": "DECISIONS.md",
+  "open": [
+    {
+      "id": "plane-shares",
+      "text": "plane-shares — far 7.0 % of the frame (a plane behind the play plane: 8 % or more): each plane behind the play plane shows 8 %+ of the frame; sky plus play plane 85 % at most; a near plane of 10–20 % in 2–3 tones, edge broken (ref.mjs primitives 4)",
+      "ref": "ref.mjs primitives 4",
+      "short": "plane-shares far 7.0 % of the frame, a plane behind the play plane: 8 % or more"
+    },
+    {
+      "id": "sky-built",
+      "text": "look sky-built: not ticked",
+      "ref": "ref.mjs scenes 8.9",
+      "short": "sky-built not ticked"
+    },
+    {
+      "id": "own-shadow",
+      "text": "look own-shadow: not ticked",
+      "ref": "ref.mjs light 22",
+      "short": "own-shadow not ticked"
+    },
+    {
+      "id": "reads-at-1x",
+      "text": "look reads-at-1x: not ticked",
+      "ref": "ref.mjs translate 4",
+      "short": "reads-at-1x not ticked"
+    },
+    {
+      "id": "ground-face",
+      "text": "look ground-face: not ticked",
+      "ref": "ref.mjs surfaces 8",
+      "short": "ground-face not ticked"
+    }
+  ],
+  "shares": {},
+  "look": {
+    "rows": [
+      {
+        "id": "two-values",
+        "ok": true,
+        "measure": "5 masses, the flattest spans 0.53 stops (0.5 or more); the play plane's largest area of one normal and one light value holds 2.3 % of the frame (under 10 %)"
+      },
+      {
+        "id": "headroom",
+        "ok": true,
+        "measure": "0.1 % of the lit px at litClamp 0.85, their commonest colour #f49a4a 80 % of them and 0.0 % of the frame; 0.0 % of the lit px at light 2 or more, their commonest colour #513228 33 % of them and 0.0 % of the frame (one colour: under 30 % of them, or under 2.5 % of the frame); per surface, none reaches the clamp (one colour at the clamp: under 60 % of a surface's lit side, or under 1 % of the frame)"
+      },
+      {
+        "id": "plane-shares",
+        "ok": false,
+        "measure": "far 7.0 % of the frame (a plane behind the play plane: 8 % or more)"
+      },
+      {
+        "id": "lamp-ramps",
+        "ok": true,
+        "measure": "prelut and final keep their hues (the largest area that moves: 0 px, limit 17), lights.dither 0.02, no glow ends in a hard edge over the lit cap (0 px together, limit 17); a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's)"
+      },
+      {
+        "id": "lone-px",
+        "ok": true,
+        "measure": "0.7 % (limit 1 %)"
+      }
+    ],
+    "items": [
+      {
+        "id": "two-values",
+        "state": "ok",
+        "measure": "5 masses, the flattest spans 0.53 stops (0.5 or more); the play plane's largest area of one normal and one light value holds 2.3 % of the frame (under 10 %)"
+      },
+      {
+        "id": "headroom",
+        "state": "ok",
+        "measure": "0.1 % of the lit px at litClamp 0.85, their commonest colour #f49a4a 80 % of them and 0.0 % of the frame; 0.0 % of the lit px at light 2 or more, their commonest colour #513228 33 % of them and 0.0 % of the frame (one colour: under 30 % of them, or under 2.5 % of the frame); per surface, none reaches the clamp (one colour at the clamp: under 60 % of a surface's lit side, or under 1 % of the frame)"
+      },
+      {
+        "id": "plane-shares",
+        "state": "fail",
+        "measure": "far 7.0 % of the frame (a plane behind the play plane: 8 % or more)"
+      },
+      {
+        "id": "sky-built",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "lamp-ramps",
+        "state": "ok",
+        "measure": "prelut and final keep their hues (the largest area that moves: 0 px, limit 17), lights.dither 0.02, no glow ends in a hard edge over the lit cap (0 px together, limit 17); a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's)"
+      },
+      {
+        "id": "own-shadow",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "reads-at-1x",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "ground-face",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "lone-px",
+        "state": "ok",
+        "measure": "0.7 % (limit 1 %)"
+      }
+    ]
+  },
+  "complete": null,
+  "converged": null,
+  "change": 3.863,
+  "lever": null,
+  "levers": {
+    "open": [
+      "figures",
+      "focal",
+      "plain",
+      "light",
+      "framing",
+      "second"
+    ],
+    "spent": [],
+    "worked": {},
+    "kept": false,
+    "reopened": null
+  },
+  "gaps": {
+    "plain": {
+      "gap": 11.05,
+      "text": "45.7 % of the frame is a px-for-px copy of another part of it: the area at 16 %, 23 % (33 x 59 % of the frame) appears again 640, 1 units away: one object stamped, or two things alike in that part. Look at the area: a whole object that repeats is built from a recipe with its own seed per instance, silhouette varied first; on a lit frame two like casters throw like shadows (read the albedo view instead)",
+      "region": "the middle-left"
+    },
+    "framing": {
+      "gap": 0.131,
+      "text": "dead dark 8×8 blocks 23 %",
+      "region": "the dark crop, upper-left"
+    },
+    "light": {
+      "gap": -0.525,
+      "text": "light range 1.4 stops on the play band",
+      "region": "the play band"
+    }
+  },
+  "value": {
+    "now": {
+      "dark": 6.46,
+      "p5": 18.3,
+      "p50": 25.3,
+      "p95": 53.7,
+      "edge": 12.51
+    },
+    "ref": null,
+    "against": "no reference",
+    "gated": false,
+    "advice": false,
+    "off": false,
+    "washed": false,
+    "items": []
+  },
+  "planes": [
+    {
+      "name": "play",
+      "px": 31532,
+      "share": 12.165123456790123,
+      "sky": false,
+      "normals": 78.95762143518667,
+      "light": 1.3727118405578984,
+      "albedo": 5.082176780062326,
+      "shadow": 0,
+      "shadowFrom": "shadow",
+      "unlit": 0.6945325383737155,
+      "judged": 12.080632716049383
+    },
+    {
+      "name": "near",
+      "px": 26518,
+      "share": 10.23070987654321,
+      "sky": false,
+      "normals": 94.60743645825477,
+      "light": 0.5333280304931779,
+      "albedo": 1.1852503189456636,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 10.23070987654321
+    },
+    {
+      "name": "mid",
+      "px": 23221,
+      "share": 8.958719135802468,
+      "sky": false,
+      "normals": 96.04237543602774,
+      "light": 2.8503060541782586,
+      "albedo": 3.9417424354747004,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 8.958719135802468
+    },
+    {
+      "name": "far",
+      "px": 18217,
+      "share": 7.028163580246914,
+      "sky": false,
+      "normals": 93.65427897019268,
+      "light": 0.9391091597143708,
+      "albedo": 2.1077318867999537,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 7.028163580246914
+    },
+    {
+      "name": "sky",
+      "px": 159712,
+      "share": 61.617283950617285,
+      "sky": true,
+      "normals": 0,
+      "light": 0,
+      "albedo": 3.2911009411906504,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 61.617283950617285
+    }
+  ],
+  "planeHints": [],
+  "cover": null,
+  "palettes": [
+    {
+      "name": "hell",
+      "count": 44
+    }
+  ],
+  "rows": {
+    "repetition": {
+      "on": "albedo",
+      "cells": 42,
+      "share": 57.6,
+      "shapes": 417,
+      "rows": 91,
+      "ref": null,
+      "limit": 14,
+      "gap": 8.24,
+      "planes": [
+        {
+          "name": "play",
+          "frame": 12.2,
+          "shapes": 110,
+          "repeated": 106,
+          "share": 96.4,
+          "rows": 100,
+          "region": "lower-left"
+        },
+        {
+          "name": "near",
+          "frame": 10.2,
+          "shapes": 63,
+          "repeated": 57,
+          "share": 90.5,
+          "rows": 100,
+          "region": "lower-right"
+        },
+        {
+          "name": "mid",
+          "frame": 9,
+          "shapes": 80,
+          "repeated": 48,
+          "share": 60,
+          "rows": 77,
+          "region": "middle-left"
+        },
+        {
+          "name": "far",
+          "frame": 7,
+          "shapes": 40,
+          "repeated": 15,
+          "share": 37.5,
+          "rows": 93,
+          "region": "lower-right"
+        },
+        {
+          "name": "sky",
+          "frame": 61.6,
+          "shapes": 124,
+          "repeated": 14,
+          "share": 11.3,
+          "rows": 36,
+          "region": "middle-left"
+        }
+      ],
+      "byRegion": [
+        {
+          "name": "upper-left",
+          "shapes": 8,
+          "repeated": 2,
+          "share": 25
+        },
+        {
+          "name": "upper-centre",
+          "shapes": 7,
+          "repeated": 2,
+          "share": 28.6
+        },
+        {
+          "name": "upper-right",
+          "shapes": 9,
+          "repeated": 1,
+          "share": 11.1
+        },
+        {
+          "name": "middle-left",
+          "shapes": 57,
+          "repeated": 23,
+          "share": 40.4
+        },
+        {
+          "name": "centre",
+          "shapes": 41,
+          "repeated": 11,
+          "share": 26.8
+        },
+        {
+          "name": "middle-right",
+          "shapes": 55,
+          "repeated": 22,
+          "share": 40
+        },
+        {
+          "name": "lower-left",
+          "shapes": 81,
+          "repeated": 56,
+          "share": 69.1
+        },
+        {
+          "name": "lower-centre",
+          "shapes": 80,
+          "repeated": 63,
+          "share": 78.8
+        },
+        {
+          "name": "lower-right",
+          "shapes": 79,
+          "repeated": 60,
+          "share": 75.9
+        }
+      ],
+      "items": [
+        {
+          "where": "the play plane (lower-left)",
+          "share": 96.4,
+          "shapes": 110,
+          "rows": 100,
+          "gap": 8.24,
+          "text": "the play plane (lower-left): 96 % of its 110 shapes are one silhouette repeated 4 times or more, 100 % of them in rows on a shared baseline"
+        },
+        {
+          "where": "the near plane (lower-right)",
+          "share": 90.5,
+          "shapes": 63,
+          "rows": 100,
+          "gap": 7.65,
+          "text": "the near plane (lower-right): 91 % of its 63 shapes are one silhouette repeated 4 times or more, 100 % of them in rows on a shared baseline"
+        },
+        {
+          "where": "the lower-centre",
+          "share": 78.8,
+          "shapes": 80,
+          "rows": 91,
+          "gap": 6.48,
+          "text": "the lower-centre: 79 % of its 80 shapes are one silhouette repeated 4 times or more, 91 % of them in rows on a shared baseline"
+        },
+        {
+          "where": "the lower-right",
+          "share": 75.9,
+          "shapes": 79,
+          "rows": 91,
+          "gap": 6.19,
+          "text": "the lower-right: 76 % of its 79 shapes are one silhouette repeated 4 times or more, 91 % of them in rows on a shared baseline"
+        }
+      ],
+      "ruled": []
+    },
+    "objects": {
+      "share": 45.7,
+      "ref": null,
+      "offsets": 7,
+      "copies": 2,
+      "flagged": true,
+      "gap": 11.05,
+      "text": "45.7 % of the frame is a px-for-px copy of another part of it: the area at 16 %, 23 % (33 x 59 % of the frame) appears again 640, 1 units away: one object stamped, or two things alike in that part. Look at the area: a whole object that repeats is built from a recipe with its own seed per instance, silhouette varied first; on a lit frame two like casters throw like shadows (read the albedo view instead)",
+      "where": "the middle-left",
+      "groups": []
+    },
+    "regions": {
+      "plan": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\world\\hell\\plan.json",
+      "against": "the plan plan.json (no reference picture: tone and pattern size only)",
+      "view": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "viewWhy": "the scene is one frame",
+      "n": 1,
+      "off": 0,
+      "sheet": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\world\\hell\\shots\\rounds\\r04\\regions.png",
+      "skipped": [],
+      "rows": [
+        {
+          "name": "a",
+          "shape": "a",
+          "ok": true,
+          "accepted": false,
+          "worst": "L",
+          "gap": 0.1,
+          "now": 28.8,
+          "ref": 58.7,
+          "hint": "it reads 28.8 L, darker than its material in full shade under the plan's fill (30; its body tone is 60): baked occlusion or a darkness map sits on it, its body step is darker than the plan's, or the page's fill is under plan.json's light.fill. If it is meant to be this dark, give the region its own band (L: [lo, hi])",
+          "box": [
+            0,
+            0.7,
+            1,
+            0.3
+          ],
+          "shadow": 0
+        }
+      ]
+    },
+    "layout": null,
+    "farBand": {
+      "px": 67956,
+      "share": 26.2,
+      "now": {
+        "p10": 21.6,
+        "p50": 29.6,
+        "p90": 33.9,
+        "spread": 13.6
+      },
+      "ref": null,
+      "gap": -1,
+      "text": "far band: L spread 14, darks at L 22"
+    },
+    "mid": null,
+    "keyMotion": null,
+    "mass": null,
+    "figureClip": null
+  },
+  "repeat": null,
+  "captureAt": 144,
+  "capture": {
+    "sec": null,
+    "estimate": false,
+    "fresh": null,
+    "file": null
+  },
+  "hud": false,
+  "anchor": {
+    "file": null,
+    "name": "none",
+    "why": "the Anchor line of DECISIONS.md says none",
+    "auto": false,
+    "scale": null,
+    "width": null,
+    "height": null
+  },
+  "photo": null,
+  "key": null,
+  "frame": {
+    "width": 960,
+    "height": 270
+  },
+  "zoom": {
+    "sheet": 1,
+    "crops": 4
+  },
+  "crops": [
+    {
+      "label": "now busy 1 @576,216",
+      "x": 576,
+      "y": 216,
+      "w": 96,
+      "h": 54,
+      "edges": 0.41184413580246915,
+      "lum": 0.11862574945373552,
+      "dark": 0.8288966049382716,
+      "black": 0.22280092592592593
+    },
+    {
+      "label": "now busy 2 @48,216",
+      "x": 48,
+      "y": 216,
+      "w": 96,
+      "h": 54,
+      "edges": 0.41030092592592593,
+      "lum": 0.11452687364919571,
+      "dark": 0.8312114197530864,
+      "black": 0.22280092592592593
+    },
+    {
+      "label": "now calm @384,81",
+      "x": 384,
+      "y": 81,
+      "w": 96,
+      "h": 54,
+      "edges": 0.07098765432098765,
+      "lum": 0.15746344177391564,
+      "dark": 0.19695216049382716,
+      "black": 0
+    },
+    {
+      "label": "now dark @0,0",
+      "x": 0,
+      "y": 0,
+      "w": 96,
+      "h": 54,
+      "edges": 0.0038580246913580245,
+      "lum": 0.09381599607015098,
+      "dark": 0.9969135802469136,
+      "black": 0
+    }
+  ],
+  "anchorCrops": [],
+  "boxes": [],
+  "figures": [],
+  "lightStats": {
+    "dropped": 0,
+    "candidates": 0,
+    "budget": 12,
+    "inSolid": 0,
+    "ceiling": 0,
+    "cookie": 0,
+    "drift": 0
+  },
+  "lightRange": {
+    "range": 1.3727118405578984,
+    "share": 0.3861646901833952,
+    "p10": 0.33594074845314026,
+    "p90": 0.8699416518211365,
+    "n": 31532,
+    "clipped": 0
+  },
+  "life": null,
+  "piloted": false,
+  "pageWarnings": [],
+  "planNotes": [],
+  "numbers": {
+    "flat": {
+      "now": 32.871198568872984,
+      "anchor": null
+    },
+    "contrast": {
+      "now": 0.08767452090978622,
+      "anchor": null
+    },
+    "palette": {
+      "now": 28,
+      "anchor": null
+    },
+    "planeDark": {
+      "now": 54.97106481481482,
+      "anchor": null
+    },
+    "planeMid": {
+      "now": 41.87307098765432,
+      "anchor": null
+    },
+    "planeLight": {
+      "now": 3.1558641975308643,
+      "anchor": null
+    },
+    "lumP50": {
+      "now": 0.1135670617222786,
+      "anchor": null
+    },
+    "satP50": {
+      "now": 0.694915235042572,
+      "anchor": null
+    }
+  },
+  "sheet": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\world\\hell\\shots\\rounds\\r04\\sheet.png",
+  "warnings": [
+    "REPETITION — the play plane (lower-left): 96 % of its 110 shapes are one silhouette repeated 4 times or more, 100 % of them in rows on a shared baseline; the near plane (lower-right): 91 % of its 63 shapes are one silhouette repeated 4 times or more, 100 % of them in rows on a shared baseline; the lower-centre: 79 % of its 80 shapes are one silhouette repeated 4 times or more, 91 % of them in rows on a shared baseline. A field stamped from one shape reads as mechanical: vary the size widely (1 : 4 and more), break and overlap the outlines, merge neighbours, and take the shapes off shared baselines; draw what recurs from one recipe with a seed per instance (stampSet, fieldOn), silhouette first (surfaces.md).",
+    "OBJECTS — 45.7 % of the frame is a px-for-px copy of another part of it: the area at 16 %, 23 % (33 x 59 % of the frame) appears again 640, 1 units away: one object stamped, or two things alike in that part. Look at the area: a whole object that repeats is built from a recipe with its own seed per instance, silhouette varied first; on a lit frame two like casters throw like shadows (read the albedo view instead) (surfaces.md, recipes).",
+    "plane-shares — far 7.0 % of the frame (a plane behind the play plane: 8 % or more): each plane behind the play plane shows 8 %+ of the frame; sky plus play plane 85 % at most; a near plane of 10–20 % in 2–3 tones, edge broken (ref.mjs primitives 4)"
+  ],
+  "advice": [
+    "REPETITION — the play plane (lower-left): 96 % of its 110 shapes are one silhouette repeated 4 times or more, 100 % of them in rows on a shared baseline; the near plane (lower-right): 91 % of its 63 shapes are one silhouette repeated 4 times or more, 100 % of them in rows on a shared baseline; the lower-centre: 79 % of its 80 shapes are one silhouette repeated 4 times or more, 91 % of them in rows on a shared baseline. A field stamped from one shape reads as mechanical: vary the size widely (1 : 4 and more), break and overlap the outlines, merge neighbours, and take the shapes off shared baselines; draw what recurs from one recipe with a seed per instance (stampSet, fieldOn), silhouette first (surfaces.md).",
+    "OBJECTS — 45.7 % of the frame is a px-for-px copy of another part of it: the area at 16 %, 23 % (33 x 59 % of the frame) appears again 640, 1 units away: one object stamped, or two things alike in that part. Look at the area: a whole object that repeats is built from a recipe with its own seed per instance, silhouette varied first; on a lit frame two like casters throw like shadows (read the albedo view instead) (surfaces.md, recipes)."
+  ],
+  "notes": [],
+  "next": [
+    "LOOK at shots\\rounds\\r04\\sheet.png and shots\\rounds\\r04\\regions.png (the plan's regions at 4x), then: round.mjs --note \"…\" \"…\" \"…\" (the 3 biggest differences from the spec and the plan, biggest first, each with where and its lever; they go under round 4 in shots\\LOG.md)",
+    "READ as you reach each: ref.mjs --route still --step forms (14.5 KB) · ref.mjs --route still --step light (13.5 KB) · ref.mjs --route still --step format (1.9 KB) · ref.mjs --route still --step figure (6.5 KB, when the plan has a person or an animal)",
+    "DO: big shapes and light first (process.md §4–5). First working version by min 63–81; then round.mjs --complete.",
+    "TIME: next round ~min 40; final capture from min 144 (time it once: record.mjs … --dry-estimate). Never wait for the clock: spare minutes go to the lever. CLOCK: started 21:28, read from C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\world\\.t0. Hand over only through round.mjs --handover."
+  ]
+}

@@ -1,0 +1,38 @@
+# sheets_items: name cellW cellH [c]  (c = centre pivot, else bottom-centre)
+# icon_relic order: light feather halo lance censer bell sword cherub water shield harp trumpet
+# icon_hell order: horn ember hoof eye wing fang tail pouch lamp leash chalice die13 twins thorns cloak vamp hourglass archhorn crown maw fallen heart receipt
+# icon_curse order: rust shackle hwing crack myopia leak tax back dizzy shaky dark thirteen grudge prey fly
+rift 96 144
+altar 128 112
+chest 80 72
+statue 64 112
+door 56 88
+stall 144 104
+chandelier 96 56
+circle 144 16
+dtable 128 28
+coffer 32 24
+brazier 16 32
+barrel 16 20
+sign 16 16
+pk_blood 8 8 c
+pk_soul 12 12 c
+pk_tarot 16 20 c
+pk_relic 16 16 c
+icon_relic 16 16 c
+icon_hell 16 16 c
+icon_curse 16 16 c
+ui_soul 12 12 c
+ui_blood 10 10 c
+shot_light 8 8 c
+shot_feather 12 6 c
+shot_lance 24 6 c
+shot_water 10 10 c
+shot_ring 12 12 c
+shot_shadow 8 8 c
+shot_card 10 8 c
+shot_enemy 8 8 c
+colossus 160 208
+fx_slash 48 32 c
+fx_hit 16 16 c
+fx_boom 32 32 c

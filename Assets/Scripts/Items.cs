@@ -1,0 +1,520 @@
+// Items: the build. Relic table, 22 tarot (+reversed with a paired curse), hell items, curses, rift boosts,
+// the Stats rebuild, the pick modal data and the broker's stock. Ported from card-dungeon-unity Relics.cs / ItemCards.cs / Rift.cs
+// (plan v1 numbers kept). Weapons.cs reads Items.S and the helpers here to fire.
+// Icon frames: icon_relic = RELICS order, icon_hell = HELL order,
+// icon_curse = CURSES order: rust, shackle, hwing, crack, myopia, leak, tax, back, dizzy, shaky, dark, thirteen, grudge, prey, fly
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+namespace Hell
+{
+    public class Stats
+    {
+        // multipliers unless noted; rebuilt by Items whenever the build changes
+        public float dmg = 1, atkSpd = 1, moveSpd = 1, shotSpd = 1, size = 1, crit = .05f, critMul = 2, invMul = 1, bloodMul = 1, dashCdMul = 1;
+        public int airJumps = 1;       // extra jumps in the air
+        public float range = 1, soulDropMul = 1, shopMul = 1; // shopMul: broker and rift prices
+        public int spread, extra, rear, bounce, pierce;       // tarot shape changes (Weapons translates them per relic kind)
+        public float homing, chain, knock, burn; public bool split;
+    }
+    public class Option
+    {
+        public string kind;            // "tarot" | "relic" | "hell" | "rift" | "shop" | "active"
+        public string id, name, desc, curse; // curse = name of the curse that comes with it, or null
+        public string sheet; public int frame; // icon (may be missing)
+        public int grade;              // 1-4 = 일반/희귀/영웅/전설 (0 = no grade)
+        public bool reversed;          // tarot only: reversed card (draw the cursed card face)
+        public int price;              // 0 = free
+        public Action take;            // what Items.Choose runs (Hud never calls this)
+    }
+    public static class Items
+    {
+        public static Stats S = new();
+        public static string relicId = "light"; public static int relicUp = 1;   // equipped relic and its rift stage 1-4
+        public const int UP_MAX = 4;                                              // the complete form
+        public static int relicLv = 1;                                            // floor it was found on: +30% damage per level
+        public static readonly List<string> relicMods = new();                    // rift boosts on the equipped relic (RELIC_MODS ids)
+        // the benched relic (Q swaps it with the active one); benchId null = empty slot
+        public static string benchId; public static int benchUp = 1, benchLv = 1; public static readonly List<string> benchMods = new();
+        public const float SWAP_CD = 1; public static float swapCd;               // seconds left before Q works again
+        public static int shards;                                                 // 조각: second currency from passed / replaced relics, spent at the statue (OpenForge)
+        public static readonly List<string> tarots = new(), hells = new(), curses = new(); // owned ids (duplicates = stacks)
+        public static readonly List<string> tarotRev = new();                     // the reversed copies (also listed in tarots)
+        // the pick modal (G.modal == "pick"): Hud draws `pick`, the player chooses with Choose(i)
+        public static readonly List<Option> pick = new(); public static string pickTitle = ""; public static bool pickForced; // forced = cannot pass
+
+        /// id -> row index of a table, built once.
+        public static Dictionary<string, int> Map<T>(T[] rows, Func<T, string> id) { var d = new Dictionary<string, int>(); for (int i = 0; i < rows.Length; i++) d[id(rows[i])] = i; return d; }
+        /// Row index, or -1 for an unknown id.
+        public static int Ix(Dictionary<string, int> d, string id) => id != null && d.TryGetValue(id, out int i) ? i : -1;
+
+        // id, name, style, description, cooldown multiplier, damage multiplier, colour,
+        // kind for the tarot translation table (shot / laser / zone / melee), sheet of its shots
+        public static readonly (string id, string n, string s, string d, float cd, float dm, string col, string kind, string sheet)[] RELICS =
+        {
+            ("light", "금빛 초승달", "탄막", "금빛 초승달 칼날을 탄막으로 던진다", 1f, 1f, "#ffd23f", "shot", "shot_moon"),
+            ("feather", "세라핌의 깃털", "산탄", "빛 깃털 다섯 개를 부채꼴로 흩뿌린다", 1.35f, .5f, "#fff2b0", "shot", "shot_feather"),
+            ("halo", "천사의 고리", "레이저", "조준한 방향을 꿰뚫는 레이저", 1.2f, 1f, "#9be7ff", "laser", "shot_card"),
+            ("lance", "롱기누스의 창", "저격", "느리지만 무겁게 꿰뚫는 창", 1.7f, 2.4f, "#ffd166", "shot", "shot_lance"),
+            ("censer", "성스러운 향로", "장판", "조준한 곳에 타오르는 빛 장판", 1.8f, .32f, "#ffb347", "zone", "shot_card"),
+            ("bell", "심판의 종", "주변 파동", "내 주변에 빛의 파동을 울린다", 1.4f, 1.5f, "#e8f6ff", "zone", "shot_card"),
+            ("sword", "대천사의 검", "근접", "앞을 크게 벤다. 적 탄도 지운다", 1.3f, 2f, "#ffffff", "melee", "shot_card"),
+            ("cherub", "케루빔의 눈", "소환", "주위를 도는 눈이 가까운 적을 쏜다", 1f, .45f, "#ffe9a8", "shot", "shot_light"),
+            ("water", "성수 병", "투척", "던지면 터지는 성수 병", 1.5f, 1.7f, "#8fd8ff", "zone", "shot_water"),
+            ("shield", "미카엘의 방패", "반사", "앞을 밀치고 적 탄을 되받아친다", 1.2f, 1.4f, "#ffd98a", "melee", "shot_card"),
+            ("harp", "천상의 하프", "튕김", "벽에 튕기며 커지는 음파 고리", 1.2f, .9f, "#c9b6ff", "shot", "shot_ring"),
+            ("trumpet", "가브리엘의 나팔", "차지", "눌렀다 떼면 충격파, 오래 모을수록 강하다", .8f, 1f, "#ffe08a", "laser", "shot_card"),
+            ("daggers", "쌍검", "근접 연격", "1타로 짧게 파고들고 3타째에 제자리에서 두 검을 교차해 벤다", .39f, 1f, "#aeeaff", "melee", null),
+            ("maul", "대형 철퇴", "근접 강타", "잠시 모아 적을 밀어낸다. 벽에 부딪히면 추가 피해", .82f, 1f, "#ffce79", "melee", null),
+        };
+        static readonly Dictionary<string, int> RI = Map(RELICS, r => r.id);
+        static readonly Color[] RELIC_COL = RELICS.Select(r => ColorUtility.TryParseHtmlString(r.col, out var c) ? c : Color.white).ToArray();
+        static int RelicI(string id) => Mathf.Max(0, Ix(RI, id)); // an unknown id reads as the first relic
+        public static (string id, string n, string s, string d, float cd, float dm, string col, string kind, string sheet) Relic(string id) => RELICS[RelicI(id)];
+        public static Color Col(string id) => RELIC_COL[RelicI(id)];
+        /// Relic kind for the tarot translation table: shot / laser / zone / melee.
+        public static string KindOf(string id) => Relic(id).kind;
+        public static string RK => KindOf(relicId);
+
+        // 22 major arcana: id, name, class (one per class in a pack), stack cap,
+        // number card (reversed = +1 instead of x1.5), the fixed curse of its reversed copy
+        static readonly (string id, string n, string cls, int cap, bool num, string curse)[] TAROT =
+        {
+            ("fool", "바보", "특수", 2, false, "leak"), ("magician", "마법사", "형태", 3, false, "shackle"), ("priestess", "여사제", "적중", 1, false, "dark"),
+            ("empress", "여황제", "처치", 2, false, "grudge"), ("emperor", "황제", "수", 3, true, "tax"), ("hierophant", "교황", "적중", 2, false, "thirteen"),
+            ("lovers", "연인", "궤적", 2, false, "back"), ("chariot", "전차", "기동", 1, false, "shackle"), ("strength", "힘", "적중", 1, false, "hwing"),
+            ("hermit", "은둔자", "궤적", 2, false, "shaky"), ("wheel", "운명의 수레바퀴", "특수", 1, false, "dizzy"), ("justice", "정의", "방어", 1, false, "crack"),
+            ("hanged", "매달린 남자", "조건", 1, false, "hwing"), ("death", "죽음", "적중", 3, false, "crack"), ("temperance", "절제", "회복", 1, false, "leak"),
+            ("devil", "악마", "저주", 1, false, "prey"), ("tower", "탑", "주기", 2, false, "grudge"), ("star", "별", "수", 3, true, "myopia"),
+            ("moon", "달", "수", 2, true, "dark"), ("sun", "태양", "적중", 2, false, "rust"), ("judgement", "심판", "수", 1, true, "back"), ("world", "세계", "적중", 1, false, "rust"),
+        };
+        static readonly Dictionary<string, int> TI = Map(TAROT, t => t.id);
+        /// Row of a tarot id (= its cell in the card atlas), or -1.
+        public static int TarotIndex(string id) => Ix(TI, id);
+        static (string id, string n, string cls, int cap, bool num, string curse) Tarot(string id) => TAROT[TI[id]];
+        public static string TarotDesc(string id)
+        {
+            string k = RK;
+            return id switch
+            {
+                "fool" => "가진 타로 한 장을 복제",
+                "magician" => k == "shot" ? "탄 크기 +20%" : k == "laser" ? "굵기 +20%" : k == "zone" ? "범위 +20%" : "반경 +20%",
+                "priestess" => "적중한 적에 표식, 받는 피해 +20%",
+                "empress" => "처치 시 20% 확률로 빛 폭발",
+                "emperor" => k == "shot" ? "부채꼴 탄 +1" : k == "laser" ? "갈래 +1" : k == "zone" ? "작은 장판 +1" : "베기 각도 +30도",
+                "hierophant" => "30% 확률 연쇄 번개",
+                "lovers" => k == "shot" ? "벽 튕김 +1" : k == "laser" ? "벽에서 한 번 반사" : k == "zone" ? "장판이 적에게 다가간다" : "튕기는 검기 발사",
+                "chariot" => "구르기 끝에 자동 공격, 탄속 +20%",
+                "strength" => "넉백 증가, 벽에 부딪힌 적 추가 피해",
+                "hermit" => k == "shot" ? "유도 탄" : k == "laser" ? "조준 자동 보정" : k == "zone" ? "가까운 적 위치에 생성" : "베기 방향 자동 보정",
+                "wheel" => "적중마다 무작위 적중 효과",
+                "justice" => "피격 시 주변 적 반격, 무적 시간 +30%",
+                "hanged" => "멈춰 있으면 공격 속도 +30%",
+                "death" => k == "shot" ? "관통 +1" : "체력 15% 이하 적 처형",
+                "temperance" => "15마리 처치마다 영혼 반 칸",
+                "devil" => "저주 하나당 공격력 +12%, 저주가 따라온다",
+                "tower" => "5번째 공격마다 낙뢰",
+                "star" => k == "shot" ? "탄 +1" : k == "laser" ? "레이저 +1줄" : k == "zone" ? (relicId == "bell" ? "파동 2연타" : "장판 +1") : "2연속 베기",
+                "moon" => "50% 확률로 유도 그림자 탄",
+                "sun" => "3초 화상, 죽으면 옆으로 번진다",
+                "judgement" => k == "shot" ? "등 뒤로도 발사" : k == "laser" ? "뒤로도 레이저" : k == "zone" ? (relicId == "bell" ? "파동 범위 +25%" : "내 자리에도 장판") : "360도 베기",
+                "world" => k == "shot" ? "명중 시 세 갈래 분열" : k == "laser" ? "끝에서 세 갈래 분기" : k == "zone" ? "끝나면 작은 장판 3개" : "검기 세 갈래",
+                _ => "",
+            };
+        }
+        static int Cap(string id) => id == "death" && RK != "shot" ? 1 : Tarot(id).cap;
+        // tarot strength: copies up to the cap, a reversed copy counts 1.5 (number cards 2)
+        static readonly Dictionary<string, float> tc = new();
+        public static float Tc(string id) => tc.TryGetValue(id, out var v) ? v : 0;
+        /// Whole-number strength for count cards; a reversed number card adds at most +1 over the cap.
+        public static int Num(string id) { float t = Tc(id); return t <= 0 ? 0 : Mathf.Min(Cap(id) + 1, Mathf.FloorToInt(t + .5f)); }
+        static int Own(string id) => tarots.Count(q => q == id);
+
+        // running sums of one Rebuild: additive bonuses (capped at the end) around the Stats being built
+        class Acc { public Stats s = new(); public float atk, rate, spd, range, shot, size, crit, roll, blood, dmgMul = 1; public int nc; }
+        // hell items: id, name, description, tier (grade - 1: 0 일반 / 1 희귀 / 2 영웅 / 3 전설), unique, stat change per copy
+        // (null = no plain stat: read where it acts, HasHell). Values stack additively.
+        static readonly (string id, string n, string d, int tier, bool u, Action<Acc> f)[] HELL =
+        {
+            ("horn", "부러진 뿔", "공격력 +12%", 0, false, a => a.atk += .12f),
+            ("ember", "꺼지지 않는 불씨", "공격 속도 +10%", 0, false, a => a.rate += .1f),
+            ("hoof", "지옥마의 편자", "이동 속도 +10%", 0, false, a => a.spd += .1f),
+            ("eye", "박쥐의 눈", "사거리 +25%", 0, false, a => a.range += .25f),
+            ("wing", "그을린 날개", "탄속 +25%, 탄 크기 +5%", 0, false, a => { a.shot += .25f; a.size += .05f; }),
+            ("fang", "독사의 송곳니", "치명타 +8%", 0, false, a => a.crit += .08f),
+            ("tail", "임프의 꼬리", "구르기 쿨 -15%", 0, false, a => a.roll += .15f),
+            ("pouch", "말라붙은 피주머니", "피 획득 +30%", 0, false, a => a.blood += .3f),
+            ("lamp", "영혼 등잔", "영혼 드랍 확률 2배", 0, false, a => a.s.soulDropMul *= 2),
+            ("leash", "지옥견의 목줄", "최대 영혼 +1칸, 1칸 회복", 1, false, null),
+            ("chalice", "피의 성배", "영혼 절반 이하일 때 피해 +45%", 1, true, null),
+            ("die13", "망자의 주사위", "13번째 공격마다 피해 4배", 1, true, null),
+            ("twins", "쌍둥이 묘비", "타로 두 장마다 공격 속도 +10%", 1, true, a => a.rate += .1f * Mathf.Min(3, tarots.Count / 2)),
+            ("thorns", "가시 갑옷", "피격 시 주변 적에게 공격력 150% 피해", 1, true, null),
+            ("cloak", "그림자 망토", "구르기 후 1초 동안 피해 +35%", 1, true, null),
+            ("vamp", "흡혈 송곳니", "처치 시 4% 확률로 영혼 반 칸", 1, true, null),
+            ("hourglass", "깨진 모래시계", "방에 들어가면 4초 동안 공격 속도 +50%", 1, true, null),
+            ("archhorn", "대악마의 뿔", "공격력 +40%, 최대 영혼 -1칸", 3, true, a => a.atk += .4f),
+            ("crown", "죄인의 왕관", "저주 하나당 공격력 +15%, 공격 속도 +5%", 3, true, a => { a.atk += .15f * a.nc; a.rate += .05f * a.nc; }),
+            ("maw", "탐욕의 아귀", "가진 피 10개당 공격력 +2%", 2, true, a => a.atk += Mathf.Min(.3f, .02f * (G.P.blood / 10))),
+            ("fallen", "타락한 후광", "천계 균열 성공률 +15%, 천벌 없음", 2, true, null),
+            ("heart", "지옥불 심장", "영혼 1칸 이하일 때 화상 공격, 무적 시간 2배", 3, true, a => { if (G.P.hp <= 2) a.s.invMul *= 2; }),
+            ("receipt", "브로커의 영수증", "상인 제단 균열 비용 -30%", 2, true, a => a.s.shopMul *= .7f),
+        };
+        static readonly Dictionary<string, int> HI = Map(HELL, h => h.id);
+        // grades 1-4, shared by relics (= relicUp) and hell items (= tier + 1): name, colour, shards for a passed / replaced relic, shop price factor
+        static readonly (string n, Color c, int shard, float price)[] GRADES =
+        {
+            ("일반", new Color(.82f, .82f, .80f), 3, 1), ("희귀", new Color(.38f, .66f, 1f), 6, 1.6f),
+            ("영웅", new Color(.74f, .45f, 1f), 12, 2.5f), ("전설", new Color(1f, .82f, .25f), 25, 4),
+        };
+        static (string n, Color c, int shard, float price) Grade(int g) => GRADES[Mathf.Clamp(g, 1, 4) - 1];
+        public static Color GradeCol(int g) => Grade(g).c;
+        public static float GradeMul(int g) => g <= 0 ? 1 : Grade(g).price; // shop price factor for graded goods
+        /// The grade's name in front of a name ("희귀 부러진 뿔").
+        public static string Graded(int g, string name, string sep = " ") => GRADES[g - 1].n + sep + name;
+        static void PayShards(int g, string msg) { shards += GRADES[g - 1].shard; Hud.Toast(msg + GRADES[g - 1].shard); }
+        // percent of 일반/희귀/영웅 (rest = 전설) by floor band 1-2 / 3-4 / 5-6; rows: normal reward, elite or chest, boss
+        static readonly int[,,] GRADE_ODDS = { { { 70, 25, 5 }, { 50, 35, 13 }, { 30, 40, 23 } }, { { 40, 45, 13 }, { 20, 45, 28 }, { 5, 40, 40 } }, { { 0, 60, 35 }, { 0, 35, 50 }, { 0, 15, 55 } } };
+        /// Rolled grade 1-4. src: 0 normal reward, 1 elite or chest, 2 boss.
+        public static int RollGrade(int src = 0)
+        {
+            int band = Mathf.Clamp((G.floor - 1) / 2, 0, 2), x = G.rng.Next(100), g = 1;
+            for (int i = 0; i < 3; i++) { x -= GRADE_ODDS[src, band, i]; if (x < 0) break; g++; }
+            return g;
+        }
+        // curses (3 slots, the oldest is pushed out): id, name, description, stat change (null = read where it acts, HasCurse)
+        static readonly (string id, string n, string d, Action<Acc> f)[] CURSES =
+        {
+            ("rust", "녹슨 뿔", "공격력 -20%", a => a.atk -= .2f), ("shackle", "납 족쇄", "이동 속도 -20%", a => a.spd -= .2f), ("hwing", "무거운 날개", "공격 속도 -15%", a => a.rate -= .15f),
+            ("crack", "금 간 그릇", "최대 영혼 -1칸", null), ("myopia", "근시", "사거리 -30%", a => a.range -= .3f), ("leak", "새는 피주머니", "피 획득 -50%", a => a.blood -= .5f),
+            ("tax", "탐욕세", "상인 제단 균열 비용 +30%", a => a.s.shopMul *= 1.3f), ("back", "거꾸로 걷기", "이동 방향이 반대가 된다", null), ("dizzy", "멀미", "구르면 화면이 한 바퀴 돈다", null),
+            ("shaky", "떨리는 손", "조준이 흔들린다", null), ("dark", "어둠 시야", "화면 가장자리가 어두워진다", null), ("thirteen", "미신", "13번째 공격은 피해가 없다", null),
+            ("grudge", "원한", "쓰러진 적이 가끔 탄을 남긴다", null), ("prey", "사냥감", "층마다 엘리트가 하나 더 나온다", null), ("fly", "똥파리", "효과 없이 저주 칸만 차지한다", null),
+        };
+        static readonly Dictionary<string, int> CI = Map(CURSES, c => c.id);
+        public const int CURSE_MAX = 3;
+        public static bool HasCurse(string id) => curses.Contains(id);
+        public static bool HasHell(string id) => hells.Contains(id);
+        public static bool HasMod(string id) => relicMods.Contains(id);
+
+        // rift (Rift.cs): index = current stage - 1. rel null = common boost, otherwise only for that relic.
+        static readonly int[] RIFT_COST = { 15, 35, 70 };
+        static readonly float[] RIFT_SUCCESS = { .70f, .40f, .10f }, RIFT_SMITE = { .05f, .10f, .15f };
+        static int RiftI => Mathf.Clamp(relicUp, 1, 3) - 1;
+        /// A blood price after the shop multiplier (broker, altar and rift all pay through this).
+        static int Price(float b) => Mathf.CeilToInt(b * S.shopMul);
+        public static int RiftCost => Price(RIFT_COST[RiftI]);
+        public static int AltarCost => Price(20); // BloodAltar.cs
+        public static float RiftRate => Mathf.Min(1, RIFT_SUCCESS[RiftI] + (HasHell("fallen") ? .15f : 0));
+        public static float RiftSmite => HasHell("fallen") ? 0 : RIFT_SMITE[RiftI]; // on a failed try: chance of losing half a soul
+        // id, name, relic (null = common), stat change (null = read where it acts, Weapons: HasMod)
+        static readonly (string id, string n, string rel, Action<Acc> f)[] RELIC_MODS =
+        {
+            ("dmg", "공격력 +25%", null, a => a.atk += .25f), ("rate", "공격속도 +15%", null, a => a.rate += .15f), ("pierce", "관통 +1", null, a => a.s.pierce += 1), ("size", "빛 크기 +15%", null, a => a.size += .15f),
+            ("range", "사거리 +20%", null, a => a.range += .2f), ("crit", "치명타 +10%", null, a => a.crit += .1f), ("home", "유도 +1", null, a => a.s.homing += 1),
+            ("light_a", "탄 +1", "light", a => a.s.extra += 1), ("light_b", "적중 시 작은 빛 튕김", "light", null),
+            ("feather_a", "부채꼴 +2", "feather", null), ("feather_b", "깃털이 바닥에 꽂힌다", "feather", null),
+            ("halo_a", "레이저 굵기 +40%", "halo", null), ("halo_b", "레이저가 잠시 남아 지진다", "halo", null),
+            ("lance_a", "벽에 꽂힌 창이 폭발", "lance", null), ("lance_b", "처치마다 다음 창 피해 +20%", "lance", null),
+            ("censer_a", "장판 최대 개수 +3", "censer", null), ("censer_b", "장판 위에서 공격속도 +20%", "censer", null),
+            ("bell_a", "파동 2연타", "bell", null), ("bell_b", "파동이 적 탄을 지운다", "bell", null),
+            ("sword_a", "3타째 검기 발사", "sword", null), ("sword_b", "탄을 지우면 잠깐 무적", "sword", null),
+            ("cherub_a", "눈 +1", "cherub", null), ("cherub_b", "눈이 적 탄을 막는다", "cherub", null),
+            ("water_a", "터진 자리에 성수 웅덩이", "water", null), ("water_b", "한 번에 세 병", "water", null),
+            ("shield_a", "반사탄 유도", "shield", null), ("shield_b", "탄 다섯 개마다 영혼 보호막", "shield", null),
+            ("harp_a", "튕김 +2", "harp", null), ("harp_b", "고리가 적을 묶는다", "harp", null),
+            ("trumpet_a", "충전 속도 +40%", "trumpet", null), ("trumpet_b", "풀차지 시 기절", "trumpet", null),
+        };
+
+        // relics lying on the floor keep their stage, level and boosts
+        static readonly Dictionary<string, (int up, int lv, List<string> mods)> saved = new();
+        static readonly Dictionary<string, int> MI = Map(RELIC_MODS, m => m.id);
+        static (int, int, int, int) key; static List<Option> shop; static bool atShop;
+        static readonly HashSet<string> shardPaid = new(); // relics already turned into shards once (no drop / pick-up farming)
+
+        public static void Init() { Rebuild(); }
+        public static void Reset()
+        {
+            relicId = "light"; relicUp = relicLv = 1; relicMods.Clear(); saved.Clear();
+            benchId = null; benchUp = benchLv = 1; benchMods.Clear(); swapCd = 0; shards = 0; shardPaid.Clear(); Actives.Reset();
+            tarots.Clear(); tarotRev.Clear(); hells.Clear(); curses.Clear(); pick.Clear(); shop = null; atShop = false; Rebuild();
+            Debug.Assert(benchId == null && relicId == "light" && Actives.id == null, "Items.Reset: run must start with the light active, an empty bench and no active skill");
+        }
+        public static void Tick()
+        {
+            if (swapCd > 0) swapCd -= G.DT;
+            if (Inp.swap) SwapBench();
+            Actives.Tick();
+            if ((G.P.hp, G.P.blood / 10, relicUp, G.P.maxHp) != key) Rebuild(); // low-soul items, maw, a stage raised from outside
+        }
+
+        // ---------- stats ----------
+        /// Rebuilds S from the whole build (additive sums with the plan v1 caps) and the max souls.
+        public static void Rebuild()
+        {
+            var a = new Acc { nc = curses.Count }; var s = a.s;
+            tc.Clear();
+            foreach (var t in TAROT)
+            {
+                int n = Own(t.id); if (n == 0) continue;
+                int keep = Mathf.Min(n, Cap(t.id)), r = Mathf.Min(keep, tarotRev.Count(q => q == t.id));
+                tc[t.id] = keep + r * (t.num ? 1f : .5f);
+            }
+            foreach (var id in curses) { int i = Ix(CI, id); if (i >= 0) CURSES[i].f?.Invoke(a); }
+            a.size += .2f * Tc("magician");
+            s.spread += Num("emperor"); s.extra += Num("star"); s.rear = Num("judgement");
+            s.bounce += Num("lovers"); if (RK == "shot") s.pierce += Num("death");
+            s.homing += Tc("hermit"); s.split = Tc("world") > 0;
+            s.chain += .3f * Tc("hierophant"); a.shot += .2f * Tc("chariot"); s.knock += 60 * Tc("strength"); s.burn += .2f * Tc("sun");
+            s.invMul *= 1 + .3f * Tc("justice");
+            a.atk += .12f * Tc("devil") * a.nc;
+            foreach (var id in hells) { int i = Ix(HI, id); if (i >= 0) HELL[i].f?.Invoke(a); }
+            // rift stage looks: 2-3 slightly bigger, 3 also one extra shot, 4 is the complete form
+            if (relicUp >= 2) s.size *= 1.12f;
+            if (relicUp >= 3) { s.size *= 1.12f; s.extra += 1; }
+            if (relicUp >= 4) { s.size *= 1.15f; a.dmgMul *= 1.5f; s.pierce += 1; }
+            if (Actives.buff == "thirst") a.rate += .5f;     // timed active buffs (Actives ends them and rebuilds)
+            if (Actives.buff == "frenzy") a.dmgMul *= 1.4f;
+            foreach (var id in relicMods) { int i = Ix(MI, id); if (i >= 0) RELIC_MODS[i].f?.Invoke(a); }
+            // permanent growth from the hub (Hub.UPS) feeds the same sums and caps
+            a.atk += .15f * Hub.Lv("dmg"); a.rate += .1f * Hub.Lv("rate"); a.roll += .12f * Hub.Lv("dash"); s.shopMul *= 1 - .1f * Hub.Lv("deal");
+            // caps: rate +100%, speed +50%, crit 50%, dash cooldown -50%
+            s.atkSpd *= 1 + Mathf.Clamp(a.rate, -.8f, 1f); s.moveSpd *= 1 + Mathf.Clamp(a.spd, -.8f, .5f); s.range *= 1 + Mathf.Max(-.8f, a.range);
+            s.shotSpd *= 1 + Mathf.Max(-.8f, a.shot); s.size *= 1 + Mathf.Max(-.5f, a.size); s.crit = Mathf.Min(.5f, s.crit + a.crit);
+            s.dashCdMul *= 1 - Mathf.Min(.5f, a.roll); s.bloodMul *= Mathf.Max(0, 1 + a.blood);
+            s.dmg = Mathf.Max(.1f, 1 + a.atk) * (1 + .3f * (relicLv - 1)) * a.dmgMul; // attack = 80 x this x the relic's multiplier (Weapons)
+            S = s;
+            G.P.maxHp = Mathf.Max(2, 6 + 2 * Hub.Lv("hp") + 2 * hells.Count(h => h == "leash") - (HasHell("archhorn") ? 2 : 0) - (HasCurse("crack") ? 2 : 0));
+            if (G.P.hp > G.P.maxHp) G.P.hp = G.P.maxHp;
+            key = (G.P.hp, G.P.blood / 10, relicUp, G.P.maxHp);
+        }
+
+        // ---------- taking things ----------
+        public static void Give(string kind, string id, int grade = 0) // "hell" | "tarot" | "relic" | "curse" | "active"; id null = random; grade: relic only, 0 = rolled
+        {
+            switch (kind)
+            {
+                case "hell":
+                    {
+                        id ??= RandomHell(); var h = HELL[HI[id]];
+                        if (h.u && HasHell(id)) { id = RandomHell(); h = HELL[HI[id]]; } // a second copy of a unique item turns into another one
+                        hells.Add(id); Rebuild();
+                        if (id == "leash") G.P.hp = Mathf.Min(G.P.maxHp, G.P.hp + 2);
+                        Hud.Toast(h.n + " · " + h.d); break;
+                    }
+                case "tarot":
+                    if (id == null) { var ok = TAROT.Where(t => Own(t.id) < Cap(t.id)).ToArray(); id = G.Pick(ok.Length > 0 ? ok : TAROT).id; }
+                    TakeTarot(id, false); break;
+                case "relic":
+                    if (id == null) { var ok = RELICS.Where(r => r.id != relicId && r.id != benchId).ToArray(); id = G.Pick(ok).id; }
+                    Swap(id, grade > 0 ? grade : RollGrade()); break;
+                case "curse": BindCurse(id ?? RollCurse()); break;
+                case "active": Actives.Equip(id ?? Actives.RandomId(Actives.id)); break;
+            }
+        }
+        /// Grade rolled by RollGrade (floor table). Unique items never repeat.
+        public static string RandomHell()
+        {
+            int tier = RollGrade() - 1;
+            var pool = HELL.Where(h => h.tier == tier && (!h.u || !HasHell(h.id))).ToArray();
+            if (pool.Length == 0) pool = HELL.Where(h => !h.u || !HasHell(h.id)).ToArray();
+            return G.Pick(pool).id;
+        }
+        static string RollCurse() { var cs = CURSES.Where(c => !HasCurse(c.id)).ToArray(); if (cs.Length == 0) cs = CURSES; return G.Pick(cs).id; }
+        static (string id, string n, string d, Action<Acc> f) Curse(string id) => CURSES[Mathf.Max(0, Ix(CI, id))];
+        static void BindCurse(string id)
+        {
+            if (curses.Count >= CURSE_MAX) curses.RemoveAt(0); // the oldest curse is pushed out
+            curses.Add(id); Rebuild(); Hud.Toast("저주 · " + Curse(id).n + " · " + Curse(id).d);
+        }
+        static void TakeTarot(string id, bool rev)
+        {
+            tarots.Add(id); if (rev) tarotRev.Add(id);
+            if (id == "fool") // copy one owned tarot below its cap (reversed: 50% a second copy)
+                for (int n = 0; n < (rev && G.Chance(.5f) ? 2 : 1); n++)
+                {
+                    var c = tarots.Where(q => q != "fool" && Own(q) < Cap(q)).Distinct().ToList();
+                    if (c.Count > 0) { var p = G.Pick(c); tarots.Add(p); Hud.Toast(Tarot(p).n + " 복제"); }
+                }
+            if (id == "devil") BindCurse(RollCurse());
+            Rebuild(); if (!rev && id != "fool" && id != "devil") Hud.Toast(Tarot(id).n + " · " + TarotDesc(id));
+        }
+        // a new relic fills the empty bench first; with both slots full it replaces the active one,
+        // which stays on the floor (not the bare starting light) and pays shards once by its grade
+        static void Swap(string id, int grade = 1, bool equip = false) // grade applies to a relic seen for the first time
+        {
+            if (id == relicId || id == benchId) return;
+            int up, lv; var mods = new List<string>();
+            if (saved.TryGetValue(id, out var sv)) { up = sv.up; lv = sv.lv; mods.AddRange(sv.mods); saved.Remove(id); }
+            else { up = Mathf.Clamp(grade, 1, UP_MAX); lv = Mathf.Clamp(G.floor, 1, G.LAST); } // relics found deeper hit harder
+            Hud.Toast(Graded(up, Relic(id).n));
+            if (benchId == null)
+            {
+                benchId = equip ? relicId : id; benchUp = equip ? relicUp : up; benchLv = equip ? relicLv : lv;
+                benchMods.Clear(); benchMods.AddRange(equip ? relicMods : mods);
+                if (equip)
+                {
+                    relicId = id; relicUp = up; relicLv = lv;
+                    relicMods.Clear(); relicMods.AddRange(mods);
+                    Weapons.ClearFx(); Rebuild();
+                }
+                Hud.Toast("Q로 성물 교체");
+                return;
+            }
+            string old = relicId; int oldUp = relicUp; saved[old] = (relicUp, relicLv, new List<string>(relicMods)); bool bare = old == "light" && relicLv <= 1 && relicUp <= 1;
+            relicId = id; relicUp = up; relicLv = lv; relicMods.Clear(); relicMods.AddRange(mods);
+            Weapons.ClearFx(); Rebuild();
+            if (!bare) Props.Spawn("relic", G.P.b.p, old);
+            if (shardPaid.Add(old)) PayShards(oldUp, "조각 +");
+            Debug.Assert(relicId != benchId, "Items.Swap: the same relic sits in both slots");
+        }
+        /// Q: active and benched relic trade places, then a burst of 150% attack around the player.
+        static void SwapBench()
+        {
+            if (benchId == null || swapCd > 0 || G.P.dead) return;
+            (relicId, benchId) = (benchId, relicId); (relicUp, benchUp) = (benchUp, relicUp); (relicLv, benchLv) = (benchLv, relicLv);
+            var tmp = new List<string>(relicMods); relicMods.Clear(); relicMods.AddRange(benchMods); benchMods.Clear(); benchMods.AddRange(tmp);
+            swapCd = SWAP_CD; Weapons.ClearFx(); Rebuild();
+            Weapons.Blast(G.P.b.C, 60, 1.5f, Col(relicId)); Cam.Shake(2);
+        }
+
+        // ---------- pick modal ----------
+        static void Open(string title, List<Option> opts, bool forced) { pick.Clear(); pick.AddRange(opts); pickTitle = title; pickForced = forced; atShop = false; G.modal = Modal.Pick; }
+        /// 3 tarot cards of different classes, capped cards never show; 20% that one is reversed (effect x1.5 + its paired curse).
+        /// cursed = the altar's cursed pack: all three reversed and no passing.
+        public static void OpenTarotPick(bool cursed = false)
+        {
+            bool open = TAROT.Any(t => t.id != "fool" && Own(t.id) > 0 && Own(t.id) < Cap(t.id));
+            var ok = G.Shuffled(TAROT.Where(t => Own(t.id) < Cap(t.id) && (t.id != "fool" || open))).ToList();
+            var cs = ok.Take(0).ToList(); // empty, same row type
+            foreach (var t in ok) if (cs.Count < 3 && cs.All(c => c.cls != t.cls)) cs.Add(t);
+            foreach (var t in ok.Concat(G.Shuffled(TAROT))) if (cs.Count < 3 && !cs.Any(c => c.id == t.id)) cs.Add(t); // short on classes or cards: fill up
+            int rev = cursed ? 3 : G.Chance(.2f) ? 1 : 0;
+            var opts = cs.Select((t, i) =>
+            {
+                string d = TarotDesc(t.id);
+                if (i >= rev) return new Option { kind = "tarot", id = t.id, name = t.n, desc = d, take = () => TakeTarot(t.id, false) };
+                var c = Curse(G.Chance(.05f) ? "fly" : t.curse);
+                return new Option { kind = "tarot", id = t.id, name = t.n + " 역방향", desc = d + ", 효과 1.5배, 저주 " + c.n + " (" + c.d + ")", curse = c.n, reversed = true, take = () => { TakeTarot(t.id, true); BindCurse(c.id); } };
+            }).ToList(); opts = G.Shuffled(opts).ToList();
+            Open(cursed ? "저주받은 타로 · 한 장은 가져가야 한다" : "타로를 한 장 고른다", opts, cursed);
+        }
+        public static void OpenMeleePick()
+        {
+            var options = new[] { "daggers", "maul" }.Where(id => id != relicId && id != benchId).Select(id =>
+            {
+                var option = Info("relic", id);
+                option.grade = 1;
+                option.take = () => Swap(id, 1, equip: true);
+                return option;
+            }).ToList();
+            if (options.Count > 0) Open("근접 성물을 하나 고른다", options, false);
+        }
+
+        public static void OpenRelicPick()
+        {
+            var opts = G.Shuffled(RELICS.Where(r => r.id != relicId && r.id != benchId)).Take(3).Select(r => { var o = Info("relic", r.id); int g = saved.TryGetValue(r.id, out var sv) ? sv.up : RollGrade(1); o.grade = g; o.name = Graded(g, o.name); o.take = () => Swap(r.id, g); return o; }).ToList();
+            Open("성물을 하나 고른다", opts, false);
+        }
+        /// A rift success (Props rolled it): next stage, banner, then pick 1 of 3 boosts, one of them relic-only.
+        public static void OpenRiftPick()
+        {
+            if (relicUp < UP_MAX) relicUp++;
+            Rebuild();
+            string head = Relic(relicId).n + " +" + (relicUp - 1) + (relicUp == UP_MAX ? " · 완전체!" : "");
+            Hud.Banner(head);
+            var own = G.Shuffled(RELIC_MODS.Where(m => m.rel == relicId && !relicMods.Contains(m.id))).Take(1).ToList();
+            var com = G.Shuffled(RELIC_MODS.Where(m => m.rel == null && !(m.id == "pierce" && relicId == "lance"))).Take(3 - own.Count); // lance already pierces everything
+            var opts = com.Concat(own).Select(m => new Option { kind = "rift", id = m.id, name = m.n, desc = Relic(relicId).n + "에 깃든다 · 성물 강화 " + relicUp + "단계", sheet = "icon_relic", frame = Ix(RI, relicId), take = () => { relicMods.Add(m.id); Rebuild(); } }).ToList();
+            Open(head + " · 하나 고르기", opts, true);
+        }
+        /// The broker sells a relic orb, a tarot pack and one active skill (source prices 30 / 12 / 20, x shop multiplier,
+        /// graded goods x GradeMul). Rolled once per shop room by Props.
+        public static List<Option> ShopStock()
+        {
+            var act = Info("active", Actives.RandomId(Actives.id)); string aid = act.id;
+            act.kind = "shop"; act.name = Graded(act.grade, act.name); act.price = Mathf.CeilToInt(20 * S.shopMul * GradeMul(act.grade)); act.take = () => Give("active", aid);
+            return new()
+            {
+                // shortcut: the relic orb's grade is rolled when it opens, so it is not grade-priced; price it by grade if the orb ever pre-rolls
+                new Option { kind = "shop", id = "relic", name = "천계 브로커의 성물", desc = "성물 3개 중 하나를 고른다", sheet = "pk_relic", price = Price(30), take = () => { OpenRelicPick(); pickForced = true; } }, // a bought relic cannot be passed
+                new Option { kind = "shop", id = "tarot", name = "타로 카드팩", desc = "타로 3장 중 하나를 고른다", sheet = "pk_tarot", price = Price(12), take = () => OpenTarotPick() },
+                act,
+            };
+        }
+        static readonly int[] FORGE_COST = { 10, 25, 60 }; // shards to raise the equipped relic one grade (index = grade - 1)
+        static string Tag(int g) => $"<color=#{ColorUtility.ToHtmlStringRGB(GradeCol(g))}>{Grade(g).n}</color>";
+        /// Prompt of the angel statue: the next step's cost and the grade it gives, in that grade's colour.
+        public static string ForgeHint => "천사상에 조각 바치기" + (relicUp < UP_MAX ? $" · ◆ {FORGE_COST[relicUp - 1]} → {Tag(relicUp + 1)}" : "");
+        /// The angel statue (floor start room and shop): shards raise the equipped relic one grade; the benched relic breaks down into its grade's shards.
+        public static void OpenForge()
+        {
+            var opts = new List<Option>();
+            if (relicUp < UP_MAX)
+            {
+                int c = FORGE_COST[relicUp - 1]; var o = Info("relic", relicId);
+                o.kind = "forge"; o.grade = relicUp + 1; o.name = Graded(o.grade, o.name); o.desc = $"◆ {c} · {Tag(relicUp)} → {Tag(relicUp + 1)}" + (shards < c ? "\n조각이 부족하다" : "");
+                o.take = () =>
+                {
+                    if (shards < c) { Hud.Toast("조각이 부족하다 · " + c + " 필요"); return; }
+                    shards -= c; relicUp++; Rebuild(); Hud.Banner(Graded(relicUp, Relic(relicId).n), "성물 등급이 올랐다");
+                    Fx.Burst(G.PC, GradeCol(relicUp), 24, 160, .6f, 3); Cam.Shake(3);
+                };
+                opts.Add(o);
+            }
+            if (benchId != null)
+            {
+                var o = Info("relic", benchId); int g = benchUp;
+                o.kind = "forge"; o.name += " 분해"; o.desc = $"보조 성물을 부순다 · ◆ +{Grade(g).shard}";
+                o.take = () => { shardPaid.Add(benchId); benchId = null; benchMods.Clear(); PayShards(g, "성물 분해 · 조각 +"); };
+                opts.Add(o);
+            }
+            if (opts.Count == 0) { Hud.Toast("더 올릴 성물이 없다"); return; }
+            Open("천사상 · 조각 ◆ " + shards, opts, false);
+        }
+        public static void OpenShop(List<Option> stock)
+        {
+            if (stock == null || stock.Count == 0) { Hud.Toast("상인: 오늘은 다 팔렸어."); return; }
+            Open("후드 쓴 상인 · 피로 산다", stock, false); shop = stock; atShop = true;
+        }
+        public static void Choose(int i)                            // i = index in pick, or -1 = pass/close
+        {
+            if (i < 0 || i >= pick.Count)
+            {
+                if (pickForced) return;
+                if (!atShop && pick.Any(q => q.kind == "relic")) PayShards(Mathf.Clamp(pick.Max(q => q.grade), 1, 4), "성물을 넘겼다 · 조각 +"); // passing pays by the best grade shown
+                if (atShop) shop = null; Done(); return;
+            }
+            var o = pick[i];
+            if (!Pay(o.price)) return;
+            if (atShop) shop.Remove(o);
+            atShop = false; G.modal = null; o.take?.Invoke();       // shop goods open their own pick
+            if (G.modal == null) Done();
+        }
+        /// Takes `cost` blood; without enough it says so and returns false.
+        public static bool Pay(int cost)
+        {
+            if (G.P.blood < cost) { Hud.Toast("피가 부족하다 · " + cost + " 필요"); return false; }
+            G.P.blood -= cost; return true;
+        }
+        // back to the shop while it has stock, else close
+        static void Done() { if (shop != null && shop.Count > 0) OpenShop(shop); else { shop = null; atShop = false; pick.Clear(); G.modal = null; } }
+
+        /// name/desc/icon for tags and the info screen. kind: "relic" | "tarot" | "hell" | "curse" | "rift" (a rift boost id) | "active".
+        public static Option Info(string kind, string id)
+        {
+            var o = new Option { kind = kind, id = id, name = id, desc = "" };
+            switch (kind)
+            {
+                case "relic": { int i = Ix(RI, id); if (i < 0) break; o.name = RELICS[i].n; o.grade = id == relicId ? relicUp : id == benchId ? benchUp : 0; o.desc = RELICS[i].s + " · " + RELICS[i].d; o.sheet = i < 12 ? "icon_relic" : null; o.frame = i; break; }
+                case "tarot": { int i = TarotIndex(id); if (i < 0) break; o.name = TAROT[i].n; o.desc = TarotDesc(id); o.reversed = tarotRev.Contains(id); break; }
+                case "hell": { int i = Ix(HI, id); if (i < 0) break; o.name = Graded(HELL[i].tier + 1, HELL[i].n); o.grade = HELL[i].tier + 1; o.desc = HELL[i].d; o.sheet = "icon_hell"; o.frame = i; break; }
+                case "curse": { int i = Ix(CI, id); if (i < 0) break; o.name = CURSES[i].n; o.desc = CURSES[i].d; o.sheet = "icon_curse"; o.frame = i; break; }
+                case "rift": { int i = Ix(MI, id); if (i < 0) break; o.name = RELIC_MODS[i].n; o.desc = "성물 강화"; break; }
+                case "active": { int i = Actives.Index(id); if (i < 0) break; var a = Actives.ACTIVES[i]; o.name = a.n; o.grade = a.grade; o.desc = a.d + " · 재사용 " + a.cd + "초 · R"; break; }
+            }
+            return o;
+        }
+    }
+}

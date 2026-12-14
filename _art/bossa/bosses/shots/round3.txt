@@ -1,0 +1,60 @@
+round 3 — kind: character (DECISIONS.md) — clock: 38 of 120 min (32 %), 82 min left — NOT DONE at 32 %: 3 open, first: FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette; 58 min of look rounds left, capture from min 96
+page: index.html
+anchor: none (the Anchor line of DECISIONS.md says none): the frame spec and the plan are the target. --anchor <picture | gallery name> names one, --anchor auto takes the closest engine render as a style anchor
+numbers (now):
+  colours            28   distinct colours → mix ramps per light × material (light.md)
+  (a sheet of views: the scene rows — flat areas, value planes, value structure, light by plane, repetition, stamped objects — are not read; each view is judged by its own rows below)
+  palette            35 of 256 colours in the page's palette "p" (read from the page)
+  views: 20 box(es) on 4 x 5 cells of 96x88 px (the frame over that grid; read from the boxes) → a view fills 60–80 % of its cell's height (characters.md §19)
+  view figure:bael0: 58x61 px = 69 % of its cell's height, 16 % of the shorter side (W)
+  view figure:bael1: 58x62 px = 70 % of its cell's height, 16 % of the shorter side (W)
+  view figure:bael2: 61x56 px = 64 % of its cell's height, 15 % of the shorter side (W)
+  view figure:bael3: 60x62 px = 70 % of its cell's height, 16 % of the shorter side (W)
+  view figure:paimon0: 55x61 px = 69 % of its cell's height, 16 % of the shorter side (W)
+  view figure:paimon1: 55x62 px = 70 % of its cell's height, 16 % of the shorter side (W)
+  view figure:paimon2: 54x61 px = 69 % of its cell's height, 16 % of the shorter side (W)
+  view figure:paimon3: 59x62 px = 70 % of its cell's height, 16 % of the shorter side (W)
+  view figure:asmodeus0: 58x62 px = 70 % of its cell's height, 16 % of the shorter side (W)
+  view figure:asmodeus1: 58x63 px = 72 % of its cell's height, 16 % of the shorter side (W)
+  view figure:asmodeus2: 57x55 px = 63 % of its cell's height, 14 % of the shorter side (W)
+  view figure:asmodeus3: 62x61 px = 69 % of its cell's height, 16 % of the shorter side (W)
+  view figure:astaroth0: 59x64 px = 73 % of its cell's height, 17 % of the shorter side (W)
+  view figure:astaroth1: 59x65 px = 74 % of its cell's height, 17 % of the shorter side (W)
+  view figure:astaroth2: 57x62 px = 70 % of its cell's height, 16 % of the shorter side (W)
+  view figure:astaroth3: 64x64 px = 73 % of its cell's height, 17 % of the shorter side (W)
+  view figure:amon0: 54x54 px = 61 % of its cell's height, 14 % of the shorter side (W)
+  view figure:amon1: 54x55 px = 63 % of its cell's height, 14 % of the shorter side (W)
+  view figure:amon2: 53x58 px = 66 % of its cell's height, 15 % of the shorter side (W)
+  view figure:amon3: 61x55 px = 63 % of its cell's height, 14 % of the shorter side (W)
+  figures on the lit frame (characters.md §0.6, exact masks):
+    figure:bael0: silhouette: only 27 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 27 %, sep 0.14, spans legs 0.28 · body 0.67 · head 0.59)
+    figure:bael1: silhouette: only 27 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 27 %, sep 0.14, spans legs 0.28 · body 0.69 · head 0.59)
+    figure:bael2: silhouette: only 32 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 32 %, sep 0.14, spans legs 0.28 · body 0.69 · head 0.81)
+    figure:bael3: silhouette: only 27 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 27 %, sep 0.11, spans legs 0.28 · body 0.67 · head 0.70)
+    figure:paimon0: silhouette: only 21 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 21 %, sep 0.17, spans legs 0.61 · body 0.66 · head 0.62)
+    figure:paimon1: silhouette: only 22 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 22 %, sep 0.23, spans legs 0.61 · body 0.66 · head 0.62)
+    figure:paimon2: silhouette: only 20 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 20 %, sep 0.17, spans legs 0.61 · body 0.66 · head 0.62)
+    figure:paimon3: silhouette: only 29 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 29 %, sep 0.23, spans legs 0.61 · body 0.66 · head 0.62)
+    figure:asmodeus0: silhouette: only 26 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 26 %, sep 0.14, spans legs 0.38 · body 0.69 · head 0.65)
+    figure:asmodeus1: silhouette: only 28 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 28 %, sep 0.14, spans legs 0.38 · body 0.68 · head 0.65)
+    figure:asmodeus2: silhouette: only 26 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 26 %, sep 0.14, spans legs 0.38 · body 0.70 · head 0.65)
+    figure:asmodeus3: silhouette: only 30 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) (edge 30 %, sep 0.14, spans legs 0.38 · body 0.68 · head 0.81)
+    figure:astaroth0: silhouette: only 22 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) · value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area (edge 22 %, sep 0.05, spans body 0.41 · legs 0.41 · head 0.62)
+    figure:astaroth1: silhouette: only 20 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) · value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area (edge 20 %, sep 0.05, spans body 0.41 · legs 0.41 · head 0.62)
+    figure:astaroth2: silhouette: only 20 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) · value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area (edge 20 %, sep 0.05, spans body 0.41 · legs 0.41 · head 0.62)
+    figure:astaroth3: silhouette: only 25 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area) · value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area (edge 25 %, sep 0.05, spans body 0.41 · legs 0.41 · head 0.62)
+    figure:amon0: reads (edge 84 %, sep 0.00, spans legs 0.70 · body 0.70 · head 0.70)
+    figure:amon1: reads (edge 80 %, sep 0.00, spans legs 0.45 · body 0.70 · head 0.70)
+    figure:amon2: reads (edge 81 %, sep 0.00, spans legs 0.70 · body 0.67 · head 0.70)
+    figure:amon3: reads (edge 90 %, sep 0.00, spans legs 0.67 · body 0.69 · head 0.81)
+WARNING: lone-px — 3.3 % (limit 1 %): isolated single px stay under 1 % of the frame (ref.mjs style 16)
+WARNING: FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette), figure:bael1 (silhouette), figure:bael2 (silhouette). Each part stands off what is behind it at 1× on the lit frame: step its ramp, or move the thing behind it (characters.md §0.6).
+before/after: shots\rounds\r03\vs-prev.png (2.09 % of px changed)
+SHEET (open it and LOOK): shots\rounds\r03\sheet.png   [round took 228.5 s]
+== NEXT (NOT DONE at 32 %: 3 open, first: FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette; 58 min of look rounds left, capture from min 96) ==
+LOOK at shots\rounds\r03\sheet.png, then: round.mjs --note "…" "…" "…" (the 3 biggest differences from the spec and the plan, biggest first, each with where and its lever; they go under round 3 in shots\LOG.md)
+DO: fix open item 1 — FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette), figure:bael1 (silhouette), figure:bael2 (silhouette). Each part stands off what is behind it at 1× on the lit frame: step its ramp, or move the thing behind it (characters.md §0.6). (ref.mjs characters 0.6)
+LEVER: READ characters.md §0, §0.6 — figures and faces (16 of 20 figure(s) fail the lit check: figure:bael0 silhouette, figure:bael1 silhouette): the right body plan, chosen by the body's own properties (never one body with another head on it), every part standing off what is behind it at 1× on the LIT frame, 4–5 tones per part, a pose that says what it does. Tag notes [figures]; round.mjs --done figures "why" when spent.
+LIST: 1 of 7 look items open (lone-px): round.mjs --look
+TIME: next round ~min 46; final capture from min 96 (time it once: record.mjs … --dry-estimate). Never wait for the clock: spare minutes go to the lever. CLOCK: started 21:28, read from C:\Users\User\Documents\다민\hell-platformer-unity\_art\bossa\bosses\.t0. Hand over only through round.mjs --handover.
+round 3 STATUS: NOT DONE at 32 %: 3 open, first: FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette; 58 min of look rounds left, capture from min 96; lever: READ characters.md §0, §0.6 — figures and faces

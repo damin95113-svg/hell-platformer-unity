@@ -1,0 +1,1576 @@
+{
+  "round": 2,
+  "at": 1797080567,
+  "elapsedMin": 29.72,
+  "budgetMin": 120,
+  "pct": 25,
+  "phase": "build",
+  "verdict": "NOT DONE at 25 %: 8 open, first: FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette; 66 min of look rounds left, capture from min 96",
+  "nextRoundAt": 38,
+  "clock": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\bossa\\bosses\\.t0",
+  "kind": "character",
+  "kindFrom": "DECISIONS.md",
+  "open": [
+    {
+      "id": "figures",
+      "text": "FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette), figure:bael1 (silhouette), figure:bael2 (silhouette). Each part stands off what is behind it at 1× on the lit frame: step its ramp, or move the thing behind it (characters.md §0.6).",
+      "ref": "ref.mjs characters 0.6",
+      "short": "FIGURES — 16 of 20 figure(s) fail the lit check with exact mask…"
+    },
+    {
+      "id": "lone-px",
+      "text": "lone-px — 3.3 % (limit 1 %): isolated single px stay under 1 % of the frame (ref.mjs style 16)",
+      "ref": "ref.mjs style 16",
+      "short": "lone-px 3.3 %, limit 1 %"
+    },
+    {
+      "id": "view-drawn",
+      "text": "look view-drawn: not ticked",
+      "ref": "ref.mjs characters 19",
+      "short": "view-drawn not ticked"
+    },
+    {
+      "id": "side-parts",
+      "text": "look side-parts: not ticked",
+      "ref": "ref.mjs characters 19",
+      "short": "side-parts not ticked"
+    },
+    {
+      "id": "limb-split",
+      "text": "look limb-split: not ticked",
+      "ref": "ref.mjs characters 19",
+      "short": "limb-split not ticked"
+    },
+    {
+      "id": "marks-hold",
+      "text": "look marks-hold: not ticked",
+      "ref": "ref.mjs characters 19",
+      "short": "marks-hold not ticked"
+    },
+    {
+      "id": "whole-px",
+      "text": "look whole-px: not ticked",
+      "ref": "ref.mjs motion 8",
+      "short": "whole-px not ticked"
+    },
+    {
+      "id": "floor",
+      "text": "look floor: not ticked",
+      "ref": "ref.mjs characters 19.1",
+      "short": "floor not ticked"
+    }
+  ],
+  "shares": {
+    "figures": 16.82
+  },
+  "look": {
+    "rows": [
+      {
+        "id": "lone-px",
+        "ok": false,
+        "measure": "3.3 % (limit 1 %)"
+      }
+    ],
+    "items": [
+      {
+        "id": "lone-px",
+        "state": "fail",
+        "measure": "3.3 % (limit 1 %)"
+      },
+      {
+        "id": "view-drawn",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "side-parts",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "limb-split",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "marks-hold",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "whole-px",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "floor",
+        "state": "open",
+        "measure": ""
+      }
+    ]
+  },
+  "complete": null,
+  "converged": null,
+  "change": null,
+  "lever": null,
+  "levers": {
+    "open": [
+      "views",
+      "figures",
+      "timing",
+      "cloth",
+      "carried"
+    ],
+    "spent": [],
+    "worked": {},
+    "kept": false,
+    "reopened": null
+  },
+  "gaps": {
+    "figures": {
+      "gap": 0.8,
+      "text": "16 of 20 figure(s) fail the lit check (figure:bael0, figure:bael1)"
+    }
+  },
+  "value": {
+    "now": {
+      "dark": 0.76,
+      "p5": 21.6,
+      "p50": 25.9,
+      "p95": 63.5,
+      "edge": 19.9
+    },
+    "ref": null,
+    "against": "no reference",
+    "gated": false,
+    "advice": false,
+    "off": false,
+    "washed": false,
+    "items": []
+  },
+  "planes": [
+    {
+      "name": "play",
+      "px": 35122,
+      "share": 20.787168560606062,
+      "sky": false,
+      "normals": 0,
+      "light": 0.13502905888650815,
+      "albedo": 6.434628455485669,
+      "shadow": 0,
+      "shadowFrom": "shadow",
+      "unlit": 0,
+      "judged": 20.787168560606062
+    },
+    {
+      "name": "sky",
+      "px": 133838,
+      "share": 79.21283143939394,
+      "sky": true,
+      "normals": 0,
+      "light": 0,
+      "albedo": 0.41137867767110337,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 79.21283143939394
+    }
+  ],
+  "planeHints": [],
+  "cover": null,
+  "palettes": [
+    {
+      "name": "p",
+      "count": 35
+    }
+  ],
+  "rows": {
+    "repetition": {
+      "on": "albedo",
+      "cells": 17,
+      "share": 14.2,
+      "shapes": 148,
+      "rows": 81,
+      "ref": null,
+      "limit": 14,
+      "gap": 1,
+      "planes": [
+        {
+          "name": "play",
+          "frame": 20.8,
+          "shapes": 105,
+          "repeated": 14,
+          "share": 13.3,
+          "rows": 93,
+          "region": "upper-centre"
+        },
+        {
+          "name": "sky",
+          "frame": 79.2,
+          "shapes": 43,
+          "repeated": 7,
+          "share": 16.3,
+          "rows": 57,
+          "region": "lower-centre"
+        }
+      ],
+      "byRegion": [
+        {
+          "name": "upper-left",
+          "shapes": 14,
+          "repeated": 2,
+          "share": 14.3
+        },
+        {
+          "name": "upper-centre",
+          "shapes": 17,
+          "repeated": 3,
+          "share": 17.6
+        },
+        {
+          "name": "upper-right",
+          "shapes": 17,
+          "repeated": 2,
+          "share": 11.8
+        },
+        {
+          "name": "middle-left",
+          "shapes": 6,
+          "repeated": 2,
+          "share": 33.3
+        },
+        {
+          "name": "centre",
+          "shapes": 12,
+          "repeated": 2,
+          "share": 16.7
+        },
+        {
+          "name": "middle-right",
+          "shapes": 7,
+          "repeated": 1,
+          "share": 14.3
+        },
+        {
+          "name": "lower-left",
+          "shapes": 21,
+          "repeated": 2,
+          "share": 9.5
+        },
+        {
+          "name": "lower-centre",
+          "shapes": 32,
+          "repeated": 4,
+          "share": 12.5
+        },
+        {
+          "name": "lower-right",
+          "shapes": 22,
+          "repeated": 3,
+          "share": 13.6
+        }
+      ],
+      "items": [
+        {
+          "where": "the play plane",
+          "share": 100,
+          "shapes": 4,
+          "rows": 100,
+          "gap": 1,
+          "text": "the play plane: 4 of its 4 masses share one outline, only scaled (38 to 50 px wide), in a row on one baseline"
+        },
+        {
+          "where": "the frame",
+          "share": 14.2,
+          "shapes": 148,
+          "rows": 81,
+          "gap": 0.02,
+          "text": "the frame: 14 % of its 148 shapes are one silhouette repeated 4 times or more, 81 % of them in rows on a shared baseline"
+        },
+        {
+          "where": "the play plane (upper-centre)",
+          "share": 13.3,
+          "shapes": 105,
+          "rows": 93,
+          "gap": -0.07,
+          "text": "the play plane (upper-centre): 13 % of its 105 shapes are one silhouette repeated 4 times or more, 93 % of them in rows on a shared baseline"
+        }
+      ],
+      "ruled": []
+    },
+    "objects": {
+      "share": 2.4,
+      "ref": null,
+      "offsets": 1,
+      "copies": 2,
+      "flagged": false,
+      "gap": -1,
+      "text": "",
+      "where": "",
+      "groups": []
+    },
+    "regions": null,
+    "layout": null,
+    "farBand": {
+      "px": 0,
+      "share": 0,
+      "now": null,
+      "ref": null,
+      "gap": -1,
+      "text": ""
+    },
+    "mid": null,
+    "keyMotion": null,
+    "mass": null,
+    "figureClip": null
+  },
+  "repeat": null,
+  "captureAt": 96,
+  "capture": {
+    "sec": null,
+    "estimate": false,
+    "fresh": null,
+    "file": null
+  },
+  "hud": false,
+  "anchor": {
+    "file": null,
+    "name": "none",
+    "why": "the Anchor line of DECISIONS.md says none",
+    "auto": false,
+    "scale": null,
+    "width": null,
+    "height": null
+  },
+  "photo": null,
+  "key": null,
+  "frame": {
+    "width": 384,
+    "height": 440
+  },
+  "zoom": {
+    "sheet": 1,
+    "crops": 4
+  },
+  "crops": [
+    {
+      "label": "now busy 1 @216,225",
+      "x": 216,
+      "y": 225,
+      "w": 55,
+      "h": 31,
+      "edges": 0.5043988269794721,
+      "lum": 0.24680344322122785,
+      "dark": 0.2099706744868035,
+      "black": 0
+    },
+    {
+      "label": "now busy 2 @297,405",
+      "x": 297,
+      "y": 405,
+      "w": 55,
+      "h": 31,
+      "edges": 0.4997067448680352,
+      "lum": 0.3067518180482024,
+      "dark": 0.21524926686217008,
+      "black": 0
+    },
+    {
+      "label": "now calm @162,0",
+      "x": 162,
+      "y": 0,
+      "w": 55,
+      "h": 31,
+      "edges": 0,
+      "lum": 0.13609254360198975,
+      "dark": 0,
+      "black": 0
+    },
+    {
+      "label": "now figure:bael0",
+      "x": 20,
+      "y": 27,
+      "w": 58,
+      "h": 61
+    },
+    {
+      "label": "now figure:bael1",
+      "x": 116,
+      "y": 26,
+      "w": 58,
+      "h": 62
+    },
+    {
+      "label": "now figure:bael2",
+      "x": 209,
+      "y": 32,
+      "w": 61,
+      "h": 56
+    },
+    {
+      "label": "now figure:bael3",
+      "x": 308,
+      "y": 26,
+      "w": 60,
+      "h": 62
+    },
+    {
+      "label": "now figure:paimon0",
+      "x": 23,
+      "y": 114,
+      "w": 55,
+      "h": 61
+    },
+    {
+      "label": "now figure:paimon1",
+      "x": 119,
+      "y": 113,
+      "w": 55,
+      "h": 62
+    },
+    {
+      "label": "now figure:paimon2",
+      "x": 213,
+      "y": 114,
+      "w": 54,
+      "h": 61
+    },
+    {
+      "label": "now figure:paimon3",
+      "x": 308,
+      "y": 113,
+      "w": 59,
+      "h": 62
+    },
+    {
+      "label": "now figure:asmodeus0",
+      "x": 18,
+      "y": 203,
+      "w": 58,
+      "h": 61
+    },
+    {
+      "label": "now figure:asmodeus1",
+      "x": 114,
+      "y": 202,
+      "w": 58,
+      "h": 62
+    },
+    {
+      "label": "now figure:asmodeus2",
+      "x": 208,
+      "y": 209,
+      "w": 57,
+      "h": 55
+    },
+    {
+      "label": "now figure:asmodeus3",
+      "x": 306,
+      "y": 203,
+      "w": 62,
+      "h": 61
+    }
+  ],
+  "anchorCrops": [],
+  "boxes": [
+    {
+      "name": "figure:bael0",
+      "x": 20,
+      "y": 27,
+      "w": 58,
+      "h": 61,
+      "vx": 20,
+      "vy": 27
+    },
+    {
+      "name": "figure:bael1",
+      "x": 116,
+      "y": 26,
+      "w": 58,
+      "h": 62,
+      "vx": 116,
+      "vy": 26
+    },
+    {
+      "name": "figure:bael2",
+      "x": 209,
+      "y": 32,
+      "w": 61,
+      "h": 56,
+      "vx": 209,
+      "vy": 32
+    },
+    {
+      "name": "figure:bael3",
+      "x": 308,
+      "y": 26,
+      "w": 60,
+      "h": 62,
+      "vx": 308,
+      "vy": 26
+    },
+    {
+      "name": "figure:paimon0",
+      "x": 23,
+      "y": 114,
+      "w": 55,
+      "h": 61,
+      "vx": 23,
+      "vy": 114
+    },
+    {
+      "name": "figure:paimon1",
+      "x": 119,
+      "y": 113,
+      "w": 55,
+      "h": 62,
+      "vx": 119,
+      "vy": 113
+    },
+    {
+      "name": "figure:paimon2",
+      "x": 213,
+      "y": 114,
+      "w": 54,
+      "h": 61,
+      "vx": 213,
+      "vy": 114
+    },
+    {
+      "name": "figure:paimon3",
+      "x": 308,
+      "y": 113,
+      "w": 59,
+      "h": 62,
+      "vx": 308,
+      "vy": 113
+    },
+    {
+      "name": "figure:asmodeus0",
+      "x": 18,
+      "y": 203,
+      "w": 58,
+      "h": 61,
+      "vx": 18,
+      "vy": 203
+    },
+    {
+      "name": "figure:asmodeus1",
+      "x": 114,
+      "y": 202,
+      "w": 58,
+      "h": 62,
+      "vx": 114,
+      "vy": 202
+    },
+    {
+      "name": "figure:asmodeus2",
+      "x": 208,
+      "y": 209,
+      "w": 57,
+      "h": 55,
+      "vx": 208,
+      "vy": 209
+    },
+    {
+      "name": "figure:asmodeus3",
+      "x": 306,
+      "y": 203,
+      "w": 62,
+      "h": 61,
+      "vx": 306,
+      "vy": 203
+    },
+    {
+      "name": "figure:astaroth0",
+      "x": 17,
+      "y": 289,
+      "w": 59,
+      "h": 64,
+      "vx": 17,
+      "vy": 289
+    },
+    {
+      "name": "figure:astaroth1",
+      "x": 113,
+      "y": 288,
+      "w": 59,
+      "h": 65,
+      "vx": 113,
+      "vy": 288
+    },
+    {
+      "name": "figure:astaroth2",
+      "x": 209,
+      "y": 290,
+      "w": 57,
+      "h": 63,
+      "vx": 209,
+      "vy": 290
+    },
+    {
+      "name": "figure:astaroth3",
+      "x": 304,
+      "y": 288,
+      "w": 64,
+      "h": 64,
+      "vx": 304,
+      "vy": 288
+    },
+    {
+      "name": "figure:amon0",
+      "x": 18,
+      "y": 386,
+      "w": 54,
+      "h": 54,
+      "vx": 18,
+      "vy": 386
+    },
+    {
+      "name": "figure:amon1",
+      "x": 114,
+      "y": 385,
+      "w": 54,
+      "h": 55,
+      "vx": 114,
+      "vy": 385
+    },
+    {
+      "name": "figure:amon2",
+      "x": 208,
+      "y": 383,
+      "w": 53,
+      "h": 58,
+      "vx": 208,
+      "vy": 383
+    },
+    {
+      "name": "figure:amon3",
+      "x": 306,
+      "y": 385,
+      "w": 61,
+      "h": 55,
+      "vx": 306,
+      "vy": 385
+    }
+  ],
+  "figures": [
+    {
+      "name": "figure:bael0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 27 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 2208,
+      "edge": 0.27205882352941174,
+      "figLuma": 0.27458039215686275,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.13848784313725493,
+      "range": 0.6719168627450981,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.8286486274509803,
+      "skinPx": 29,
+      "headRange": 0.8286486274509803,
+      "parts": {
+        "legs": {
+          "px": 183,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.28093960784313726
+        },
+        "body": {
+          "px": 1565,
+          "contrast": 0.2767405162621164,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 291,
+          "contrast": 0.2984506963417351,
+          "ok": true,
+          "range": 0.5898180392156863
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:bael1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 27 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 2251,
+      "edge": 0.2727272727272727,
+      "figLuma": 0.27458039215686275,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.13848784313725493,
+      "range": 0.6719168627450981,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.8286486274509803,
+      "skinPx": 33,
+      "headRange": 0.8286486274509803,
+      "parts": {
+        "legs": {
+          "px": 183,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.28093960784313726
+        },
+        "body": {
+          "px": 1595,
+          "contrast": 0.2767405162621164,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 302,
+          "contrast": 0.31702577828691425,
+          "ok": true,
+          "range": 0.5898180392156863
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:bael2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 32 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 2040,
+      "edge": 0.3232758620689655,
+      "figLuma": 0.3659545098039216,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.22986196078431376,
+      "range": 0.6719168627450981,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.8286486274509803,
+      "skinPx": 27,
+      "headRange": 0.6206360784313725,
+      "parts": {
+        "legs": {
+          "px": 187,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.28093960784313726
+        },
+        "body": {
+          "px": 1451,
+          "contrast": 0.2767405162621164,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 248,
+          "contrast": 0.2730482098001158,
+          "ok": true,
+          "range": 0.8102015686274509
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:bael3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 27 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 2323,
+      "edge": 0.2743055555555556,
+      "figLuma": 0.24362196078431372,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.1075294117647059,
+      "range": 0.6719168627450981,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.9149850980392156,
+      "skinPx": 17,
+      "headRange": 0.8286486274509803,
+      "parts": {
+        "legs": {
+          "px": 181,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.28093960784313726
+        },
+        "body": {
+          "px": 1694,
+          "contrast": 0.2767405162621164,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 267,
+          "contrast": 0.3018324147815162,
+          "ok": true,
+          "range": 0.7035780392156863
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:paimon0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 21 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1424,
+      "edge": 0.21262458471760798,
+      "figLuma": 0.30958745098039214,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.17349490196078432,
+      "range": 0.6852047058823528,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 58,
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 68,
+      "headRange": 0.7310454901960783,
+      "parts": {
+        "legs": {
+          "px": 307,
+          "contrast": 0.2824052239176235,
+          "ok": true,
+          "range": 0.6098039215686273
+        },
+        "body": {
+          "px": 767,
+          "contrast": 0.28032166946181264,
+          "ok": true,
+          "range": 0.6614847058823529
+        },
+        "head": {
+          "px": 163,
+          "contrast": 0.6063095137397769,
+          "ok": true,
+          "range": 0.6206360784313725
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:paimon1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 22 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1437,
+      "edge": 0.22039473684210525,
+      "figLuma": 0.3708909803921569,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.23479843137254908,
+      "range": 0.6852047058823528,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 57,
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 72,
+      "headRange": 0.7125984313725489,
+      "parts": {
+        "legs": {
+          "px": 310,
+          "contrast": 0.308423830978689,
+          "ok": true,
+          "range": 0.6098039215686273
+        },
+        "body": {
+          "px": 778,
+          "contrast": 0.3077319644393742,
+          "ok": true,
+          "range": 0.6614847058823529
+        },
+        "head": {
+          "px": 161,
+          "contrast": 0.6063095137397769,
+          "ok": true,
+          "range": 0.6206360784313725
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:paimon2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 20 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1368,
+      "edge": 0.20350877192982456,
+      "figLuma": 0.30958745098039214,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.17349490196078432,
+      "range": 0.6852047058823528,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 45,
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 64,
+      "headRange": 0.7348007843137254,
+      "parts": {
+        "legs": {
+          "px": 294,
+          "contrast": 0.308423830978689,
+          "ok": true,
+          "range": 0.6098039215686273
+        },
+        "body": {
+          "px": 760,
+          "contrast": 0.3077319644393742,
+          "ok": true,
+          "range": 0.6614847058823529
+        },
+        "head": {
+          "px": 136,
+          "contrast": 0.38178036565161133,
+          "ok": true,
+          "range": 0.6206360784313725
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:paimon3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 29 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1471,
+      "edge": 0.2902208201892745,
+      "figLuma": 0.3708909803921569,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.23479843137254908,
+      "range": 0.6852047058823528,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 61,
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 80,
+      "headRange": 0.7125984313725489,
+      "parts": {
+        "legs": {
+          "px": 319,
+          "contrast": 0.2824052239176235,
+          "ok": true,
+          "range": 0.6098039215686273
+        },
+        "body": {
+          "px": 791,
+          "contrast": 0.3077319644393742,
+          "ok": true,
+          "range": 0.6614847058823529
+        },
+        "head": {
+          "px": 169,
+          "contrast": 0.4386445866909734,
+          "ok": true,
+          "range": 0.6206360784313725
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:asmodeus0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 28 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1697,
+      "edge": 0.2772020725388601,
+      "figLuma": 0.27458039215686275,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.13848784313725493,
+      "range": 0.6852047058823528,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 129,
+      "headRange": 0.6206360784313725,
+      "parts": {
+        "legs": {
+          "px": 203,
+          "contrast": 0.28017679923794325,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "body": {
+          "px": 1136,
+          "contrast": 0.25141139463089157,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 101,
+          "contrast": 0.6393758971607,
+          "ok": true,
+          "range": 0.5233356862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:asmodeus1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 28 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1706,
+      "edge": 0.2824427480916031,
+      "figLuma": 0.27458039215686275,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.13848784313725493,
+      "range": 0.6852047058823528,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 134,
+      "headRange": 0.6206360784313725,
+      "parts": {
+        "legs": {
+          "px": 203,
+          "contrast": 0.17359398377646418,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "body": {
+          "px": 1142,
+          "contrast": 0.25141139463089157,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 101,
+          "contrast": 0.6507582895386784,
+          "ok": true,
+          "range": 0.5233356862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:asmodeus2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 27 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1512,
+      "edge": 0.273015873015873,
+      "figLuma": 0.27458039215686275,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.13848784313725493,
+      "range": 0.7035780392156863,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 123,
+      "headRange": 0.639083137254902,
+      "parts": {
+        "legs": {
+          "px": 180,
+          "contrast": 0.28017679923794325,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "body": {
+          "px": 1028,
+          "contrast": 0.25141139463089157,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 95,
+          "contrast": 0.6507582895386784,
+          "ok": true,
+          "range": 0.5417827450980393
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:asmodeus3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 31 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 1784,
+      "edge": 0.30548302872062666,
+      "figLuma": 0.27458039215686275,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.13848784313725493,
+      "range": 0.6852047058823528,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 135,
+      "headRange": 0.6206360784313725,
+      "parts": {
+        "legs": {
+          "px": 224,
+          "contrast": 0.17359398377646418,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "body": {
+          "px": 1208,
+          "contrast": 0.25141139463089157,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 102,
+          "contrast": 0.23988976066160195,
+          "ok": true,
+          "range": 0.5233356862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:astaroth0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 22 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 1812,
+      "edge": 0.2181208053691275,
+      "figLuma": 0.18261803921568628,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.04652549019607846,
+      "range": 0.45210666666666655,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 53,
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 71,
+      "headRange": 0.7035780392156863,
+      "parts": {
+        "body": {
+          "px": 1297,
+          "contrast": 0.15095950963299776,
+          "ok": true,
+          "range": 0.4058682352941176
+        },
+        "legs": {
+          "px": 154,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.4058682352941176
+        },
+        "head": {
+          "px": 162,
+          "contrast": 0.6393758971607,
+          "ok": true,
+          "range": 0.6206360784313725
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:astaroth1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 20 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 1836,
+      "edge": 0.20198675496688742,
+      "figLuma": 0.18261803921568628,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.04652549019607846,
+      "range": 0.45210666666666655,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 53,
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 71,
+      "headRange": 0.7035780392156863,
+      "parts": {
+        "body": {
+          "px": 1319,
+          "contrast": 0.15095950963299776,
+          "ok": true,
+          "range": 0.4058682352941176
+        },
+        "legs": {
+          "px": 154,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.4058682352941176
+        },
+        "head": {
+          "px": 162,
+          "contrast": 0.6063095137397769,
+          "ok": true,
+          "range": 0.6206360784313725
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:astaroth2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 19 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 1675,
+      "edge": 0.1897810218978102,
+      "figLuma": 0.18261803921568628,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.04652549019607846,
+      "range": 0.4058682352941176,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 29,
+      "visible": 1,
+      "headMark": 0.6719168627450981,
+      "skinPx": 34,
+      "headRange": 0.6719168627450981,
+      "parts": {
+        "body": {
+          "px": 1239,
+          "contrast": 0.14754064858020616,
+          "ok": true,
+          "range": 0.4058682352941176
+        },
+        "legs": {
+          "px": 150,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.4058682352941176
+        },
+        "head": {
+          "px": 98,
+          "contrast": 0.2563998223411597,
+          "ok": true,
+          "range": 0.5140125490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:astaroth3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 25 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.18) sits on the same value as its surroundings (0.14): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 1875,
+      "edge": 0.254071661237785,
+      "figLuma": 0.18261803921568628,
+      "bgLuma": 0.13609254901960782,
+      "sep": 0.04652549019607846,
+      "range": 0.4058682352941176,
+      "faceLuma": 0.7569317647058824,
+      "faceMark": 0.711050980392157,
+      "faceSep": "NaN",
+      "faceSkin": 56,
+      "visible": 1,
+      "headMark": 0.711050980392157,
+      "skinPx": 69,
+      "headRange": 0.6798580392156863,
+      "parts": {
+        "body": {
+          "px": 1357,
+          "contrast": 0.15095950963299776,
+          "ok": true,
+          "range": 0.4058682352941176
+        },
+        "legs": {
+          "px": 162,
+          "contrast": 0.056744976082907544,
+          "ok": false,
+          "range": 0.4058682352941176
+        },
+        "head": {
+          "px": 163,
+          "contrast": 0.4386445866909734,
+          "ok": true,
+          "range": 0.6206360784313725
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:amon0",
+      "ok": true,
+      "problems": [],
+      "px": 1529,
+      "edge": 0.8352490421455939,
+      "figLuma": 0.24362196078431372,
+      "bgLuma": 0.24362196078431372,
+      "sep": 0,
+      "range": 0.7035780392156863,
+      "faceLuma": 0.37188078431372545,
+      "faceMark": 0.45210666666666655,
+      "faceSep": "NaN",
+      "faceSkin": 33,
+      "visible": 0.9058207979071289,
+      "headMark": 0.8102015686274509,
+      "skinPx": 31,
+      "headRange": 0.8102015686274509,
+      "parts": {
+        "legs": {
+          "px": 394,
+          "contrast": 0.12958752176722144,
+          "ok": true,
+          "range": 0.7035780392156863
+        },
+        "body": {
+          "px": 541,
+          "contrast": 0.08180583909169534,
+          "ok": false,
+          "range": 0.7035780392156863
+        },
+        "head": {
+          "px": 420,
+          "contrast": 0.12958752176722144,
+          "ok": true,
+          "range": 0.7035780392156863
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:amon1",
+      "ok": true,
+      "problems": [],
+      "px": 1545,
+      "edge": 0.8037735849056604,
+      "figLuma": 0.30070431372549017,
+      "bgLuma": 0.24362196078431372,
+      "sep": 0.057082352941176445,
+      "range": 0.7035780392156863,
+      "faceLuma": 0.37188078431372545,
+      "faceMark": 0.49124078431372536,
+      "faceSep": "NaN",
+      "faceSkin": 29,
+      "visible": 0.9119741100323625,
+      "headMark": 0.8102015686274509,
+      "skinPx": 30,
+      "headRange": 0.8102015686274509,
+      "parts": {
+        "legs": {
+          "px": 397,
+          "contrast": 0.12958752176722144,
+          "ok": true,
+          "range": 0.7035780392156863
+        },
+        "body": {
+          "px": 552,
+          "contrast": 0.08180583909169534,
+          "ok": false,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 419,
+          "contrast": 0.23988976066160195,
+          "ok": true,
+          "range": 0.7035780392156863
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:amon2",
+      "ok": true,
+      "problems": [],
+      "px": 1590,
+      "edge": 0.8074074074074075,
+      "figLuma": 0.24362196078431372,
+      "bgLuma": 0.24362196078431372,
+      "sep": 0,
+      "range": 0.7035780392156863,
+      "faceLuma": 0.37188078431372545,
+      "faceMark": 0.7427121568627452,
+      "faceSep": "NaN",
+      "faceSkin": 12,
+      "visible": 0.919496855345912,
+      "headMark": 0.7035780392156863,
+      "skinPx": 43,
+      "headRange": 0.8102015686274509,
+      "parts": {
+        "legs": {
+          "px": 382,
+          "contrast": 0.12958752176722144,
+          "ok": true,
+          "range": 0.7035780392156863
+        },
+        "body": {
+          "px": 636,
+          "contrast": 0.1274552035499412,
+          "ok": true,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 380,
+          "contrast": 0.23988976066160195,
+          "ok": true,
+          "range": 0.7035780392156863
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "figure:amon3",
+      "ok": true,
+      "problems": [],
+      "px": 1699,
+      "edge": 0.8989547038327527,
+      "figLuma": 0.30070431372549017,
+      "bgLuma": 0.24362196078431372,
+      "sep": 0.057082352941176445,
+      "range": 0.6852047058823528,
+      "faceLuma": 0.37188078431372545,
+      "faceMark": 0.8286486274509803,
+      "faceSep": "NaN",
+      "faceSkin": 24,
+      "visible": 0.9293702177751618,
+      "headMark": 0.30826509803921565,
+      "skinPx": 22,
+      "headRange": 0.8102015686274509,
+      "parts": {
+        "legs": {
+          "px": 421,
+          "contrast": 0.05919360710310026,
+          "ok": false,
+          "range": 0.6719168627450981
+        },
+        "body": {
+          "px": 675,
+          "contrast": 0.10409234949862818,
+          "ok": false,
+          "range": 0.6852047058823528
+        },
+        "head": {
+          "px": 409,
+          "contrast": 0.12958752176722144,
+          "ok": true,
+          "range": 0.8102015686274509
+        }
+      },
+      "notes": [],
+      "off": false
+    }
+  ],
+  "lightStats": {
+    "dropped": 0,
+    "candidates": 0,
+    "budget": 12,
+    "inSolid": 0,
+    "ceiling": 0,
+    "cookie": 0,
+    "drift": 0
+  },
+  "lightRange": null,
+  "life": null,
+  "piloted": false,
+  "pageWarnings": [],
+  "planNotes": [],
+  "numbers": {
+    "flat": {
+      "now": 65.33035785446721,
+      "anchor": null
+    },
+    "contrast": {
+      "now": 0,
+      "anchor": null
+    },
+    "palette": {
+      "now": 28,
+      "anchor": null
+    },
+    "planeDark": {
+      "now": 7.06735321969697,
+      "anchor": null
+    },
+    "planeMid": {
+      "now": 84.42057291666667,
+      "anchor": null
+    },
+    "planeLight": {
+      "now": 8.512073863636363,
+      "anchor": null
+    },
+    "lumP50": {
+      "now": 0.13609254360198975,
+      "anchor": null
+    },
+    "satP50": {
+      "now": 0.2380952388048172,
+      "anchor": null
+    }
+  },
+  "sheet": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\bossa\\bosses\\shots\\rounds\\r02\\sheet.png",
+  "warnings": [
+    "lone-px — 3.3 % (limit 1 %): isolated single px stay under 1 % of the frame (ref.mjs style 16)",
+    "FIGURES — 16 of 20 figure(s) fail the lit check with exact masks: figure:bael0 (silhouette), figure:bael1 (silhouette), figure:bael2 (silhouette). Each part stands off what is behind it at 1× on the lit frame: step its ramp, or move the thing behind it (characters.md §0.6)."
+  ],
+  "advice": [],
+  "notes": [],
+  "next": [
+    "LOOK at shots\\rounds\\r02\\sheet.png, then: round.mjs --note \"…\" \"…\" \"…\" (the 3 biggest differences from the spec and the plan, biggest first, each with where and its lever; they go under round 2 in shots\\LOG.md)",
+    "READ as you reach each: ref.mjs --route character --step body (8.0 KB) · ref.mjs --route character --step views (16.1 KB) · ref.mjs --route character --step loops (5.6 KB)",
+    "DO: the body plan and every view first (characters.md §0, §19). First working version by min 42–54; then round.mjs --complete.",
+    "TIME: next round ~min 38; final capture from min 96 (time it once: record.mjs … --dry-estimate). Never wait for the clock: spare minutes go to the lever. CLOCK: started 21:28, read from C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\bossa\\bosses\\.t0. Hand over only through round.mjs --handover."
+  ]
+}

@@ -1,0 +1,278 @@
+// @ts-check
+// Hell Coup sprite sheet: every cell of the player strips and the two NPCs, side view facing right, on a backdrop
+// that cut.mjs keys out by depth. Figures are built by hand on createFigure (characters.md §3.1), one figure per cell.
+// Kit facts this file leans on: the 1 px outline is the silhouette's own outer ring of cells (a shape is drawn 1 px
+// larger than what must show); a rect [u0,u1) covers whole cells; a flat part's pattern sets its tone cell by cell.
+import { createApp, setFrame, withUrlEnv, bakeScene, Z, rampFrom, buildPalette, registerPalette, createFigure, makeStyle,
+  sheetEnv, actorBoxFrom, actorBoxes } from './engine/pixelcore.js';
+import { CELLS, FRAME } from './layout.js';
+
+const W = FRAME.width, H = FRAME.height;
+setFrame(W, H);
+const KEY = /** @type {[number, number]} */ ([-0.6, -0.8]);   // top-left, the art bible's key
+const INK = 0x14090e;
+const ramp = (/** @type {number[]} */ a) => rampFrom(a, a.length);
+// the player: step 0 of a cloth ramp is its inner line, the top step its rim light (pale pink / lamp)
+const HAT = ramp([0x1e0d16, 0x3b1630, 0x5a2444, 0x7e3a5e, 0xc88aa0]);
+const PONCHO = ramp([0x1e0d16, 0x30142a, 0x4a1e3c, 0x6a3052, 0xa86484]);
+const BOOT = ramp([0x1e0d16, 0x34162a, 0x52243e, 0x783a58, 0xa86484]);
+const SOCK = ramp([0x14090e, 0x2a1626, 0x44263c, 0x66405a]);
+const COLLAR = ramp([0x3b1220, 0x7a1830, 0xa82c48, 0xd0506a]);
+const BLACK = ramp([0x14090e, 0x24121e, 0x3a2034, 0x5c3854, 0x94708e]);   // the far half of the bob
+const BOB = ramp([0xb04a78, 0xf49abc, 0xffb0d0, 0xffd0e2, 0xfff0f6]);     // the near half: pale pink
+const PINK = ramp([0x14090e, 0x7a1846, 0xc02868, 0xff3d8a, 0xff9cc2]);    // hot pink: lens, lining, laces; step 0 = the eye
+const SKIN = ramp([0x14090e, 0xb0586a, 0xe0a090, 0xf8d4c0, 0xfff0e4]);    // pale; step 1 = the mouth
+const BLUSH = ramp([0xd87888, 0xf6a8b4, 0xffc8cc]);
+const CARD = ramp([0x7a1846, 0xff3d8a, 0xffe6f0, 0xffffff]);              // pale cards, pink backs
+const SILV = ramp([0x14090e, 0x8a7a8a, 0xe0d4dc, 0xffffff]);
+const ROBE = ramp([0x1c1014, 0x3b2228, 0x5e3a3c, 0x86584e, 0xb08068]);   // the broker: plain ash brown
+const PACK = ramp([0x2a0f1c, 0x5a2a24, 0x8a4a30, 0xb8703c]);
+const COAT = ramp([0x2a0f1c, 0x4a1e22, 0x7a3a2c, 0xa85c3c, 0xd08a58]);   // Orobas: ember-brown horse
+const VEST = ramp([0x3b1220, 0x7a1830, 0xc0303a, 0xe8643c]);
+const LAMP = ramp([0x7a4a2a, 0xc08a40, 0xf4c15a, 0xffe9a8]);
+const CREAM = ramp([0x6e4a48, 0xa88878, 0xd8c0a0, 0xf4e6c8]);
+const DARK = ramp([0x14090e, 0x2a0f1c, 0x4a1c34, 0x6e2c4c, 0x94486a]);   // Orobas's trousers
+const HAIR = ramp([0x14090e, 0x2a1420, 0x452236, 0x5e3048]);             // manes, hooves, the hood's void
+registerPalette('sheet', buildPalette({ ramps: [HAT, PONCHO, BOOT, SOCK, COLLAR, BLACK, BOB, PINK, SKIN, BLUSH, CARD, SILV, ROBE, PACK, COAT, VEST, LAMP, CREAM, DARK, HAIR] }));
+const ENV = withUrlEnv({ palette: 'sheet', ...sheetEnv({ key: KEY, ambient: 1.25, intensity: 0, warm: 0 }) });  // flat: the figure kit paints its form tones in albedo
+const S_FIG = makeStyle({ z: Z.ACTOR, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
+
+const US = new Float64Array(16), VS = new Float64Array(16);
+/** @param {any} fig @param {number[][]} pts @param {number} id   a CONVEX polygon */
+function poly(fig, pts, id) { for (let i = 0; i < pts.length; i++) { US[i] = pts[i][0]; VS[i] = pts[i][1]; } fig.poly(US, VS, pts.length, id); }
+/** @param {any} fig @param {number} u0 @param {number} v0 @param {number} u1 @param {number} v1 @param {number} id */
+const rect = (fig, u0, v0, u1, v1, id) => poly(fig, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], id);
+
+// ---------------------------------------------------------------- the player: chibi, 21 px to the hair, 31 with the hat
+const checker = (/** @type {number} */ u, /** @type {number} */ v) => (((Math.floor(u / 2) + Math.floor(v)) & 1) ? 0 : -1);   // 2 x 1 blocks: the band is two rows
+function makePlayer() {
+  // what the marks follow: the head's offset, the eye and mouth state, the cards in the hand (centre and angle each)
+  const st = { h: 0, eye: 1, mouth: 1, card: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] };
+  const faceMark = (/** @type {number} */ u, /** @type {number} */ v) => {
+    const y = v - st.h;
+    if (u >= 3 && u < 4 && y >= 14 && y < (st.eye ? 16 : 15)) return -3;           // the eye, behind the lens
+    return y >= 14 && y < 16 && ((u >= 2 && u < 3) || u >= 4) ? 1 : 0;                          // pale glass beside it; the rim above and below stays hot pink
+  };
+  const skinMark = (/** @type {number} */ u, /** @type {number} */ v) => {
+    const y = v - st.h;
+    if (st.mouth === 1 && y >= 11 && y < 12 && u >= 3 && u < 5) return -2;         // a small smile
+    if (st.mouth === 2 && y >= 10.5 && y < 12 && u >= 4 && u < 5) return -2;       // an "o"
+    if (y >= 16) return -1;                                                         // the fringe and the brim shade the top of the face
+    if (y < 11 && u < 3) return -1;                                                 // under the jaw
+    return u >= 4 && y >= 12 && y < 13 ? 0 : 0;
+  };
+  const cardMark = (/** @type {number} */ k) => (/** @type {number} */ u, /** @type {number} */ v) => {
+    const c = st.card[k], lx = u - c[0], ly = v - c[1];                             // from the card's lower left corner
+    return lx >= c[2] && lx < c[2] + 1 && ly >= 1.5 ? -1 : 0;                       // the pink back as a stripe inside a pale border
+  };
+  const fig = createFigure({ size: [72, 64], outline: INK, light: KEY, selout: false, parts: {
+    legFar: { ramp: SOCK, dim: 1, base: 2 }, bootFar: { ramp: BOOT, dim: 1, base: 3, seam: false },
+    legNear: { ramp: SOCK, base: 2 }, bootNear: { ramp: BOOT, base: 3, seam: false }, laceNear: { ramp: PINK, flat: true, base: 3 },
+    poncho: { ramp: PONCHO, base: 2 }, lining: { ramp: PINK, flat: true, base: 3, pattern: checker },
+    hairBack: { ramp: BLACK, base: 2, seam: false }, head: { ramp: SKIN, flat: true, base: 3, seam: false, pattern: skinMark },
+    blush: { ramp: BLUSH, flat: true, base: 1 }, lock: { ramp: BOB, base: 2, seam: false }, fringe: { ramp: BOB, base: 2, seam: false, join: 'lock' },
+    face: { ramp: PINK, flat: true, base: 3, pattern: faceMark },   // the round lens; named face so the face check counts it with the head
+    brim: { ramp: HAT, base: 2, seam: false }, crown: { ramp: HAT, base: 2, join: 'brim', seam: false }, brimUnder: { ramp: PINK, flat: true, base: 2 },
+    band: { ramp: SILV, flat: true, base: 1 }, stud: { ramp: SILV, flat: true, base: 2 }, patch: { ramp: PINK, flat: true, base: 2 },
+    charm: { ramp: SILV, flat: true, base: 2 }, notch: { ramp: SILV, flat: true, base: 0 },
+    sleeve: { ramp: PONCHO, base: 2 }, arm: { ramp: SKIN, flat: true, base: 2 },
+    c0: { ramp: CARD, flat: true, base: 2, pattern: cardMark(0) }, c1: { ramp: CARD, flat: true, base: 2, pattern: cardMark(1) },
+    c2: { ramp: CARD, flat: true, base: 2, pattern: cardMark(2) }, hand: { ramp: SKIN, flat: true, base: 3 },
+  } });
+  return Object.assign(fig, { st });
+}
+/** One upright card, w x h cells from its lower left corner (u0, v0); its pink stripe is column `s`. Whole px: a fan is
+ *  three of these stepped, not rotated, so every card keeps clean edges. @param {any} fig @param {number} k */
+function card(fig, k, u0, v0, w, h, s, id) {
+  u0 = Math.round(u0); v0 = Math.round(v0);
+  const c = fig.st.card[k]; c[0] = u0; c[1] = v0; c[2] = s;
+  rect(fig, u0, v0, u0 + w, v0 + h, id);
+}
+// The kit samples an ellipse or a capsule at each cell's LEFT edge and a polygon or a pattern at its centre: half a px
+// apart in u. These put all of them in one space: cell k is u in [k, k+1).
+/** @param {any} fig */
+const ell = (fig, u, v, ru, rv, id) => fig.ellipse(u - 0.5, v, ru, rv, id);
+/** @param {any} fig */
+const cap = (fig, u0, v0, u1, v1, r0, r1, id) => fig.capsule(u0 - 0.5, v0, u1 - 0.5, v1, r0, r1, id);
+/** @param {any} fig @param {any} q the pose: see DEF */
+function posePlayer(fig, q) {
+  const DEF = { by: 0, hb: 0, sh: 0, sy: 1, nf: [1.5, 0], ff: [-2.5, 0], hand: [11, 8], cards: 1, fan: 0, tip: [0, 0], ch: [0, 0], flare: 0, lift: 0,
+    hair: 0, eye: 1, mouth: 1, hat: [0, 0], hatOwn: 0, head: 1 };
+  const p = { ...DEF, ...q }, P = fig.part, b = p.by + 1, h = b + p.hb, f = p.flare, l = p.lift;   // +1: room for the boots under the hem
+  fig.st.h = h; fig.st.eye = p.eye; fig.st.mouth = p.mouth;
+  fig.begin({ shear: p.sh, sy: p.sy });
+  const leg = (/** @type {number[]} */ t, /** @type {number} */ hu, /** @type {number} */ lp, /** @type {number} */ bp, /** @type {number} */ cp) => {
+    fig.limb(hu - 0.5, 7 + b, t[0] - 0.5, t[1] + 4, 2, 2, 1, 1.7, 1.6, 1.6, lp);
+    cap(fig, t[0], t[1] + 2, t[0] + 3.4, t[1] + 1.8, 2, 1.8, bp);                     // the foot
+    cap(fig, t[0], t[1] + 2, t[0], t[1] + 3, 2, 2, bp);                               // the shaft
+    if (cp) rect(fig, t[0] + 1, t[1] + 2, t[0] + 2, t[1] + 4, cp);                    // laces, on the near boot
+  };
+  leg(p.ff, -1.4, P.legFar, P.bootFar, 0);
+  leg(p.nf, 1.4, P.legNear, P.bootNear, P.laceNear);
+  // the poncho: a dark trapezoid with a torn hem
+  poly(fig, [[-4, 13 + b], [4.5, 13 + b], [7.6, 7 + b], [-7.6 - f * 0.8, 7 + b + l]], P.poncho);
+  // its hem turns out and shows the checker lining: one clean band, drooping to a point at the back corner
+  poly(fig, [[-7.6 - f * 0.8, 7 + b + l], [7.6, 7 + b], [8, 5 + b], [-8 - f, 5 + b + l]], P.lining);
+  poly(fig, [[-8 - f, 7 + b + l], [-4.5 - f * 0.5, 5 + b + l * 0.6], [-8.6 - f, 3.4 + b + l]], P.lining);
+  // the bob: black behind, pale pink on the near side, a straight fringe
+  ell(fig, 0, 16 + h, 6.8, 5.4, P.hairBack);
+  rect(fig, -7 - p.hair, 11.4 + h, 1, 16 + h, P.hairBack);
+  if (p.head) {
+    ell(fig, 3.5, 14.4 + h, 3.6, 4.3, P.head);
+    rect(fig, 4, 12 + h, 6, 13 + h, P.blush);
+    rect(fig, -1.4, 10.8 + h, 1, 17.5 + h, P.lock);
+    poly(fig, [[-1.4, 21 + h], [4, 21 + h], [5.2, 19.6 + h], [6.4, 18 + h], [6.6, 17 + h], [-1.4, 17 + h]], P.fringe);
+    ell(fig, 3.5, 15 + h, 1.6, 1.9, P.face);
+    rect(fig, 1, 15 + h, 2, 16 + h, P.face);                                          // the temple arm
+  } else rect(fig, -2.4, 10.8 + h, 5, 20 + h, P.lock);                                // head down: only hair shows
+  // the hat rides the head, or leaves it (hurt, dead): hatOwn = upright in its own frame at hat[0], hat[1]
+  if (p.hatOwn) fig.reframe({ shear: 0, sy: 1 });
+  const hu = p.hat[0], hv = (p.hatOwn ? 0 : h) + p.hat[1];
+  cap(fig, hu - 9, 22 + hv, hu + 10, 22 + hv, 2, 2, P.brim);
+  cap(fig, hu + 0.5, 24.4 + hv, hu + 0.5, 29.4 + hv, 4.6, 2.5, P.crown);
+  rect(fig, hu - 10, 20 + hv, hu + 11, 22 + hv, P.brimUnder);
+  const tu = hu - 6 + p.tip[0], tv = 31.4 + hv + p.tip[1];
+  cap(fig, hu + 0.5, 29.4 + hv, hu - 2.5, 32 + hv + p.tip[1] * 0.5, 2.5, 2, P.crown);
+  cap(fig, hu - 2.5, 32 + hv + p.tip[1] * 0.5, tu, tv, 2, 1.6, P.crown);
+  rect(fig, hu - 3.5, 24 + hv, hu + 5, 25 + hv, P.band);
+  rect(fig, hu - 2.5, 24 + hv, hu - 0.5, 25 + hv, P.stud); rect(fig, hu + 1.5, 24 + hv, hu + 3.5, 25 + hv, P.stud);   // chain links, 2 px each
+  rect(fig, hu + 1, 26 + hv, hu + 3, 28 + hv, P.patch);
+  const cu = Math.round(tu - 1 + p.ch[0]), cv = Math.round(tv - 3.6 + p.ch[1]);        // whole px: the charm keeps one shape
+  ell(fig, cu + 0.5, cv + 0.5, 2.7, 2.7, P.charm);
+  rect(fig, cu, cv, cu + 2, cv + 1, P.notch); rect(fig, cu + 1, cv - 1, cu + 2, cv + 2, P.notch);   // a crescent: only a C of the disc stays silver
+  if (p.hatOwn) fig.reframe({ shear: p.sh, sy: p.sy });
+  // the near arm and what it holds
+  const au = p.hand[0], av = p.hand[1] + b;
+  cap(fig, 4.5, 9 + b, au - 2.5, av + 0.4, 1.7, 1.6, P.sleeve);
+  cap(fig, au - 2.5, av + 0.4, au, av, 1.6, 1.6, P.arm);
+  if (p.cards === 1) {  // a fan: pink, pale, pink, pale, pink once the outline has taken the outer ring
+    card(fig, 0, au - 3, av + 0.5 + p.fan, 3, 6, 1, P.c0); card(fig, 1, au - 1, av + 1.5, 3, 6, 1, P.c1); card(fig, 2, au + 1, av + 0.5 - p.fan, 4, 6, 1, P.c2);
+  } else if (p.cards === 2) { card(fig, 0, 8, 18, 5, 6, 2, P.c0); card(fig, 1, 11, 7, 5, 6, 2, P.c1); }   // knocked out of the hand
+  else if (p.cards === 3) card(fig, 2, au - 2, av + 0.5, 5, 7, 2, P.c2);              // one card, ready to throw
+  ell(fig, au, av, 2.1, 2.1, P.hand);
+  fig.finish();
+}
+const RUN = [  // contact, down, flight; then the other leg
+  { nf: [5, 0], ff: [-6, 1.5], sh: 0.1, by: -1, hand: [11, 8], fan: 0, flare: 2, lift: 1, hair: 1, tip: [-1, 0], ch: [-1, 0] },
+  { nf: [1, 0], ff: [-5, 3.5], sh: 0.1, by: -2, hand: [10, 8], fan: 0, flare: 1, lift: 0, hair: 0, tip: [0, -1], ch: [0, 1] },
+  { nf: [-5, 1.5], ff: [5, 3], sh: 0.14, by: 1, hand: [12, 9], fan: 1, flare: 3, lift: 2, hair: 2, tip: [-1, 1], ch: [-1, -1] },
+  { ff: [5, 0], nf: [-6, 1.5], sh: 0.1, by: -1, hand: [11, 9], fan: 0, flare: 2, lift: 1, hair: 1, tip: [-1, 0], ch: [-1, 0] },
+  { ff: [1, 0], nf: [-5, 3.5], sh: 0.1, by: -2, hand: [10, 9], fan: 0, flare: 1, lift: 0, hair: 0, tip: [0, -1], ch: [0, 1] },
+  { ff: [-5, 1.5], nf: [5, 3], sh: 0.14, by: 1, hand: [12, 8], fan: 1, flare: 3, lift: 2, hair: 2, tip: [-1, 1], ch: [-1, -1] },
+];
+/** @type {Record<string, any[]>} */
+const POSES = {
+  player_idle: [{}, { by: -1, flare: 1, ch: [0, 1] }, { by: -1, flare: 1, tip: [0, -1], hand: [11, 7], fan: 0 }, { ch: [0, -1], hand: [11, 7], fan: 0 }],
+  player_run: RUN,
+  player_jump: [
+    { nf: [1, 3.5], ff: [-3, 2], hand: [12, 10], fan: 0, lift: -1, tip: [1, -2], ch: [0, -1] },
+    { nf: [4, 1.5], ff: [-4, 0.5], hand: [12, 12], fan: 1, flare: 2, lift: 4, hair: 1, tip: [0, 1], ch: [0, 2], hat: [0, 1] }],
+  player_dash: [
+    { sh: 0.3, ox: -4, by: -3, nf: [-3, 0], ff: [-7, 2], hand: [10, 8], fan: 1, flare: 5, lift: 3, hair: 2, tip: [-3, -1], ch: [-2, 1] },
+    { sh: 0.3, ox: -4, by: -3, nf: [-4, 0], ff: [-7, 1], hand: [11, 9], fan: 1, flare: 6, lift: 2, hair: 3, tip: [-3, 0], ch: [-2, 2] }],
+  player_hurt: [{ sh: -0.2, ox: 3, eye: 0, mouth: 2, cards: 2, hand: [9, 12], nf: [3, 0], ff: [-3, 1], tip: [2, 0], ch: [1, 1], hat: [-1, 2], flare: -1, hair: 1 }],
+  player_dead: [
+    { sh: -0.3, ox: 4, eye: 0, mouth: 2, cards: 0, hand: [9, 11], nf: [3, 0], ff: [-2, 0], hat: [-1, 2], tip: [2, 0], ch: [1, 1] },
+    { sh: -0.45, by: -4, ox: 7, eye: 0, mouth: 2, cards: 0, hand: [9, 6], nf: [5, 0], ff: [2, 0], hat: [-2, 3], tip: [2, 0], ch: [1, 2], flare: 1, lift: -1 },
+    { sy: 0.5, sh: -0.2, ox: 1, oy: -1, eye: 0, head: 0, cards: 0, hand: [9, 5], nf: [5, 0], ff: [-1, 0], hatOwn: 1, hat: [-2, -9], ch: [0, 1] },
+    { sy: 0.45, sh: -0.2, ox: 1, oy: -1, eye: 0, head: 0, cards: 0, hand: [9, 4], nf: [5, 0], ff: [-1, 0], hatOwn: 1, hat: [-2, -13], tip: [0, -1] }],
+  player_throw: [
+    { sh: -0.08, hand: [9.5, 15], cards: 3, tip: [1, 0], ch: [1, 0], nf: [3, 0], ff: [-3, 0] },
+    { sh: 0.12, hand: [11.5, 11], cards: 0, tip: [-1, 0], ch: [-1, 1], flare: 2, lift: 1, hair: 1, nf: [4, 0], ff: [-3, 0] }],
+};
+
+// ---------------------------------------------------------------- the broker: hood, pack, a blood vial; no face
+function makeBroker() {
+  return createFigure({ size: [56, 56], outline: INK, light: KEY, selout: false, parts: {
+    pack: { ramp: PACK }, roll: { ramp: LAMP, dim: 1 },
+    robe: { ramp: ROBE, pattern: (u, v) => (v < 2.5 ? -1 : 0) }, hood: { ramp: ROBE, base: 3 }, void: { ramp: HAIR, flat: true, base: 0 },
+    vial: { ramp: VEST, flat: true, base: 2 }, cork: { ramp: LAMP, flat: true, base: 2 }, sleeve: { ramp: ROBE, base: 3 },
+  } });
+}
+/** @param {any} fig @param {number} f */
+function poseBroker(fig, f) {
+  const P = fig.part, h = f ? -1 : 0, a = f ? 1 : 0;
+  fig.begin({});
+  fig.ellipse(-6.5, 15, 4, 6, P.pack); fig.capsule(-8, 22.5, -3, 22.5, 2, 2, P.roll);
+  poly(fig, [[-4.5, 23], [4, 23], [7, 0], [-8, 0]], P.robe);
+  fig.ellipse(0.5, 26 + h, 6.5, 7, P.hood); fig.capsule(-2, 31 + h, -6, 32.5 + h, 2.6, 1.2, P.hood);
+  fig.ellipse(3.6, 25 + h, 3, 4.2, P.void);
+  rect(fig, 8, 15 + a, 12, 20 + a, P.vial); rect(fig, 9, 20 + a, 11, 22 + a, P.cork);
+  fig.limb(1.5, 20, 9, 14.5 + a, 5, 4.5, -1, 2.8, 2.6, 2.2, P.sleeve);
+  fig.finish();
+}
+
+// ---------------------------------------------------------------- Orobas: a horse-headed dealer, upright and stiff
+function makeOrobas() {
+  return createFigure({ size: [64, 72], outline: INK, light: KEY, selout: false, parts: {
+    tail: { ramp: HAIR, base: 3 }, armFar: { ramp: CREAM, dim: 2, base: 2 }, legFar: { ramp: DARK, dim: 1, base: 3 }, hoofFar: { ramp: HAIR, base: 1 },
+    legNear: { ramp: DARK, base: 3 }, hoofNear: { ramp: HAIR, base: 2 },
+    vest: { ramp: VEST }, shirt: { ramp: CREAM, base: 2 }, mane: { ramp: HAIR, base: 3 }, neck: { ramp: COAT }, head: { ramp: COAT, join: 'neck' },
+    ear: { ramp: COAT, join: 'neck' }, eye: { ramp: LAMP, flat: true, base: 3 }, nose: { ramp: HAIR, flat: true, base: 0 }, bow: { ramp: HAIR, flat: true, base: 0 },
+    armNear: { ramp: CREAM, base: 2 }, cup: { ramp: LAMP, base: 2 }, hand: { ramp: COAT, base: 2 },
+  } });
+}
+/** @param {any} fig @param {number} f */
+function poseOrobas(fig, f) {
+  const P = fig.part, n = f ? -1 : 0, c = f ? 3 : 0;
+  fig.begin({});
+  fig.capsule(-5, 19, -9 + (f ? 2 : 0), 8, 2.4, 1.6, P.tail);
+  fig.limb(-1.5, 30, -4, 21, 5, 5, -1, 2.2, 2, 1.8, P.armFar);
+  const leg = (/** @type {number} */ hu, /** @type {number} */ fu, /** @type {number} */ lp, /** @type {number} */ hp) => {
+    fig.limb(hu, 18, fu, 3, 8, 7.6, -1, 2.6, 2, 1.7, lp); fig.capsule(fu - 0.5, 1.8, fu + 1.6, 1.6, 1.9, 1.7, hp);
+  };
+  leg(-1.5, -3, P.legFar, P.hoofFar); leg(1.5, 2, P.legNear, P.hoofNear);
+  fig.ellipse(0, 25, 6.4, 8.4, P.vest);
+  poly(fig, [[2.6, 32], [6, 31], [6.8, 22], [4, 19]], P.shirt);
+  fig.capsule(-1, 42 + n, -3, 31, 2.4, 1.6, P.mane);
+  fig.capsule(1, 32, 3.5, 38 + n, 3.6, 3.2, P.neck);
+  fig.capsule(4, 40 + n, 12, 35.5 + n, 4.2, 2.8, P.head);
+  poly(fig, [[1, 42 + n], [2.4, 46.5 + n], [4.2, 42.5 + n]], P.ear);
+  rect(fig, 5, 39 + n, 7, 41 + n, P.eye); rect(fig, 11, 35 + n, 13, 37 + n, P.nose);
+  rect(fig, 3, 31, 6, 33, P.bow);
+  const hu = 9, hv = 19 + c;
+  fig.limb(-1, 30, hu, hv, 6.5, 6.5, -1, 2, 1.8, 1.7, P.armNear);
+  rect(fig, hu - 2, hv + 0.5, hu + 4, hv + 8, P.cup);
+  fig.ellipse(hu, hv, 1.9, 1.9, P.hand);
+  fig.finish();
+}
+
+const RIGS = CELLS.map((c) => (c.sheet === 'npc_broker' ? makeBroker() : c.sheet === 'npc_orobas' ? makeOrobas() : makePlayer()));
+const NAMES = CELLS.map((c) => `${c.sheet.replace('player_', 'p-').replace('npc_', '')}:${c.i + 1}`);
+
+/** @param {any} app */
+const scene = (app) => ({
+  camera: { x: 0, y: 0 },
+  enter() {
+    const baked = bakeScene({ seed: 1, view: [W, H], size: [W, H], layers: [{ name: 'surface', z: Z.SURFACE, parallax: 1 }],
+      stages: [{ name: 'paper', paint(ctx) {
+        const P = ctx.layers.surface; P.brush({ z: Z.WALL, occ: 0 });
+        P.rect(0, 0, W, H, 0x7a1830);   // a crimson mid of the art bible: the checks read the ink outline against it; cut.mjs keys it out by depth
+      } }] });
+    app.renderer.setEnvironment(ENV);
+    app.renderer.preloadPalette('sheet');
+    app.setLayers(baked);
+  },
+  /** @param {any} r */
+  render(r) {
+    r.batch.style(S_FIG);
+    for (let i = 0; i < CELLS.length; i++) {
+      const c = CELLS[i], fig = RIGS[i];
+      let ox = 0, oy = 0;
+      if (c.sheet === 'npc_broker') poseBroker(fig, c.i);
+      else if (c.sheet === 'npc_orobas') poseOrobas(fig, c.i);
+      else { const q = POSES[c.sheet][c.i]; ox = q.ox ?? 0; oy = q.oy ?? 0; posePlayer(fig, q); }
+      // -1 in x: the brim, not the root column, sits on the cell's centre line; -1 in y: the outline under the soles is the cell's bottom row
+      const x = c.x + c.w / 2 - 1 + ox, y = c.y + c.h - 1 + oy;
+      fig.draw(r.batch, x, y);
+      actorBoxFrom(NAMES[i], fig, x, y, r.time);
+    }
+  },
+  time() {},
+  inspect: () => ({ warnings: [], cells: CELLS.length, figure: 31 }),
+  boxes: () => actorBoxes(),
+});
+
+const app = await createApp({ canvas: /** @type {HTMLCanvasElement} */ (document.getElementById('view')), ...FRAME, seed: 1,
+  scenes: { main: scene }, initial: 'main' });
+app.start();

@@ -1,0 +1,225 @@
+// Player: movement (run, variable jump, coyote, buffers, air jumps, 8-way dash, platform drop), hurt/heal/death, firing, drawing.
+using System.Collections.Generic;
+using UnityEngine;
+namespace Hell
+{
+    public static class Player
+    {
+        // Fun bar numbers (CONTRACT.md)
+        const float RUN = 135, ACC_GROUND = .05f, ACC_AIR = .08f;
+        const float JUMP_V = 319.3f;            // sqrt(2 * 980 * 52): apex ~52 px
+        const float JUMP_CUT = .45f, FALL_G = 1.6f, COYOTE = .10f, JUMP_BUF = .12f;
+        const float DASH_T = .13f, DASH_V = 370, DASH_CD = .45f, DASH_BUF = .12f, FIRE_BUF = .12f; // same 48 px dash, faster
+        const float MOM_T = 2, MOM_STEP = .06f, MOM_DASH = .15f; const int MOM_MAX = 3; // kill momentum: +6% move/attack speed per kill (cap 3), 2 s, each kill shaves the dash cooldown
+        const float INV = 1f, HURT_T = .25f, DEATH_BEAT = 1.2f, THROW_T = .15f;
+        static readonly Color PINK = Pal.Pink, DUST = new(.55f, .45f, .5f);
+
+        static float coyote, jumpBuf, dashBuf, fireBuf, dashT, dashCd, dashCdMax = DASH_CD, dropT, hurtT, deathT, throwT, throwCd, fireFace, animT;
+        static float momT; static int momN;
+        static bool dashFrame;
+        static Vector2 dashStepStart;
+        static int airLeft; static bool airDash, cutDone = true, wasGround; static Vector2 dashDir;
+        struct Ghost { public Vector2 p; public bool flip; public float t; }
+        static readonly List<Ghost> ghosts = new(); static int ghostTick;
+
+        /// True while the feet are on a solid tile or platform (as of the last tick).
+        public static bool Grounded => G.P.b.ground;
+        public static bool DashInvulnerable => G.P.dashing || dashFrame;
+        /// Dash readiness for a HUD pip: 0 = just used, 1 = ready.
+        public static float DashCd01 => dashCdMax <= 0 ? 1 : 1 - Mathf.Clamp01(dashCd / dashCdMax);
+        /// True for a short moment after hurt (hurt pose, no steering).
+        public static bool Stunned => hurtT > 0;
+        /// Move and attack speed multiplier from kill momentum (1 = none).
+        public static float Haste => 1 + MOM_STEP * momN;
+
+        public static void Init() { G.OnRoomEnter += () => { ghosts.Clear(); dropT = 0; G.P.b.drop = false; Melee.Reset(); };
+            G.OnKill += _ => { momN = Mathf.Min(MOM_MAX, momN + 1); momT = MOM_T; dashCd -= MOM_DASH; };
+        }
+        internal static void ShowAttackPose() => throwT = THROW_T;
+
+        public static void Reset()
+        {
+            coyote = jumpBuf = dashBuf = fireBuf = dashT = dashCd = dropT = hurtT = deathT = throwT = throwCd = fireFace = animT = 0;
+            dashFrame = false; dashCdMax = DASH_CD; momT = 0; momN = 0; airLeft = 0; airDash = true; cutDone = true; wasGround = false; ghosts.Clear(); Melee.Reset();
+        }
+
+        public static void Tick()
+        {
+            var P = G.P; var b = P.b; float dt = G.DT;
+            dashFrame = false;
+            dashStepStart = b.C;
+            for (int i = ghosts.Count - 1; i >= 0; i--) { var gh = ghosts[i]; gh.t -= dt; if (gh.t <= 0) ghosts.RemoveAt(i); else ghosts[i] = gh; }
+            if (P.dead)
+            {
+                deathT += dt; b.g = 1; b.v.x = Mathf.MoveTowards(b.v.x, 0, 300 * dt); b.drop = false; Phys.Move(b);
+                if (deathT >= DEATH_BEAT && G.modal == null) G.modal = Modal.Dead;
+                return;
+            }
+            animT += dt;
+            if (P.inv > 0) P.inv = Mathf.Max(0, P.inv - dt);
+            hurtT -= dt; coyote -= dt; jumpBuf -= dt; dashBuf -= dt; fireBuf -= dt; dashCd -= dt; dropT -= dt; throwT -= dt; throwCd -= dt; fireFace -= dt;
+            if (Inp.jump) jumpBuf = JUMP_BUF;
+            if (Inp.dash) dashBuf = DASH_BUF;
+            if (Inp.fireDown) { fireBuf = Weapons.UsesDeliberateTiming ? .18f : FIRE_BUF; throwCd = 0; }
+            if (Inp.melee) Melee.Swing();
+
+            var S = Items.S; if ((momT -= dt) <= 0) momN = 0;
+            float run = RUN * S.moveSpd * Haste, ix = Items.HasCurse("back") ? -Inp.x : Inp.x; // curse: reversed steering
+            if (b.ground) { coyote = COYOTE; airLeft = S.airJumps; airDash = true; }
+
+            // dash start
+            if (dashBuf > 0 && !P.dashing && dashCd <= 0 && (b.ground || airDash))
+            {
+                var d = new Vector2(ix, Inp.up ? 1 : Inp.down ? -1 : 0);
+                dashDir = d.sqrMagnitude > 0 ? d.normalized : new Vector2(P.face, 0);
+                if (!b.ground) airDash = false;
+                P.dashing = true; dashT = DASH_T; dashBuf = 0; jumpBuf = 0; cutDone = true;
+                dashCdMax = DASH_CD * S.dashCdMul; dashCd = dashCdMax; ghostTick = 0;
+                if (dashDir.x != 0) P.face = dashDir.x > 0 ? 1 : -1;
+                Fx.Burst(b.p + Vector2.up * 4, DUST, 6, 60, .25f, 2, 100);
+                Weapons.CancelRelicWindup();
+                Melee.Cancel(); // dash cancels the swing; a swing pressed during the dash is buffered by Melee
+                if (Items.HasCurse("dizzy")) Cam.Spin(.5f); // curse: the screen turns once per dash
+            }
+
+            if (Melee.Tick()) { throwT = THROW_T; fireFace = .3f; }
+
+            if (P.dashing)
+            {
+                dashFrame = true;
+                b.g = 0; b.v = dashDir * DASH_V; b.drop = false;
+                if (ghostTick++ % 2 == 0) ghosts.Add(new Ghost { p = b.p, flip = P.face < 0, t = .2f });
+                dashT -= dt;
+                if (dashT <= 0) { P.dashing = false; b.v *= .4f; G.OnDashEnd?.Invoke(); }
+            }
+            else
+            {
+                // run
+                if (hurtT <= 0)
+                {
+                    float acc = run / (b.ground ? ACC_GROUND : ACC_AIR);
+                    b.v.x = Mathf.MoveTowards(b.v.x, ix * run, acc * dt);
+                }
+                // jump / drop / air jump
+                if (jumpBuf > 0)
+                {
+                    if (b.ground && Inp.down && OnPlatform(b)) { dropT = .2f; jumpBuf = 0; b.ground = false; coyote = 0; }
+                    else if (b.ground || coyote > 0) { DoJump(b); coyote = 0; }
+                    else if (Inp.jump && airLeft > 0) { airLeft--; DoJump(b); } // air jump only on a fresh press, never from the buffer
+                }
+                if (!cutDone && b.v.y > 0 && !Inp.jumpHeld) { b.v.y *= JUMP_CUT; cutDone = true; }
+                if (b.v.y <= 0) cutDone = true;
+                b.g = b.v.y < 0 ? FALL_G : 1;
+                b.drop = dropT > 0;
+                float lunge = Weapons.RelicLunge != 0 ? Weapons.RelicLunge : Melee.Lunge; // only speeds up toward the slash, never brakes a run or a knockback
+                if (lunge != 0 && hurtT <= 0 && b.v.x * Mathf.Sign(lunge) < Mathf.Abs(lunge)) b.v.x = lunge;
+            }
+
+            float vyBefore = b.v.y;
+            Phys.Move(b);
+            if (b.ground && !wasGround && vyBefore < -150) Dust(b);
+            wasGround = b.ground;
+            if (momN > 0 && G.Chance(.15f * momN)) Fx.Spark(b.p + new Vector2(G.Range(-5, 5), G.Range(2, 16)), new Vector2(-b.v.x * .2f, 30), Pal.Gold, .25f, 1); // momentum: gold motes off the body
+
+            // spikes
+            if (Phys.OnSpike(b) && Hurt(1, b.p + Vector2.down * 8) && !P.dead) b.v.y = Mathf.Max(b.v.y, 200);
+
+            // fire (never locks movement)
+            bool held = Inp.fire || fireBuf > 0;
+            if (held)
+            {
+                fireFace = .3f;
+                // shortcut: Weapons has no shot callback, so the throw pose just repeats while the button is held; add Weapons.OnShot if it looks off
+                if (!Weapons.UsesDeliberateTiming && throwCd <= 0) { throwT = THROW_T; throwCd = .3f / Mathf.Max(.1f, S.atkSpd); }
+            }
+            if (!P.dashing)
+            {
+                if (fireFace > 0 && Mathf.Abs(P.aim.x) > .05f) P.face = P.aim.x > 0 ? 1 : -1;
+                else if (ix != 0) P.face = ix > 0 ? 1 : -1;
+            }
+            var hand = b.p + new Vector2(P.face * 6, 13);
+            Weapons.Fire(hand, P.aim, held, Inp.fireUp);
+        }
+
+        static void DoJump(Body b)
+        {
+            b.v.y = JUMP_V; jumpBuf = 0; cutDone = false; b.ground = false;
+            Dust(b);
+        }
+        static void Dust(Body b) => Fx.Burst(b.p + Vector2.up * 2, DUST, 5, 50, .25f, 2, 100);
+
+        static bool OnPlatform(Body b)
+        {
+            var r = G.room; float y = b.p.y - 1;
+            byte l = r.AtW(b.p.x - b.w / 2 + 1, y), m = r.AtW(b.p.x + b.w / 2 - 1, y);
+            return b.on != null || l != Room.SOLID && m != Room.SOLID && (l == Room.PLAT || m == Room.PLAT);
+        }
+
+        public static void Draw()
+        {
+            var P = G.P; var b = P.b; bool flip = P.face < 0;
+            foreach (var gh in ghosts) Hell.Draw.Sprite("player_dash", 0, gh.p, gh.flip, 29, PINK.A(gh.t / .2f * .5f));
+            Melee.Draw();
+            if (!P.dead && P.inv > 0 && G.Blink(P.inv, 20)) return; // blink
+            string s; int f;
+            if (P.dead) { s = "player_dead"; f = Hell.Draw.Once(s, 6, deathT); }
+            else if (P.dashing) { s = "player_dash"; f = Hell.Draw.Anim(s, 16, DASH_T - dashT); }
+            else if (hurtT > 0) { s = "player_hurt"; f = 0; }
+            else if (throwT > 0) { s = "player_throw"; f = Hell.Draw.Once(s, 2 / THROW_T, THROW_T - throwT); }
+            else if (!b.ground) { s = "player_jump"; f = b.v.y > 0 ? 0 : 1; }
+            else if (Mathf.Abs(b.v.x) > 10) { s = "player_run"; f = Hell.Draw.Anim(s, 12, animT); }
+            else { s = "player_idle"; f = Hell.Draw.Anim(s, 4, animT); }
+            Hell.Draw.Sprite(s, f, b.p, flip, 30);
+        }
+
+        /// Damage in half souls. from = where the hit came from (knockback away from it). Ignored (false) while dead, invulnerable or dashing.
+        public static bool Hurt(int halves, Vector2 from)
+        {
+            var P = G.P; var b = P.b;
+            if (P.dead || P.inv > 0 || DashInvulnerable || halves <= 0) return false;
+            P.hp = Mathf.Max(0, P.hp - halves);
+            P.inv = INV * Items.S.invMul; hurtT = HURT_T; cutDone = true;
+            float dx = b.C.x - from.x; int sx = Mathf.Abs(dx) < .5f ? -P.face : (dx > 0 ? 1 : -1);
+            b.v = new Vector2(sx * 150, 150);
+            Cam.Shake(3); Fx.Burst(b.C, PINK, 8, 90);
+            G.OnPlayerHurt?.Invoke();
+            if (P.hp <= 0 && !Hub.Revive()) { P.dead = true; deathT = 0; ghosts.Clear(); Fx.Burst(b.C, PINK, 16, 140, .6f, 3); }
+            return true;
+        }
+        /// Hurt if the rect touches the player's body.
+        public static bool DashHitsProjectile(Vector2 from, Vector2 to, float radius, out Vector2 contact)
+        {
+            contact = to;
+            if (!DashInvulnerable || G.P.dead) return false;
+
+            var body = G.P.b;
+            // Sweep in the player's reference frame to cover a shot and dash crossing in one fixed tick.
+            Vector2 start = from - (dashFrame ? dashStepStart : body.C), end = to - body.C;
+            Vector2 delta = end - start;
+            float enter = 0, exit = 1;
+            if (!SweepAxis(start.x, delta.x, body.w / 2 + radius, ref enter, ref exit) ||
+                !SweepAxis(start.y, delta.y, body.h / 2 + radius, ref enter, ref exit)) return false;
+            contact = Vector2.LerpUnclamped(from, to, enter);
+            return true;
+        }
+
+        static bool SweepAxis(float start, float delta, float extent, ref float enter, ref float exit)
+        {
+            if (Mathf.Abs(delta) < .0001f) return Mathf.Abs(start) <= extent;
+            float a = (-extent - start) / delta, b = (extent - start) / delta;
+            enter = Mathf.Max(enter, Mathf.Min(a, b));
+            exit = Mathf.Min(exit, Mathf.Max(a, b));
+            return enter <= exit;
+        }
+
+        public static bool HurtIn(Rect r, int halves, Vector2 from) => r.Overlaps(G.P.b.R) && Hurt(halves, from);
+        /// At least t seconds of invulnerability from now.
+        public static void Inv(float t) => G.P.inv = Mathf.Max(G.P.inv, t);
+
+        public static void Heal(int halves)
+        {
+            var P = G.P; if (P.dead || halves <= 0) return;
+            P.hp = Mathf.Min(P.maxHp, P.hp + halves);
+        }
+    }
+}

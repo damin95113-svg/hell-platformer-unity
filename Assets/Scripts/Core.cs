@@ -1,0 +1,549 @@
+// Core: shared types, physics, projectiles, immediate-mode drawing, input, camera, fx and the main loop.
+// OWNER: the coordinator thread. Other modules must not edit this file; ask for changes instead.
+// World units are art pixels, y is up. One tile = 16 px. The view is 480x270 px. A game tick is a fixed 1/60 s (G.DT).
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+namespace Hell
+{
+    public class Body
+    {
+        public Vector2 p, v;            // p = bottom-centre (feet)
+        public float w = 10, h = 22, g = 1; // size, gravity scale (0 = flyer)
+        public bool ground, wallL, wallR, ceil, drop; // drop = fall through one-way platforms this tick
+        public Phys.Plat on;                          // dynamic platform stood on after the last Move, or null
+        public Rect R => new Rect(p.x - w / 2, p.y, w, h);
+        public Vector2 C => new Vector2(p.x, p.y + h / 2);
+    }
+
+    public enum RoomType { Start, Fight, Chest, Shop, Altar, Rift, Dice, Boss }
+    public static class RoomInfo
+    {
+        static readonly string[] labels = { "휴식", "전투", "보물", "상점", "제단", "균열", "주사위", "보스" };
+        public static string Label(RoomType t) => labels[(int)t];
+        /// Frame of the `sign` sheet (fight, chest, shop, altar, rift, dice, boss, start).
+        public static int SignFrame(RoomType t) => ((int)t + 7) % 8;
+    }
+    /// G.modal values (null = playing).
+    public static class Modal { public const string Title = "title", Pick = "pick", Dice = "dice", Pause = "pause", Dead = "dead", Win = "win", Map = "map", Grow = "grow"; }
+    /// Art-bible palette (CONTRACT.md). Only for colours that are exactly these values.
+    public static class Pal
+    {
+        public static readonly Color Gold = new Color32(244, 193, 90, 255), Ember = new Color32(232, 100, 60, 255), Wine = new Color32(59, 18, 32, 255);
+        public static readonly Color Pink = new Color32(255, 61, 138, 255), Cyan = new(.61f, .91f, 1);
+    }
+    public static class V
+    {
+        public static Vector2 Dir(float rad) => new(Mathf.Cos(rad), Mathf.Sin(rad));
+        public static Vector2 Rot(Vector2 v, float deg) => (Vector2)(Quaternion.Euler(0, 0, deg) * v);
+        /// Offset of item i of n from the middle of a centred row (-1, 0, 1 for n = 3).
+        public static float Mid(int i, int n) => i - (n - 1) / 2f;
+        /// The point of segment a-b nearest to p.
+        public static Vector2 Closest(Vector2 a, Vector2 b, Vector2 p) { var ab = b - a; return a + ab * Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1)); }
+        public static Color A(this Color c, float a) { c.a = a; return c; }
+    }
+
+    public class Room
+    {
+        public const int T = 16;
+        /// Feet point (bottom-centre) of tile cell x, y.
+        public static Vector2 Feet(int x, int y) => new(x * T + T / 2, y * T);
+        public const byte AIR = 0, SOLID = 1, PLAT = 2, SPIKE = 3;
+        public int W, H; public byte[,] t;           // t[x, y], y = 0 is the bottom row
+        public RoomType type; public bool cleared; public int meleeEncounter, fightWave;
+        public Vector2 spawn;                          // player start (feet)
+        public List<Vector2> spawns = new();           // enemy spawn points (feet, on ground or in air for flyers)
+        public List<Vector2> slots = new();            // ground points for props (chest, altar, npc, rewards), most central first
+        public float battleGateY;                     // nonzero for a room split by elevation
+        public Vector2 exit;                           // where exit doors appear (feet); Rooms owns the doors
+        public float PxW => W * T; public float PxH => H * T;
+        public byte At(int x, int y) => x < 0 || x >= W || y < 0 ? SOLID : y >= H ? AIR : t[x, y];
+        public byte AtW(float wx, float wy) => At(Mathf.FloorToInt(wx / T), Mathf.FloorToInt(wy / T));
+        public bool Solid(Vector2 w) => AtW(w.x, w.y) == SOLID;
+        public bool InInnerBattle(Vector2 point, float margin = 0)
+        {
+            if (battleGateY > 0) return (point.y - battleGateY) * Mathf.Sign(exit.y - spawn.y) >= -margin;
+            return (point.x - PxW / 2) * Mathf.Sign(exit.x - spawn.x) >= -margin;
+        }
+    }
+
+    public static class Phys
+    {
+        public const float GRAV = 980, MAXFALL = 420;
+        static int Fl(float v) => Mathf.FloorToInt(v / Room.T);
+        /// Dynamic one-way platform owned by Devices: r = world rect, d = how far it moved on its last tick (carried to bodies on it), stood = set when a body lands on it.
+        public class Plat { public Rect r; public Vector2 d; public bool stood; }
+        public static readonly List<Plat> plats = new();
+        /// Gravity + move + tile collision. Sets b.ground / wallL / wallR / ceil. Speeds must stay under 900 px/s.
+        public static void Move(Body b)
+        {
+            var r = G.room; float dt = G.DT;
+            b.v.y = Mathf.Max(b.v.y - GRAV * b.g * dt, -MAXFALL);
+            float dx = b.v.x * dt, dy = b.v.y * dt;
+            if (b.on != null && b.ground && plats.Contains(b.on)) { dx += b.on.d.x; b.p.y += b.on.d.y; } // ride the platform
+            b.on = null;
+            b.ground = b.wallL = b.wallR = b.ceil = false;
+            b.p.x += dx;
+            int y0 = Fl(b.p.y + .01f), y1 = Fl(b.p.y + b.h - .01f);
+            if (dx > 0) { int tx = Fl(b.p.x + b.w / 2); for (int y = y0; y <= y1; y++) if (r.At(tx, y) == Room.SOLID) { b.p.x = tx * Room.T - b.w / 2 - .001f; b.v.x = 0; b.wallR = true; break; } }
+            else if (dx < 0) { int tx = Fl(b.p.x - b.w / 2); for (int y = y0; y <= y1; y++) if (r.At(tx, y) == Room.SOLID) { b.p.x = (tx + 1) * Room.T + b.w / 2 + .001f; b.v.x = 0; b.wallL = true; break; } }
+            float oldY = b.p.y; b.p.y += dy;
+            int x0 = Fl(b.p.x - b.w / 2 + .01f), x1 = Fl(b.p.x + b.w / 2 - .01f);
+            if (dy <= 0)
+            {
+                int ty = Fl(b.p.y);
+                for (int x = x0; x <= x1; x++)
+                {
+                    byte k = r.At(x, ty);
+                    if (k == Room.SOLID || (k == Room.PLAT && !b.drop && oldY >= (ty + 1) * Room.T - .01f)) { b.p.y = (ty + 1) * Room.T; b.v.y = 0; b.ground = true; break; }
+                }
+                if (!b.drop)
+                    foreach (var pl in plats) // same pass-through rule as '=' tiles
+                    {
+                        float top = pl.r.yMax;
+                        if (b.p.y <= top && oldY >= top - .01f && b.p.x + b.w / 2 > pl.r.xMin && b.p.x - b.w / 2 < pl.r.xMax) { b.p.y = top; b.v.y = 0; b.ground = true; b.on = pl; pl.stood = true; }
+                    }
+            }
+            else { int ty = Fl(b.p.y + b.h); for (int x = x0; x <= x1; x++) if (r.At(x, ty) == Room.SOLID) { b.p.y = ty * Room.T - b.h - .001f; b.v.y = 0; b.ceil = true; break; } }
+        }
+        public static bool OnSpike(Body b) { var r = G.room; return r.AtW(b.p.x - b.w / 2 + 1, b.p.y + 2) == Room.SPIKE || r.AtW(b.p.x + b.w / 2 - 1, b.p.y + 2) == Room.SPIKE; }
+        public static bool CircleRect(Vector2 c, float rad, Rect r) { float x = Mathf.Clamp(c.x, r.xMin, r.xMax) - c.x, y = Mathf.Clamp(c.y, r.yMin, r.yMax) - c.y; return x * x + y * y <= rad * rad; }
+        /// Distance from a point along dir (unit) to the first solid tile, up to max.
+        public static float Ray(Vector2 from, Vector2 dir, float max) { for (float d = 0; d < max; d += 4) if (G.room.Solid(from + dir * d)) return d; return max; }
+        public static bool Sight(Vector2 a, Vector2 b) { var d = b - a; float m = d.magnitude; return m < 1 || Ray(a, d / m, m) >= m; }
+        /// True if there is floor (solid or platform) right under this point: lets walkers turn at ledges.
+        public static bool FloorAt(float wx, float wy) { byte k = G.room.AtW(wx, wy - 2); return k == Room.SOLID || k == Room.PLAT; }
+    }
+
+    public class PlayerState
+    {
+        public Body b = new() { w = 10, h = 22 };
+        public int face = 1;             // 1 right, -1 left
+        public int hp = 6, maxHp = 6;    // souls in HALVES (6 = three souls)
+        public int blood;                // currency
+        public float inv;                // invulnerable seconds left
+        public Vector2 aim = Vector2.right; // unit vector from the body centre to the mouse
+        public bool dead, dashing;
+    }
+
+    public class Enemy
+    {
+        public string kind; public Body b = new(); public float hp = 10, maxHp = 10; public int face = 1;
+        public bool dead, boss, flying, noKnock; public string name;      // name: shown on the boss bar
+        public float flash, stun, burn, mark;                             // seconds left; set by weapons. Core counts them down; stun skips tick
+        public int state; public float st, t;                             // free for the AI: state id, state timer, age
+        public float[] f = new float[8]; public object data;              // free for the AI
+        public Action<Enemy> tick, draw;                                  // set by whoever spawns it (Enemies.cs / Bosses.cs)
+        public Rect R => b.R; public Vector2 C => b.C;
+        /// 1 if the player is to the right of the feet, else -1.
+        public int ToPlayer => G.PC.x >= b.p.x ? 1 : -1;
+        public bool Knockable => !boss && !noKnock;
+        /// Bosses ignore stun; bosses and heavy kinds ignore shoves.
+        public void Stun(float t) { if (!boss) stun = Mathf.Max(stun, t); }
+        public void Push(Vector2 v) { if (Knockable) b.v += v; }
+        /// All damage to enemies goes through here. dir = knockback direction (may be zero), src = the shot or null.
+        public void Hurt(float dmg, Vector2 dir, Shot src = null, float knock = 0)
+        {
+            if (dead || dmg <= 0) return;
+            if (mark > 0) dmg *= 1.2f;
+            hp -= dmg; flash = .1f;
+            if (hp > 0 && !boss && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
+            if (knock > 0) Push(dir.normalized * knock);
+            Fx.Num(C + Vector2.up * (b.h / 2 + 4), Mathf.CeilToInt(dmg).ToString(), src != null && src.crit ? new Color(1, .85f, .3f) : Color.white, src != null && src.crit);
+            G.OnHit?.Invoke(this, dmg, src);
+            if (hp <= 0) { dead = true; G.OnKill?.Invoke(this); }
+        }
+    }
+
+    /// One generic projectile for both sides. Weapons and enemies configure it with fields and callbacks.
+    public class Shot
+    {
+        public Vector2 p, v; public float r = 3, dmg = 1, life = 2, age, grav, homing, knock = 40; // homing = turn rate in deg/s toward the nearest target
+        public bool friendly = true, dead, ghost, crit, rot = true;       // ghost = passes through tiles; rot = sprite turns to face its velocity
+        public int pierce, bounce;                                        // extra enemies it can pass / wall bounces left
+        public string sheet; public float fps = 10, scale = 1; public Color col = Color.white;
+        public Action<Shot, Enemy> onHit; public Action<Shot> onDie, onTick; public object tag;
+        public HashSet<Enemy> seen = new();
+    }
+
+    public static class Shots
+    {
+        public static readonly List<Shot> all = new();
+        public static Shot Add(Shot s) { all.Add(s); return s; }
+        public static void Clear(bool enemyOnly = false) { if (enemyOnly) all.RemoveAll(s => !s.friendly); else all.Clear(); }
+        public static Enemy Nearest(Vector2 p, float max = 1e9f, Func<Enemy, bool> ok = null)
+        {
+            Enemy best = null; float bd = max * max;
+            foreach (var e in G.enemies) { if (e.dead || (ok != null && !ok(e))) continue; float d = (e.C - p).sqrMagnitude; if (d < bd) { bd = d; best = e; } }
+            return best;
+        }
+        public static void Tick()
+        {
+            float dt = G.DT; var room = G.room;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var s = all[i]; if (s.dead) continue;
+                s.age += dt; if (s.age >= s.life) { Kill(s); continue; }
+                s.v.y -= s.grav * dt;
+                if (s.homing > 0)
+                {
+                    Vector2? tgt = s.friendly ? Nearest(s.p, 200, e => !s.seen.Contains(e))?.C : G.P.b.C;
+                    if (tgt.HasValue) { float sp = s.v.magnitude; var want = (tgt.Value - s.p).normalized; s.v = (Vector2)Vector3.RotateTowards(s.v / Mathf.Max(sp, .01f), want, s.homing * Mathf.Deg2Rad * dt, 0) * sp; }
+                }
+                s.onTick?.Invoke(s); if (s.dead) continue;
+                var np = s.p + s.v * dt;
+                if (!s.ghost && room.Solid(np))
+                {
+                    if (s.bounce > 0) { s.bounce--; if (room.Solid(new Vector2(np.x, s.p.y))) s.v.x = -s.v.x; if (room.Solid(new Vector2(s.p.x, np.y))) s.v.y = -s.v.y; np = s.p; }
+                    else { s.p = np; Fx.Burst(s.p, s.col, 3, 40); Kill(s); continue; }
+                }
+                if (!s.friendly && Player.DashHitsProjectile(s.p, np, s.r, out Vector2 contact))
+                {
+                    s.dead = true; // A swallowed shot never runs its expiry effects.
+                    Fx.Burst(contact, Pal.Cyan, 7, 72, .18f);
+                    continue;
+                }
+                s.p = np;
+                if (s.friendly)
+                {
+                    for (int j = 0; j < G.enemies.Count; j++)
+                    {
+                        var e = G.enemies[j];
+                        if (e.dead || s.seen.Contains(e) || !Phys.CircleRect(s.p, s.r, e.R)) continue;
+                        if (Enemies.BlocksProjectile(e, s)) { Kill(s); break; }
+                        s.seen.Add(e); e.Hurt(s.dmg, s.v, s, s.knock); s.onHit?.Invoke(s, e); Fx.Burst(s.p, s.col, 4, 60);
+                        if (s.pierce-- <= 0) { Kill(s); break; }
+                    }
+                }
+                else if (Phys.CircleRect(s.p, s.r, G.P.b.R) && Player.Hurt(Mathf.Max(1, Mathf.RoundToInt(s.dmg)), s.p)) Kill(s); // ordinary damage immunity does not swallow the shot
+            }
+            all.RemoveAll(s => s.dead);
+        }
+        static void Kill(Shot s) { if (s.dead) return; s.dead = true; s.onDie?.Invoke(s); }
+        /// Kills the live enemy shots that `hit` accepts (null = all), with a small burst in `fx`. Returns how many.
+        public static int Erase(Func<Shot, bool> hit = null, Color? fx = null)
+        {
+            int n = 0;
+            foreach (var s in all) if (!s.friendly && !s.dead && (hit == null || hit(s))) { if (fx.HasValue) Fx.Burst(s.p, fx.Value, 3, 40); Kill(s); n++; }
+            return n;
+        }
+        public static void Draw()
+        {
+            foreach (var s in all)
+            {
+                float rot = s.rot ? Mathf.Atan2(s.v.y, s.v.x) * Mathf.Rad2Deg : 0;
+                if (s.sheet == null || !Hell.Draw.Has(s.sheet)) Hell.Draw.Disc(s.p, s.r * s.scale, s.col, 40);
+                else Hell.Draw.Sprite(s.sheet, Hell.Draw.Anim(s.sheet, s.fps, s.age), s.p, false, 40, s.col, rot, s.scale);
+            }
+        }
+    }
+
+    /// Global run state and events.
+    public static class G
+    {
+        public const float DT = 1f / 60;
+        public const int VW = 480, VH = 270, LAST = 6; // LAST = the final floor
+        public static float time;                 // seconds of game time in this run
+        public static int floor = 1;              // 1..5 random Solomon boss floors, 6 = final (Belial, then the fallen angel)
+        public static Room room;
+        public static string modal = Modal.Title; // null = playing, else one of Modal
+        public static PlayerState P = new();
+        public static readonly List<Enemy> enemies = new();
+        public static System.Random rng = new();
+        public static float Rand => (float)rng.NextDouble();
+        public static float Range(float a, float b) => a + (b - a) * Rand;
+        public static bool Chance(float p) => rng.NextDouble() < p;
+        public static T Pick<T>(IList<T> x) => x[rng.Next(x.Count)];
+        /// Random index 0..n-1 that is not `last` (last < 0 = any).
+        public static int PickNot(int n, int last) { if (last < 0 || n < 2) return rng.Next(n); int i = rng.Next(n - 1); return i >= last ? i + 1 : i; }
+        public static IEnumerable<T> Shuffled<T>(IEnumerable<T> x) => x.OrderBy(_ => Rand);
+        public static bool Blink(float t, float hz) => Mathf.FloorToInt(t * hz) % 2 == 0;
+        public static Vector2 PC => P.b.C;
+        /// Live enemies by index: a kill may add enemies (hooks of other modules) while we iterate.
+        public static void Each(Action<Enemy> f) { for (int i = 0; i < enemies.Count; i++) { var e = enemies[i]; if (!e.dead) f(e); } }
+        public static void EachIn(Vector2 p, float r, Action<Enemy> f) => Each(e => { if (Phys.CircleRect(p, r, e.R)) f(e); });
+        /// Live enemies whose centre is within max of p, nearest first.
+        public static List<Enemy> Near(Vector2 p, float max) => enemies.Where(e => !e.dead && (e.C - p).magnitude < max).OrderBy(e => (e.C - p).sqrMagnitude).ToList();
+        // events: subscribe once in your module's Init()
+        public static Action<Enemy> OnKill; public static Action<Enemy, float, Shot> OnHit;
+        public static Action OnRoomClear, OnRoomEnter, OnPlayerHurt, OnDashEnd, OnNewRun;
+        /// hub = enter the throne room instead of floor 1 (its door calls NewRun() to start the run).
+        public static void NewRun(bool hub = false)
+        {
+            rng = new System.Random(); time = 0; floor = 1; P = new PlayerState(); enemies.Clear(); Shots.Clear(); Fx.Clear(); Hub.on = hub;
+            // direct calls, not OnNewRun: the order matters (Items before Rooms, which spawns the first room)
+            Items.Reset(); Weapons.Reset(); Player.Reset(); Props.Reset();
+            if (hub) Rooms.EnterHub(); else { Rooms.NewRun(); Hub.StartRun(); }
+            OnNewRun?.Invoke(); modal = null;
+        }
+        /// Rooms calls this after it has set G.room and placed the player: clears per-room lists.
+        public static void RoomChanged() { enemies.Clear(); Shots.Clear(); Fx.Clear(); Cam.Snap(); OnRoomEnter?.Invoke(); }
+    }
+
+    public static class Inp
+    {
+        public static float x; public static bool up, down, jumpHeld, fire, interactHeld, infoHeld; // held
+        public static bool jump, dash, fireDown, fireUp, interact, info, melee, swap, active;      // latched until one game tick has read them (swap = Q, active = R)
+        public static Action bot;                                                                  // QA: overrides the fields each frame
+        public static void Poll()
+        {
+            x = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+            up = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow); down = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            jumpHeld = Input.GetKey(KeyCode.Space); fire = Input.GetMouseButton(0) || Input.GetKey(KeyCode.J); interactHeld = Input.GetKey(KeyCode.E); infoHeld = Input.GetKey(KeyCode.Tab);
+            jump |= Input.GetKeyDown(KeyCode.Space); dash |= Input.GetKeyDown(KeyCode.LeftShift) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.K);
+            fireDown |= Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.J); fireUp |= Input.GetMouseButtonUp(0) || Input.GetKeyUp(KeyCode.J);
+            interact |= Input.GetKeyDown(KeyCode.E); info |= Input.GetKeyDown(KeyCode.Tab);
+            melee |= Input.GetKeyDown(KeyCode.F) || Input.GetMouseButtonDown(2);
+            if (G.modal == null) { swap |= Input.GetKeyDown(KeyCode.Q); active |= Input.GetKeyDown(KeyCode.R); }
+            var m = Cam.MouseWorld() - G.P.b.C; if (m.sqrMagnitude > 1) G.P.aim = m.normalized;
+            bot?.Invoke();
+        }
+        public static void Clear() { jump = dash = fireDown = fireUp = interact = info = melee = swap = active = false; }
+        /// Number key pressed this frame (top row or keypad): 1-9, or 0.
+        public static int NumDown() { for (int i = 0; i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i)) return i + 1; return 0; }
+    }
+
+    public static class Cam
+    {
+        public static Camera cam; public static Vector2 pos; static Vector2 kick; static float shake, spin, spinT;
+        public static void Shake(float amp) { shake = Mathf.Max(shake, amp); } // amp in px: 1 light hit, 3 heavy, 6 boss slam
+        /// A push of the view by v px that is gone in under 0.1 s (hit feedback; no time freeze).
+        public static void Kick(Vector2 v) { if (v.sqrMagnitude > kick.sqrMagnitude) kick = v; }
+        /// One full turn of the view over t seconds (curse dizzy; source ItemCamRoll).
+        public static void Spin(float t) { spin = spinT = t; }
+        public static bool Spinning => spin > 0;
+        public static Vector2 MouseWorld() => cam ? (Vector2)cam.ScreenToWorldPoint(Input.mousePosition) : Vector2.zero;
+        static Vector2 Target()
+        {
+            var r = G.room; var p = G.P.b.C + new Vector2(G.P.face * 24, 16);
+            float hw = G.VW / 2f, hh = G.VH / 2f;
+            p.x = r.PxW <= G.VW ? r.PxW / 2 : Mathf.Clamp(p.x, hw, r.PxW - hw);
+            p.y = r.PxH <= G.VH ? r.PxH / 2 : Mathf.Clamp(p.y, hh, r.PxH - hh);
+            return p;
+        }
+        public static void Snap() { spin = 0; kick = Vector2.zero; if (G.room != null) pos = Target(); }
+        public static void Tick() { if (G.room == null) return; var t = Target(); pos.x = Mathf.Lerp(pos.x, t.x, .12f); pos.y = Mathf.Lerp(pos.y, t.y, .1f); shake *= .85f; if (shake < .3f) shake = 0; kick *= .6f; if (kick.sqrMagnitude < .25f) kick = Vector2.zero; spin = Mathf.Max(0, spin - G.DT); }
+        public static void Apply()
+        {
+            var o = shake > 0 ? new Vector2(Mathf.Round(UnityEngine.Random.Range(-shake, shake)), Mathf.Round(UnityEngine.Random.Range(-shake, shake))) : Vector2.zero;
+            cam.transform.position = new Vector3(Mathf.Round(pos.x + kick.x) + o.x, Mathf.Round(pos.y + kick.y) + o.y, -10);
+            cam.transform.rotation = Quaternion.Euler(0, 0, spin > 0 ? (1 - spin / spinT) * 360 : 0);
+        }
+    }
+
+    /// Immediate-mode drawing: call these every frame from your Draw(). Sprites are horizontal strips in Resources/Art.
+    /// Layers (sorting order): bg -100..-90, tiles 0, props 10, enemies 20, player 30, shots 40, fx 50.
+    public static class Draw
+    {
+        class Sheet { public Sprite[] fr; public int cw, ch; }
+        static readonly Dictionary<string, Sheet> sheets = new(); static readonly Dictionary<string, (int w, int h, bool centre)> manifest = new();
+        static readonly List<SpriteRenderer> pool = new(); static int used; static Transform root; static Material matN, matW; static Sprite px, disc;
+        public struct Txt { public Vector2 p; public string s; public Color c; public int size; }
+        public static readonly List<Txt> texts = new();
+        public static void Init()
+        {
+            root = new GameObject("Draw").transform; UnityEngine.Object.DontDestroyOnLoad(root.gameObject);
+            matN = new Material(Shader.Find("Sprites/Default")); matW = new Material(Resources.Load<Shader>("Shaders/White"));
+            var t = new Texture2D(1, 1) { filterMode = FilterMode.Point }; t.SetPixel(0, 0, Color.white); t.Apply(); px = UnityEngine.Sprite.Create(t, new Rect(0, 0, 1, 1), new Vector2(0, 0), 1);
+            var d = new Texture2D(32, 32) { filterMode = FilterMode.Point };
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) d.SetPixel(x, y, (x - 15.5f) * (x - 15.5f) + (y - 15.5f) * (y - 15.5f) <= 256 ? Color.white : Color.clear);
+            d.Apply(); disc = UnityEngine.Sprite.Create(d, new Rect(0, 0, 32, 32), new Vector2(.5f, .5f), 1);
+            // manifests: "name cellW cellH [c]" per line; c = centre pivot (default pivot is bottom-centre)
+            foreach (var ta in Resources.LoadAll<TextAsset>("Art"))
+                foreach (var line in ta.text.Split('\n'))
+                {
+                    var a = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (a.Length >= 3 && !a[0].StartsWith("#") && int.TryParse(a[1], out int w) && int.TryParse(a[2], out int h)) manifest[a[0]] = (w, h, a.Length > 3 && a[3] == "c");
+                }
+        }
+        static Sheet Get(string name)
+        {
+            if (name == null) return null;
+            if (sheets.TryGetValue(name, out var s)) return s;
+            var tex = Resources.Load<Texture2D>("Art/" + name);
+            if (tex == null) { sheets[name] = null; return null; }
+            tex.filterMode = FilterMode.Point;
+            var m = manifest.TryGetValue(name, out var mm) ? mm : (tex.height, tex.height, false);
+            int n = Mathf.Max(1, tex.width / m.Item1);
+            s = new Sheet { fr = new Sprite[n], cw = m.Item1, ch = m.Item2 };
+            for (int i = 0; i < n; i++) s.fr[i] = UnityEngine.Sprite.Create(tex, new Rect(i * m.Item1, 0, m.Item1, Mathf.Min(m.Item2, tex.height)), new Vector2(.5f, m.Item3 ? .5f : 0), 1, 0, SpriteMeshType.FullRect);
+            sheets[name] = s; return s;
+        }
+        public static bool Has(string sheet) => Get(sheet) != null;
+        public static int Frames(string sheet) => Get(sheet)?.fr.Length ?? 1;
+        public static Texture2D Tex(string sheet, int frame, out Rect uv) { var s = Get(sheet); if (s == null) { uv = default; return null; } var sp = s.fr[Mod(frame, s.fr.Length)]; var tx = sp.texture; uv = new Rect(sp.rect.x / tx.width, sp.rect.y / tx.height, sp.rect.width / tx.width, sp.rect.height / tx.height); return tx; }
+        /// Looping frame index for a time in seconds.
+        public static int Anim(string sheet, float fps, float t) => Mod(Mathf.FloorToInt(t * fps), Frames(sheet));
+        /// One-shot frame index: holds the last frame.
+        public static int Once(string sheet, float fps, float t) => Mathf.Min(Mathf.FloorToInt(t * fps), Frames(sheet) - 1);
+        static int Mod(int a, int n) => ((a % n) + n) % n;
+        static SpriteRenderer Next(int layer, bool white = false)
+        {
+            if (used == pool.Count) { var g = new GameObject("s"); g.transform.SetParent(root, false); pool.Add(g.AddComponent<SpriteRenderer>()); }
+            var sr = pool[used++]; sr.enabled = true; sr.sortingOrder = layer; sr.sharedMaterial = white ? matW : matN; sr.flipX = false; sr.color = Color.white;
+            sr.transform.localRotation = Quaternion.identity; sr.transform.localScale = Vector3.one; return sr;
+        }
+        public static void Begin() { used = 0; texts.Clear(); }
+        public static void End() { for (int i = used; i < pool.Count; i++) pool[i].enabled = false; }
+        /// Draws frame `frame` of a strip. pos = the sheet's pivot (bottom-centre unless the manifest says centre). white = solid white silhouette (hit flash).
+        /// If the sheet is missing it draws a coloured placeholder box and returns false.
+        public static bool Sprite(string sheet, int frame, Vector2 pos, bool flipX = false, int layer = 0, Color? col = null, float rot = 0, float scale = 1, bool white = false, float scaleY = 0)
+        {
+            var s = Get(sheet);
+            if (s == null) { int hsh = (sheet ?? "").GetHashCode(); Rect(new Rect(pos.x - 6, pos.y, 12, 16), Color.HSVToRGB((hsh & 255) / 255f, .6f, .9f), layer); return false; }
+            var sr = Next(layer, white); sr.sprite = s.fr[Mod(frame, s.fr.Length)]; sr.flipX = flipX; sr.color = col ?? Color.white;
+            sr.transform.localPosition = new Vector3(Mathf.Round(pos.x), Mathf.Round(pos.y), 0);
+            if (rot != 0) sr.transform.localRotation = Quaternion.Euler(0, 0, rot);
+            if (scale != 1 || scaleY != 0) sr.transform.localScale = new Vector3(scale, scaleY != 0 ? scaleY : scale, 1); // scaleY: squash and stretch
+            return true;
+        }
+        internal static void Bitmap(Sprite bitmap, Vector2 center, Vector2 size, int layer, Color color)
+        {
+            var sr = Next(layer);
+            sr.sprite = bitmap;
+            sr.color = color;
+            sr.transform.localPosition = center;
+            sr.transform.localScale = new Vector3(size.x / bitmap.rect.width, size.y / bitmap.rect.height, 1);
+        }
+        public static void Rect(Rect r, Color c, int layer = 50)
+        {
+            var sr = Next(layer); sr.sprite = px; sr.color = c;
+            sr.transform.localPosition = new Vector3(Mathf.Round(r.x), Mathf.Round(r.y), 0); sr.transform.localScale = new Vector3(Mathf.Round(r.width), Mathf.Round(r.height), 1);
+        }
+        public static void Line(Vector2 a, Vector2 b, float width, Color c, int layer = 50)
+        {
+            var d = b - a; var sr = Next(layer); sr.sprite = px; sr.color = c;
+            var n = new Vector2(-d.y, d.x).normalized * (width / 2);
+            sr.transform.localPosition = a - n; sr.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg); sr.transform.localScale = new Vector3(d.magnitude, width, 1);
+        }
+        public static void Disc(Vector2 c, float radius, Color col, int layer = 50)
+        { var sr = Next(layer); sr.sprite = disc; sr.color = col; sr.transform.localPosition = new Vector3(Mathf.Round(c.x), Mathf.Round(c.y), 0); float k = radius / 16f; sr.transform.localScale = new Vector3(k, k, 1); }
+        /// World-anchored text (centred on p), drawn by the core in OnGUI. size is in UI points (logical 540-high screen).
+        public static void Text(Vector2 p, string s, Color c, int size = 12) => texts.Add(new Txt { p = p, s = s, c = c, size = size });
+    }
+
+    /// OnGUI helpers. Logical screen is Ui.W x 540 (W = 960 at 16:9); call Ui.Begin() first in every OnGUI.
+    public static class Ui
+    {
+        public const float H = 540; public static float K => Screen.height / H; public static float W => Screen.width / K;
+        public static Font font; static GUIStyle st; static Texture2D white;
+        public static Vector2 Mouse => new Vector2(Input.mousePosition.x / K, (Screen.height - Input.mousePosition.y) / K);
+        public static void Begin()
+        {
+            if (st == null)
+            {
+                // a browser has no OS fonts, so WebGL ships its own Hangul font (Assets/Resources/Fonts)
+                if (Application.platform == RuntimePlatform.WebGLPlayer) font = Resources.Load<Font>("Fonts/NotoSansKR-Regular");
+                if (font == null) font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 16);
+                st = new GUIStyle { font = font, richText = true, wordWrap = true }; white = Texture2D.whiteTexture;
+            }
+            GUI.matrix = Matrix4x4.Scale(new Vector3(K, K, 1));
+        }
+        public static void Box(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
+        public static void Frame(Rect r, Color fill, Color edge, float t = 2) { Box(r, edge); Box(new Rect(r.x + t, r.y + t, r.width - 2 * t, r.height - 2 * t), fill); }
+        public static void Label(Rect r, string s, int size, Color c, TextAnchor a = TextAnchor.UpperLeft, bool shadow = true)
+        {
+            st.fontSize = size; st.alignment = a;
+            if (shadow) { st.normal.textColor = new Color(0, 0, 0, c.a * .8f); GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), s, st); }
+            st.normal.textColor = c; GUI.Label(r, s, st);
+        }
+        public static bool Hover(Rect r) => r.Contains(Mouse);
+        public static Rect Full => new Rect(0, 0, W, H);
+        /// A rect centred across the screen.
+        public static Rect Mid(float y, float w, float h) => new Rect((W - w) / 2, y, w, h);
+        /// True (and the event is used up) on a left click while `inside`.
+        public static bool Click(bool inside, bool anyButton = false)
+        {
+            var e = Event.current;
+            if (e.type != EventType.MouseDown || (!anyButton && e.button != 0) || !inside) return false;
+            e.Use(); return true;
+        }
+        /// A sheet frame drawn into a UI rect (point-filtered). Returns false if the sheet is missing.
+        public static bool Sprite(Rect r, string sheet, int frame = 0, Color? col = null)
+        {
+            var tx = Draw.Tex(sheet, frame, out var uv); if (tx == null) return false;
+            var o = GUI.color; GUI.color = col ?? Color.white; GUI.DrawTextureWithTexCoords(r, tx, uv); GUI.color = o; return true;
+        }
+        /// key = keyboard shortcut. A disabled button is drawn grey and never fires.
+        public static bool Button(Rect r, string s, int size = 16, KeyCode key = KeyCode.None, bool enabled = true)
+        {
+            if (!enabled) { Frame(r, Color.black, Color.gray); Label(r, s, size, Color.gray, TextAnchor.MiddleCenter); return false; }
+            bool h = Hover(r); Frame(r, h ? new Color(.45f, .08f, .16f, .95f) : new Color(.16f, .04f, .08f, .92f), h ? new Color(1, .82f, .45f) : new Color(.55f, .2f, .25f));
+            Label(r, s, size, Color.white, TextAnchor.MiddleCenter);
+            var e = Event.current;
+            if (!Click(h) && !(key != KeyCode.None && e.type == EventType.KeyDown && e.keyCode == key)) return false;
+            e.Use(); return true;
+        }
+        public static Vector2 WorldToUi(Vector2 w) { var s = Cam.cam.WorldToScreenPoint(w); return new Vector2(s.x / K, (Screen.height - s.y) / K); }
+    }
+
+    public static class Fx
+    {
+        struct P { public Vector2 p, v; public float life, max, size, grav; public Color c; }
+        struct N { public Vector2 p; public float t; public string s; public Color c; public bool big; }
+        static readonly List<P> ps = new(); static readonly List<N> ns = new();
+        public static void Clear() { ps.Clear(); ns.Clear(); }
+        /// n square particles flying out from p.
+        public static void Burst(Vector2 p, Color c, int n = 6, float speed = 80, float life = .35f, float size = 2, float grav = 300)
+        { for (int i = 0; i < n; i++) { ps.Add(new P { p = p, v = V.Dir(G.Range(0, 6.283f)) * G.Range(speed * .4f, speed), life = life, max = life, size = size, grav = grav, c = c }); } }
+        public static void Spark(Vector2 p, Vector2 v, Color c, float life = .3f, float size = 2, float grav = 0) => ps.Add(new P { p = p, v = v, life = life, max = life, size = size, grav = grav, c = c });
+        /// Small rising text in the world (damage numbers, pickup names). big = crit: starts large and settles.
+        public static void Num(Vector2 p, string s, Color c, bool big = false) => ns.Add(new N { p = p + new Vector2(G.Range(-4, 4), 0), s = s, c = c, big = big });
+        public static void Tick()
+        {
+            for (int i = ps.Count - 1; i >= 0; i--) { var q = ps[i]; q.life -= G.DT; if (q.life <= 0) { ps.RemoveAt(i); continue; } q.v.y -= q.grav * G.DT; q.p += q.v * G.DT; ps[i] = q; }
+            for (int i = ns.Count - 1; i >= 0; i--) { var q = ns[i]; q.t += G.DT; if (q.t > .7f) { ns.RemoveAt(i); continue; } q.p.y += 24 * G.DT; ns[i] = q; }
+        }
+        public static void Draw()
+        {
+            foreach (var q in ps) { float s = q.life < q.max * .4f ? Mathf.Max(1, q.size - 1) : q.size; Hell.Draw.Rect(new Rect(q.p.x - s / 2, q.p.y - s / 2, s, s), q.c, 50); }
+            foreach (var q in ns) Hell.Draw.Text(q.p, q.s, q.c.A(Mathf.Clamp01((.7f - q.t) * 4)), q.big ? 15 + Mathf.RoundToInt(9 * Mathf.Clamp01(1 - q.t / .12f)) : 11);
+        }
+    }
+
+    public class Game : MonoBehaviour
+    {
+        float acc;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            Application.targetFrameRate = 120; QualitySettings.vSyncCount = 1; QualitySettings.antiAliasing = 0;
+            var go = new GameObject("Game"); DontDestroyOnLoad(go);
+            var cg = new GameObject("Cam"); DontDestroyOnLoad(cg); var c = cg.AddComponent<Camera>();
+            c.orthographic = true; c.orthographicSize = G.VH / 2f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.06f, .015f, .03f); c.allowMSAA = false; Cam.cam = c;
+            Draw.Init(); Items.Init(); Weapons.Init(); Player.Init(); Enemies.Init(); Bosses.Init(); Props.Init(); Rooms.Init(); Hud.Init(); Hub.Init();
+            go.AddComponent<Game>(); Qa.Init(); Hub.Load(); // after Qa: the bot uses its own save key
+        }
+        void Update()
+        {
+            Inp.Poll(); Hud.Update();
+            float elapsed = Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+            acc = Mathf.Min(acc + elapsed, .1f);
+            while (acc >= G.DT) { acc -= G.DT; if (G.modal == null && G.room != null) Tick(); Inp.Clear(); }
+            Draw.Begin();
+            if (G.room != null) { Rooms.Draw(); Hub.Draw(); Props.Draw(); foreach (var e in G.enemies) e.draw?.Invoke(e); Player.Draw(); Weapons.Draw(); Shots.Draw(); Fx.Draw(); Cam.Apply(); }
+            Draw.End();
+        }
+        static void Tick()
+        {
+            G.time += G.DT;
+            Player.Tick(); Weapons.Tick();
+            G.Each(e =>
+            {
+                e.t += G.DT; e.flash -= G.DT; e.burn -= G.DT; e.mark -= G.DT;
+                if (e.stun > 0) { e.stun -= G.DT; if (!e.flying) Phys.Move(e.b); return; }
+                e.tick?.Invoke(e);
+            });
+            Shots.Tick(); Props.Tick(); Rooms.Tick(); Items.Tick(); Enemies.Prey(); Fx.Tick();
+            G.enemies.RemoveAll(e => e.dead);
+            Cam.Tick();
+        }
+        void OnGUI()
+        {
+            Ui.Begin();
+            if (G.room != null) foreach (var t in Draw.texts) { var p = Ui.WorldToUi(t.p); Ui.Label(new Rect(p.x - 150, p.y - 12, 300, 24), t.s, t.size, t.c, TextAnchor.MiddleCenter); }
+            Hud.OnGUI(); Props.OnGUI(); NodeMap.OnGUI();
+        }
+    }
+}

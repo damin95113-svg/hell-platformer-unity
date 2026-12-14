@@ -1,0 +1,19 @@
+# name cellW cellH   (pivot bottom-centre; one horizontal strip each; made with pixelcore, _art/player/sheet)
+player_idle 40 40
+#   4 frames, loop at ~4 fps (breath: body 1 px, ears and tail tip lag)
+player_run 40 40
+#   6 frames, loop at ~12 fps: contact, down, flight, then the other leg
+player_jump 40 40
+#   0 rise (tail down, arms up), 1 fall (tail up)
+player_dash 40 40
+#   2 frames, alternate at ~12 fps while dashing
+player_hurt 40 40
+#   1 frame, hold for the knockback (crescent not drawn)
+player_dead 40 40
+#   4 frames at ~8 fps, hold the last (a heap)
+player_throw 40 40
+#   0 wind-up (crescent behind the head), 1 flick (arm out, hand empty); whole-body frames, not an arm overlay
+npc_broker 32 40
+#   2 frames at ~2 fps (breath; hood, vial)
+npc_orobas 40 48
+#   2 frames at ~2 fps (shakes the dice cup)

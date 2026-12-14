@@ -1,0 +1,3252 @@
+{
+  "round": 9,
+  "at": 1797083041,
+  "elapsedMin": 74.17,
+  "budgetMin": 120,
+  "pct": 62,
+  "phase": "rounds",
+  "verdict": "NOT DONE at 62 %: 3 open, first: FIGURES — 56 of 56 figure(s) fail the lit check with exact masks: imp:move0 (silhouette), ; 22 min of look rounds left, capture from min 96",
+  "nextRoundAt": 82,
+  "clock": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\minions\\.t0",
+  "kind": "character",
+  "kindFrom": "DECISIONS.md",
+  "open": [
+    {
+      "id": "figures",
+      "text": "FIGURES — 56 of 56 figure(s) fail the lit check with exact masks: imp:move0 (silhouette), imp:move1 (silhouette), imp:move2 (silhouette). Each part stands off what is behind it at 1× on the lit frame: step its ramp, or move the thing behind it (characters.md §0.6).",
+      "ref": "ref.mjs characters 0.6",
+      "short": "FIGURES — 56 of 56 figure(s) fail the lit check with exact mask…"
+    },
+    {
+      "id": "lone-px",
+      "text": "lone-px — 1.6 % (limit 1 %): isolated single px stay under 1 % of the frame (ref.mjs style 16)",
+      "ref": "ref.mjs style 16",
+      "short": "lone-px 1.6 %, limit 1 %"
+    },
+    {
+      "id": "lever:figures",
+      "text": "56 of 56 figure(s) fail the lit check (imp:move0, imp:move1)",
+      "ref": "characters.md §0, §0.6",
+      "short": "lever figures: 56 of 56 figure(s) fail the lit check (imp:move0…"
+    }
+  ],
+  "shares": {
+    "figures": 13.41
+  },
+  "look": {
+    "rows": [
+      {
+        "id": "lone-px",
+        "ok": false,
+        "measure": "1.6 % (limit 1 %)"
+      }
+    ],
+    "items": [
+      {
+        "id": "lone-px",
+        "state": "fail",
+        "measure": "1.6 % (limit 1 %)"
+      },
+      {
+        "id": "view-drawn",
+        "state": "ticked",
+        "measure": ""
+      },
+      {
+        "id": "side-parts",
+        "state": "na",
+        "measure": ""
+      },
+      {
+        "id": "limb-split",
+        "state": "ticked",
+        "measure": ""
+      },
+      {
+        "id": "marks-hold",
+        "state": "ticked",
+        "measure": ""
+      },
+      {
+        "id": "whole-px",
+        "state": "ticked",
+        "measure": ""
+      },
+      {
+        "id": "floor",
+        "state": "na",
+        "measure": ""
+      }
+    ]
+  },
+  "complete": "marked COMPLETE in the LOG",
+  "converged": null,
+  "change": 0,
+  "lever": {
+    "id": "figures",
+    "title": "figures and faces",
+    "how": "the right body plan, chosen by the body's own properties (never one body with another head on it), every part standing off what is behind it at 1× on the LIT frame, 4–5 tones per part, a pose that says what it does",
+    "ref": "characters.md §0, §0.6",
+    "why": "56 of 56 figure(s) fail the lit check: imp:move0 silhouette+value, imp:move1 silhouette+value"
+  },
+  "levers": {
+    "open": [
+      "views",
+      "figures",
+      "timing",
+      "cloth",
+      "carried"
+    ],
+    "spent": [],
+    "worked": {},
+    "kept": false,
+    "reopened": null
+  },
+  "gaps": {
+    "figures": {
+      "gap": 1,
+      "text": "56 of 56 figure(s) fail the lit check (imp:move0, imp:move1)"
+    }
+  },
+  "value": {
+    "now": {
+      "dark": 5.95,
+      "p5": 15.8,
+      "p50": 21.6,
+      "p95": 41.3,
+      "edge": 13.65
+    },
+    "ref": null,
+    "against": "no reference",
+    "gated": false,
+    "advice": false,
+    "off": false,
+    "washed": false,
+    "items": []
+  },
+  "planes": [
+    {
+      "name": "play",
+      "px": 108416,
+      "share": 100,
+      "sky": false,
+      "normals": 0,
+      "light": 0.04263035934292579,
+      "albedo": 0,
+      "shadow": 0,
+      "shadowFrom": "shadow",
+      "unlit": 0,
+      "judged": 100
+    }
+  ],
+  "planeHints": [],
+  "cover": null,
+  "palettes": [
+    {
+      "name": "min",
+      "count": 60
+    }
+  ],
+  "rows": {
+    "repetition": {
+      "on": "albedo",
+      "cells": 2,
+      "share": 31.3,
+      "shapes": 16,
+      "rows": 100,
+      "ref": null,
+      "limit": 14,
+      "gap": 1.73,
+      "planes": [
+        {
+          "name": "play",
+          "frame": 100,
+          "shapes": 16,
+          "repeated": 5,
+          "share": 31.3,
+          "rows": 100,
+          "region": "lower-centre"
+        }
+      ],
+      "byRegion": [
+        {
+          "name": "upper-left",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "upper-centre",
+          "shapes": 1,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "upper-right",
+          "shapes": 2,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "middle-left",
+          "shapes": 1,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "centre",
+          "shapes": 2,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "middle-right",
+          "shapes": 2,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-left",
+          "shapes": 1,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-centre",
+          "shapes": 5,
+          "repeated": 3,
+          "share": 60
+        },
+        {
+          "name": "lower-right",
+          "shapes": 2,
+          "repeated": 2,
+          "share": 100
+        }
+      ],
+      "items": [
+        {
+          "where": "the frame",
+          "share": 31.3,
+          "shapes": 16,
+          "rows": 100,
+          "gap": 1.73,
+          "text": "the frame: 31 % of its 16 shapes are one silhouette repeated 4 times or more, 100 % of them in rows on a shared baseline"
+        }
+      ],
+      "ruled": []
+    },
+    "objects": {
+      "share": 37.2,
+      "ref": null,
+      "offsets": 8,
+      "copies": 2,
+      "flagged": false,
+      "gap": -1,
+      "text": "",
+      "where": "",
+      "groups": []
+    },
+    "regions": null,
+    "layout": null,
+    "farBand": {
+      "px": 0,
+      "share": 0,
+      "now": null,
+      "ref": null,
+      "gap": -1,
+      "text": ""
+    },
+    "mid": null,
+    "keyMotion": null,
+    "mass": null,
+    "figureClip": null
+  },
+  "repeat": null,
+  "captureAt": 96,
+  "capture": {
+    "sec": null,
+    "estimate": false,
+    "fresh": null,
+    "file": null
+  },
+  "hud": false,
+  "anchor": {
+    "file": null,
+    "name": "none",
+    "why": "the Anchor line of DECISIONS.md says none",
+    "auto": false,
+    "scale": null,
+    "width": null,
+    "height": null
+  },
+  "photo": null,
+  "key": null,
+  "frame": {
+    "width": 308,
+    "height": 352
+  },
+  "zoom": {
+    "sheet": 1,
+    "crops": 4
+  },
+  "crops": [
+    {
+      "label": "now busy 1 @154,276",
+      "x": 154,
+      "y": 276,
+      "w": 44,
+      "h": 25,
+      "edges": 0.43272727272727274,
+      "lum": 0.14627660789611666,
+      "dark": 0.7145454545454546,
+      "black": 0
+    },
+    {
+      "label": "now busy 2 @242,276",
+      "x": 242,
+      "y": 276,
+      "w": 44,
+      "h": 25,
+      "edges": 0.4263636363636364,
+      "lum": 0.14764044100249354,
+      "dark": 0.7290909090909091,
+      "black": 0
+    },
+    {
+      "label": "now calm @22,24",
+      "x": 22,
+      "y": 24,
+      "w": 44,
+      "h": 25,
+      "edges": 0.012727272727272728,
+      "lum": 0.08496263396672227,
+      "dark": 0.9990909090909091,
+      "black": 0
+    },
+    {
+      "label": "now dark @110,24",
+      "x": 110,
+      "y": 24,
+      "w": 44,
+      "h": 25,
+      "edges": 0.012727272727272728,
+      "lum": 0.08513483788140795,
+      "dark": 0.9990909090909091,
+      "black": 0
+    },
+    {
+      "label": "now imp:move0",
+      "x": 5,
+      "y": 4,
+      "w": 20,
+      "h": 22
+    },
+    {
+      "label": "now imp:move1",
+      "x": 49,
+      "y": 3,
+      "w": 20,
+      "h": 23
+    },
+    {
+      "label": "now imp:move2",
+      "x": 93,
+      "y": 4,
+      "w": 20,
+      "h": 22
+    },
+    {
+      "label": "now imp:move3",
+      "x": 136,
+      "y": 3,
+      "w": 21,
+      "h": 23
+    },
+    {
+      "label": "now imp:atk0",
+      "x": 180,
+      "y": 2,
+      "w": 17,
+      "h": 24
+    },
+    {
+      "label": "now imp:atk1",
+      "x": 226,
+      "y": 4,
+      "w": 19,
+      "h": 22
+    },
+    {
+      "label": "now imp:atk2",
+      "x": 269,
+      "y": 4,
+      "w": 20,
+      "h": 22
+    },
+    {
+      "label": "now bat:move0",
+      "x": 4,
+      "y": 47,
+      "w": 21,
+      "h": 20
+    },
+    {
+      "label": "now bat:move1",
+      "x": 47,
+      "y": 48,
+      "w": 23,
+      "h": 20
+    },
+    {
+      "label": "now bat:move2",
+      "x": 91,
+      "y": 49,
+      "w": 23,
+      "h": 20
+    },
+    {
+      "label": "now bat:move3",
+      "x": 135,
+      "y": 48,
+      "w": 23,
+      "h": 20
+    },
+    {
+      "label": "now bat:atk0",
+      "x": 181,
+      "y": 47,
+      "w": 19,
+      "h": 20
+    }
+  ],
+  "anchorCrops": [],
+  "boxes": [
+    {
+      "name": "imp:move0",
+      "x": 5,
+      "y": 4,
+      "w": 20,
+      "h": 22,
+      "vx": 5,
+      "vy": 4
+    },
+    {
+      "name": "imp:move1",
+      "x": 49,
+      "y": 3,
+      "w": 20,
+      "h": 23,
+      "vx": 49,
+      "vy": 3
+    },
+    {
+      "name": "imp:move2",
+      "x": 93,
+      "y": 4,
+      "w": 20,
+      "h": 22,
+      "vx": 93,
+      "vy": 4
+    },
+    {
+      "name": "imp:move3",
+      "x": 136,
+      "y": 3,
+      "w": 21,
+      "h": 23,
+      "vx": 136,
+      "vy": 3
+    },
+    {
+      "name": "imp:atk0",
+      "x": 180,
+      "y": 2,
+      "w": 17,
+      "h": 24,
+      "vx": 180,
+      "vy": 2
+    },
+    {
+      "name": "imp:atk1",
+      "x": 226,
+      "y": 4,
+      "w": 19,
+      "h": 22,
+      "vx": 226,
+      "vy": 4
+    },
+    {
+      "name": "imp:atk2",
+      "x": 269,
+      "y": 4,
+      "w": 20,
+      "h": 22,
+      "vx": 269,
+      "vy": 4
+    },
+    {
+      "name": "bat:move0",
+      "x": 4,
+      "y": 47,
+      "w": 21,
+      "h": 20,
+      "vx": 4,
+      "vy": 47
+    },
+    {
+      "name": "bat:move1",
+      "x": 47,
+      "y": 48,
+      "w": 23,
+      "h": 20,
+      "vx": 47,
+      "vy": 48
+    },
+    {
+      "name": "bat:move2",
+      "x": 91,
+      "y": 49,
+      "w": 23,
+      "h": 20,
+      "vx": 91,
+      "vy": 49
+    },
+    {
+      "name": "bat:move3",
+      "x": 135,
+      "y": 48,
+      "w": 23,
+      "h": 20,
+      "vx": 135,
+      "vy": 48
+    },
+    {
+      "name": "bat:atk0",
+      "x": 181,
+      "y": 47,
+      "w": 19,
+      "h": 20,
+      "vx": 181,
+      "vy": 47
+    },
+    {
+      "name": "bat:atk1",
+      "x": 224,
+      "y": 48,
+      "w": 22,
+      "h": 20,
+      "vx": 224,
+      "vy": 48
+    },
+    {
+      "name": "bat:atk2",
+      "x": 267,
+      "y": 48,
+      "w": 23,
+      "h": 20,
+      "vx": 267,
+      "vy": 48
+    },
+    {
+      "name": "archer:move0",
+      "x": 8,
+      "y": 93,
+      "w": 16,
+      "h": 21,
+      "vx": 8,
+      "vy": 93
+    },
+    {
+      "name": "archer:move1",
+      "x": 51,
+      "y": 92,
+      "w": 17,
+      "h": 22,
+      "vx": 51,
+      "vy": 92
+    },
+    {
+      "name": "archer:move2",
+      "x": 96,
+      "y": 93,
+      "w": 16,
+      "h": 21,
+      "vx": 96,
+      "vy": 93
+    },
+    {
+      "name": "archer:move3",
+      "x": 140,
+      "y": 92,
+      "w": 16,
+      "h": 22,
+      "vx": 140,
+      "vy": 92
+    },
+    {
+      "name": "archer:atk0",
+      "x": 184,
+      "y": 93,
+      "w": 17,
+      "h": 21,
+      "vx": 184,
+      "vy": 93
+    },
+    {
+      "name": "archer:atk1",
+      "x": 227,
+      "y": 93,
+      "w": 16,
+      "h": 21,
+      "vx": 227,
+      "vy": 93
+    },
+    {
+      "name": "archer:atk2",
+      "x": 272,
+      "y": 93,
+      "w": 15,
+      "h": 21,
+      "vx": 272,
+      "vy": 93
+    },
+    {
+      "name": "hound:move0",
+      "x": 5,
+      "y": 138,
+      "w": 29,
+      "h": 20,
+      "vx": 5,
+      "vy": 138
+    },
+    {
+      "name": "hound:move1",
+      "x": 49,
+      "y": 137,
+      "w": 29,
+      "h": 21,
+      "vx": 49,
+      "vy": 137
+    },
+    {
+      "name": "hound:move2",
+      "x": 93,
+      "y": 138,
+      "w": 29,
+      "h": 20,
+      "vx": 93,
+      "vy": 138
+    },
+    {
+      "name": "hound:move3",
+      "x": 137,
+      "y": 137,
+      "w": 29,
+      "h": 21,
+      "vx": 137,
+      "vy": 137
+    },
+    {
+      "name": "hound:atk0",
+      "x": 179,
+      "y": 139,
+      "w": 29,
+      "h": 19,
+      "vx": 179,
+      "vy": 139
+    },
+    {
+      "name": "hound:atk1",
+      "x": 225,
+      "y": 138,
+      "w": 29,
+      "h": 20,
+      "vx": 225,
+      "vy": 138
+    },
+    {
+      "name": "hound:atk2",
+      "x": 269,
+      "y": 138,
+      "w": 29,
+      "h": 20,
+      "vx": 269,
+      "vy": 138
+    },
+    {
+      "name": "mage:move0",
+      "x": 6,
+      "y": 179,
+      "w": 17,
+      "h": 19,
+      "vx": 6,
+      "vy": 179
+    },
+    {
+      "name": "mage:move1",
+      "x": 51,
+      "y": 178,
+      "w": 16,
+      "h": 19,
+      "vx": 51,
+      "vy": 178
+    },
+    {
+      "name": "mage:move2",
+      "x": 94,
+      "y": 179,
+      "w": 17,
+      "h": 19,
+      "vx": 94,
+      "vy": 179
+    },
+    {
+      "name": "mage:move3",
+      "x": 137,
+      "y": 180,
+      "w": 18,
+      "h": 19,
+      "vx": 137,
+      "vy": 180
+    },
+    {
+      "name": "mage:atk0",
+      "x": 182,
+      "y": 178,
+      "w": 14,
+      "h": 19,
+      "vx": 182,
+      "vy": 178
+    },
+    {
+      "name": "mage:atk1",
+      "x": 226,
+      "y": 179,
+      "w": 19,
+      "h": 19,
+      "vx": 226,
+      "vy": 179
+    },
+    {
+      "name": "mage:atk2",
+      "x": 270,
+      "y": 179,
+      "w": 16,
+      "h": 19,
+      "vx": 270,
+      "vy": 179
+    },
+    {
+      "name": "eye:move0",
+      "x": 6,
+      "y": 222,
+      "w": 15,
+      "h": 24,
+      "vx": 6,
+      "vy": 222
+    },
+    {
+      "name": "eye:move1",
+      "x": 51,
+      "y": 222,
+      "w": 15,
+      "h": 24,
+      "vx": 51,
+      "vy": 222
+    },
+    {
+      "name": "eye:move2",
+      "x": 94,
+      "y": 222,
+      "w": 15,
+      "h": 24,
+      "vx": 94,
+      "vy": 222
+    },
+    {
+      "name": "eye:move3",
+      "x": 137,
+      "y": 222,
+      "w": 16,
+      "h": 24,
+      "vx": 137,
+      "vy": 222
+    },
+    {
+      "name": "eye:atk0",
+      "x": 180,
+      "y": 222,
+      "w": 17,
+      "h": 24,
+      "vx": 180,
+      "vy": 222
+    },
+    {
+      "name": "eye:atk1",
+      "x": 228,
+      "y": 222,
+      "w": 15,
+      "h": 24,
+      "vx": 228,
+      "vy": 222
+    },
+    {
+      "name": "eye:atk2",
+      "x": 270,
+      "y": 222,
+      "w": 15,
+      "h": 24,
+      "vx": 270,
+      "vy": 222
+    },
+    {
+      "name": "brute:move0",
+      "x": 11,
+      "y": 269,
+      "w": 31,
+      "h": 37,
+      "vx": 11,
+      "vy": 269
+    },
+    {
+      "name": "brute:move1",
+      "x": 55,
+      "y": 268,
+      "w": 31,
+      "h": 38,
+      "vx": 55,
+      "vy": 268
+    },
+    {
+      "name": "brute:move2",
+      "x": 99,
+      "y": 269,
+      "w": 31,
+      "h": 37,
+      "vx": 99,
+      "vy": 269
+    },
+    {
+      "name": "brute:move3",
+      "x": 143,
+      "y": 268,
+      "w": 31,
+      "h": 38,
+      "vx": 143,
+      "vy": 268
+    },
+    {
+      "name": "brute:atk0",
+      "x": 185,
+      "y": 267,
+      "w": 24,
+      "h": 39,
+      "vx": 185,
+      "vy": 267
+    },
+    {
+      "name": "brute:atk1",
+      "x": 233,
+      "y": 271,
+      "w": 28,
+      "h": 35,
+      "vx": 233,
+      "vy": 271
+    },
+    {
+      "name": "brute:atk2",
+      "x": 276,
+      "y": 270,
+      "w": 30,
+      "h": 36,
+      "vx": 276,
+      "vy": 270
+    },
+    {
+      "name": "slime:move0",
+      "x": 7,
+      "y": 320,
+      "w": 16,
+      "h": 14,
+      "vx": 7,
+      "vy": 320
+    },
+    {
+      "name": "slime:move1",
+      "x": 50,
+      "y": 323,
+      "w": 18,
+      "h": 11,
+      "vx": 50,
+      "vy": 323
+    },
+    {
+      "name": "slime:move2",
+      "x": 97,
+      "y": 317,
+      "w": 13,
+      "h": 17,
+      "vx": 97,
+      "vy": 317
+    },
+    {
+      "name": "slime:move3",
+      "x": 140,
+      "y": 319,
+      "w": 14,
+      "h": 15,
+      "vx": 140,
+      "vy": 319
+    },
+    {
+      "name": "slime:atk0",
+      "x": 181,
+      "y": 323,
+      "w": 20,
+      "h": 11,
+      "vx": 181,
+      "vy": 323
+    },
+    {
+      "name": "slime:atk1",
+      "x": 229,
+      "y": 315,
+      "w": 12,
+      "h": 19,
+      "vx": 229,
+      "vy": 315
+    },
+    {
+      "name": "slime:atk2",
+      "x": 270,
+      "y": 322,
+      "w": 18,
+      "h": 12,
+      "vx": 270,
+      "vy": 322
+    }
+  ],
+  "figures": [
+    {
+      "name": "imp:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 247,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 32,
+      "visible": 0.8178137651821862,
+      "headMark": 0.3816721568627451,
+      "skinPx": 18,
+      "headRange": 0.5915286274509803,
+      "parts": {
+        "body": {
+          "px": 50,
+          "contrast": 0.30281392085756026,
+          "ok": true,
+          "range": 0.6381976470588234
+        },
+        "legs": {
+          "px": 27,
+          "contrast": 0.3662373495866012,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "head": {
+          "px": 70,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "imp:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 237,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 31,
+      "visible": 0.8565400843881856,
+      "headMark": 0.3816721568627451,
+      "skinPx": 19,
+      "headRange": 0.5915286274509803,
+      "parts": {
+        "body": {
+          "px": 47,
+          "contrast": 0.336308521689328,
+          "ok": true,
+          "range": 0.6381976470588234
+        },
+        "legs": {
+          "px": 22,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "head": {
+          "px": 70,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "imp:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 242,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 32,
+      "visible": 0.8305785123966942,
+      "headMark": 0.3816721568627451,
+      "skinPx": 18,
+      "headRange": 0.5915286274509803,
+      "parts": {
+        "body": {
+          "px": 51,
+          "contrast": 0.30281392085756026,
+          "ok": true,
+          "range": 0.6381976470588234
+        },
+        "legs": {
+          "px": 23,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "head": {
+          "px": 70,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "imp:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 236,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 31,
+      "visible": 0.8432203389830508,
+      "headMark": 0.3816721568627451,
+      "skinPx": 18,
+      "headRange": 0.5915286274509803,
+      "parts": {
+        "body": {
+          "px": 52,
+          "contrast": 0.30281392085756026,
+          "ok": true,
+          "range": 0.6381976470588234
+        },
+        "legs": {
+          "px": 15,
+          "contrast": 0.4835691665033783,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "head": {
+          "px": 69,
+          "contrast": 0.40864457455371606,
+          "ok": true,
+          "range": 0.38214823529411757
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "imp:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 226,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.4908831372549019,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 24,
+      "visible": 0.8628318584070797,
+      "headMark": 0.3433270588235295,
+      "skinPx": 11,
+      "headRange": 0.3963749019607843,
+      "parts": {
+        "body": {
+          "px": 52,
+          "contrast": 0.38786653114481856,
+          "ok": true,
+          "range": 0.6614847058823529
+        },
+        "legs": {
+          "px": 21,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "head": {
+          "px": 52,
+          "contrast": 0.40864457455371606,
+          "ok": true,
+          "range": 0.3963749019607843
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "imp:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 222,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 28,
+      "visible": 0.8693693693693694,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.7291192156862746,
+      "parts": {
+        "body": {
+          "px": 48,
+          "contrast": 0.26179958642541484,
+          "ok": true,
+          "range": 0.6543827450980392
+        },
+        "legs": {
+          "px": 23,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "head": {
+          "px": 57,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.38214823529411757
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "imp:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 213,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 23,
+      "visible": 0.812206572769953,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.7291192156862746,
+      "parts": {
+        "body": {
+          "px": 39,
+          "contrast": 0.19912727697048277,
+          "ok": true,
+          "range": 0.9240635294117647
+        },
+        "legs": {
+          "px": 28,
+          "contrast": 0.3662373495866012,
+          "ok": true,
+          "range": 0.38214823529411757
+        },
+        "head": {
+          "px": 56,
+          "contrast": 0.40864457455371606,
+          "ok": true,
+          "range": 0.38214823529411757
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "bat:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 187,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.42074352941176474,
+      "faceLuma": 0.2896109803921568,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.29018352941176473,
+      "skinPx": 9,
+      "headRange": 0.214558431372549,
+      "parts": {
+        "body": {
+          "px": 68,
+          "contrast": 0.1986432256670782,
+          "ok": true,
+          "range": 0.5025207843137254
+        },
+        "head": {
+          "px": 49,
+          "contrast": 0.11512793144918969,
+          "ok": false,
+          "range": 0.24373019607843133
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "bat:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 191,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.42074352941176474,
+      "faceLuma": 0.2896109803921568,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.29018352941176473,
+      "skinPx": 10,
+      "headRange": 0.29018352941176473,
+      "parts": {
+        "body": {
+          "px": 67,
+          "contrast": 0.1986432256670782,
+          "ok": true,
+          "range": 0.5025207843137254
+        },
+        "head": {
+          "px": 52,
+          "contrast": 0.11512793144918969,
+          "ok": false,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "bat:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 193,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.3479247058823529,
+      "faceLuma": 0.2896109803921568,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 16,
+      "visible": 1,
+      "headMark": 0.29018352941176473,
+      "skinPx": 10,
+      "headRange": 0.29018352941176473,
+      "parts": {
+        "body": {
+          "px": 61,
+          "contrast": 0.1986432256670782,
+          "ok": true,
+          "range": 0.5025207843137254
+        },
+        "head": {
+          "px": 46,
+          "contrast": 0.047686983998849984,
+          "ok": false,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "bat:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 191,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.42074352941176474,
+      "faceLuma": 0.2896109803921568,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.29018352941176473,
+      "skinPx": 10,
+      "headRange": 0.29018352941176473,
+      "parts": {
+        "body": {
+          "px": 67,
+          "contrast": 0.1986432256670782,
+          "ok": true,
+          "range": 0.5025207843137254
+        },
+        "head": {
+          "px": 52,
+          "contrast": 0.11512793144918969,
+          "ok": false,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "bat:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.10) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 187,
+      "edge": 0,
+      "figLuma": 0.10362196078431371,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.018607058823529407,
+      "range": 0.42074352941176474,
+      "faceLuma": 0.34732235294117647,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 20,
+      "visible": 0.9893048128342246,
+      "headMark": 0.29018352941176473,
+      "skinPx": 10,
+      "headRange": 0.24370039215686276,
+      "parts": {
+        "body": {
+          "px": 70,
+          "contrast": 0.2717856427438573,
+          "ok": true,
+          "range": 0.5025207843137254
+        },
+        "head": {
+          "px": 51,
+          "contrast": 0.1256781680417787,
+          "ok": true,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "bat:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 189,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.3479247058823529,
+      "faceLuma": 0.2896109803921568,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.214558431372549,
+      "parts": {
+        "body": {
+          "px": 65,
+          "contrast": 0.15596557157132768,
+          "ok": true,
+          "range": 0.5602619607843137
+        },
+        "head": {
+          "px": 48,
+          "contrast": 0.05376984000314544,
+          "ok": false,
+          "range": 0.24373019607843133
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "bat:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 193,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.42074352941176474,
+      "faceLuma": 0.2896109803921568,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 17,
+      "visible": 1,
+      "headMark": 0.29018352941176473,
+      "skinPx": 10,
+      "headRange": 0.29018352941176473,
+      "parts": {
+        "body": {
+          "px": 75,
+          "contrast": 0.237105122062161,
+          "ok": true,
+          "range": 0.5602619607843137
+        },
+        "head": {
+          "px": 48,
+          "contrast": 0.047686983998849984,
+          "ok": false,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "archer:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.00 under the skin (0.84): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 207,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.8677827450980392,
+      "faceLuma": 0.8378541176470589,
+      "faceMark": 0,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 0.9903381642512077,
+      "headMark": 0.7919733333333334,
+      "skinPx": 30,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 75,
+          "contrast": 0.22801114254054589,
+          "ok": true,
+          "range": 0.8677827450980392
+        },
+        "legs": {
+          "px": 12,
+          "contrast": 0.8207784116779078,
+          "ok": true,
+          "range": 0.7037513725490195
+        },
+        "head": {
+          "px": 14,
+          "contrast": 0.7454771997093059,
+          "ok": true,
+          "range": 0.03650039215686263
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "archer:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.00 under the skin (0.87): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 204,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.8677827450980392,
+      "faceLuma": 0.8743545098039215,
+      "faceMark": 0,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 0.9803921568627451,
+      "headMark": 0.828473725490196,
+      "skinPx": 31,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 75,
+          "contrast": 0.22801114254054589,
+          "ok": true,
+          "range": 0.8543756862745098
+        },
+        "legs": {
+          "px": 13,
+          "contrast": 0.8207784116779078,
+          "ok": true,
+          "range": 0.7037513725490195
+        },
+        "head": {
+          "px": 14,
+          "contrast": 0.7831712266925465,
+          "ok": true,
+          "range": 0.03650039215686263
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "archer:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.04 under the skin (0.87): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 203,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.8677827450980392,
+      "faceLuma": 0.8743545098039215,
+      "faceMark": 0.03650039215686263,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 0.9901477832512315,
+      "headMark": 0.7919733333333334,
+      "skinPx": 30,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 75,
+          "contrast": 0.22801114254054589,
+          "ok": true,
+          "range": 0.8677827450980392
+        },
+        "legs": {
+          "px": 12,
+          "contrast": 0.8207784116779078,
+          "ok": true,
+          "range": 0.7037513725490195
+        },
+        "head": {
+          "px": 14,
+          "contrast": 0.7831712266925465,
+          "ok": true,
+          "range": 0.03650039215686263
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "archer:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.00 under the skin (0.87): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 195,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.8677827450980392,
+      "faceLuma": 0.8743545098039215,
+      "faceMark": 0,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 0.9846153846153847,
+      "headMark": 0.828473725490196,
+      "skinPx": 31,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 75,
+          "contrast": 0.22801114254054589,
+          "ok": true,
+          "range": 0.8515976470588235
+        },
+        "legs": {
+          "px": 5,
+          "contrast": 0.8207784116779078,
+          "ok": true,
+          "range": 0.07580941176470579
+        },
+        "head": {
+          "px": 14,
+          "contrast": 0.7831712266925465,
+          "ok": true,
+          "range": 0.03650039215686263
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "archer:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 1 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.00 under the skin (0.87): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 207,
+      "edge": 0.009615384615384616,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.8677827450980392,
+      "faceLuma": 0.8743545098039215,
+      "faceMark": 0,
+      "faceSep": "NaN",
+      "faceSkin": 10,
+      "visible": 0.7874396135265701,
+      "headMark": 0.8150666666666666,
+      "skinPx": 25,
+      "headRange": 0.8543756862745098,
+      "parts": {
+        "body": {
+          "px": 80,
+          "contrast": 0.22801114254054589,
+          "ok": true,
+          "range": 0.8515976470588235
+        },
+        "legs": {
+          "px": 13,
+          "contrast": 0.8207784116779078,
+          "ok": true,
+          "range": 0.7037513725490195
+        },
+        "head": {
+          "px": 10,
+          "contrast": 0.7831712266925465,
+          "ok": true,
+          "range": 0.039309019607843165
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "archer:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.04 under the skin (0.87): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 211,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.8677827450980392,
+      "faceLuma": 0.8743545098039215,
+      "faceMark": 0.03650039215686263,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 0.9715639810426541,
+      "headMark": 0.7919733333333334,
+      "skinPx": 30,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 80,
+          "contrast": 0.22801114254054589,
+          "ok": true,
+          "range": 0.8515976470588235
+        },
+        "legs": {
+          "px": 13,
+          "contrast": 0.8207784116779078,
+          "ok": true,
+          "range": 0.7037513725490195
+        },
+        "head": {
+          "px": 14,
+          "contrast": 0.7831712266925465,
+          "ok": true,
+          "range": 0.03650039215686263
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "archer:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.04 under the skin (0.87): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 206,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.8677827450980392,
+      "faceLuma": 0.8743545098039215,
+      "faceMark": 0.03650039215686263,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 0.9854368932038835,
+      "headMark": 0.7919733333333334,
+      "skinPx": 30,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 78,
+          "contrast": 0.22801114254054589,
+          "ok": true,
+          "range": 0.8515976470588235
+        },
+        "legs": {
+          "px": 13,
+          "contrast": 0.8207784116779078,
+          "ok": true,
+          "range": 0.7037513725490195
+        },
+        "head": {
+          "px": 14,
+          "contrast": 0.7831712266925465,
+          "ok": true,
+          "range": 0.03650039215686263
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "hound:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 298,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.47455686274509806,
+      "faceLuma": 0.3938054901960784,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 12,
+      "visible": 0.9798657718120806,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 117,
+          "contrast": 0.18897200604742656,
+          "ok": true,
+          "range": 0.7243388235294117
+        },
+        "legs": {
+          "px": 28,
+          "contrast": 0.20228415003371747,
+          "ok": true,
+          "range": 0.3086823529411765
+        },
+        "head": {
+          "px": 33,
+          "contrast": 0.20228415003371747,
+          "ok": true,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "hound:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 280,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.4450023529411764,
+      "faceLuma": 0.3938054901960784,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 12,
+      "visible": 0.9785714285714285,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.7243388235294117,
+      "parts": {
+        "body": {
+          "px": 105,
+          "contrast": 0.1386300856726085,
+          "ok": true,
+          "range": 0.6543827450980392
+        },
+        "legs": {
+          "px": 26,
+          "contrast": 0.3065360034561037,
+          "ok": true,
+          "range": 0.47455686274509806
+        },
+        "head": {
+          "px": 33,
+          "contrast": 0.20228415003371747,
+          "ok": true,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "hound:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 302,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.47455686274509806,
+      "faceLuma": 0.3938054901960784,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 12,
+      "visible": 0.9735099337748344,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 112,
+          "contrast": 0.18212593924814877,
+          "ok": true,
+          "range": 0.7243388235294117
+        },
+        "legs": {
+          "px": 28,
+          "contrast": 0.3065360034561037,
+          "ok": true,
+          "range": 0.3086823529411765
+        },
+        "head": {
+          "px": 32,
+          "contrast": 0.20228415003371747,
+          "ok": true,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "hound:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 294,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.47455686274509806,
+      "faceLuma": 0.3938054901960784,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 13,
+      "visible": 0.9795918367346939,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 120,
+          "contrast": 0.18151187017868325,
+          "ok": true,
+          "range": 0.7243388235294117
+        },
+        "legs": {
+          "px": 28,
+          "contrast": 0.3065360034561037,
+          "ok": true,
+          "range": 0.23082666666666674
+        },
+        "head": {
+          "px": 34,
+          "contrast": 0.2578827226751798,
+          "ok": true,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "hound:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 304,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.6543827450980392,
+      "faceLuma": 0.44236549019607846,
+      "faceMark": 0.301441568627451,
+      "faceSep": "NaN",
+      "faceSkin": 7,
+      "visible": 0.9703947368421053,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.7243388235294117,
+      "parts": {
+        "body": {
+          "px": 132,
+          "contrast": 0.18212593924814877,
+          "ok": true,
+          "range": 0.7243388235294117
+        },
+        "legs": {
+          "px": 25,
+          "contrast": 0.3065360034561037,
+          "ok": true,
+          "range": 0.1731152941176471
+        },
+        "head": {
+          "px": 36,
+          "contrast": 0.016962767650103662,
+          "ok": false,
+          "range": 0.7243388235294117
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "hound:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 301,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.47455686274509806,
+      "faceLuma": 0.3938054901960784,
+      "faceMark": 0.301441568627451,
+      "faceSep": "NaN",
+      "faceSkin": 9,
+      "visible": 0.9800664451827242,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 121,
+          "contrast": 0.18212593924814877,
+          "ok": true,
+          "range": 0.7243388235294117
+        },
+        "legs": {
+          "px": 36,
+          "contrast": 0.3065360034561037,
+          "ok": true,
+          "range": 0.47455686274509806
+        },
+        "head": {
+          "px": 36,
+          "contrast": 0.023630501796365222,
+          "ok": false,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "hound:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.05) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 283,
+      "edge": 0,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.03913411764705881,
+      "range": 0.47455686274509806,
+      "faceLuma": 0.3938054901960784,
+      "faceMark": 0.3479247058823529,
+      "faceSep": "NaN",
+      "faceSkin": 12,
+      "visible": 0.9787985865724381,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.8677827450980392,
+      "parts": {
+        "body": {
+          "px": 113,
+          "contrast": 0.1895976029840189,
+          "ok": true,
+          "range": 0.7243388235294117
+        },
+        "legs": {
+          "px": 25,
+          "contrast": 0.3065360034561037,
+          "ok": true,
+          "range": 0.23082666666666674
+        },
+        "head": {
+          "px": 33,
+          "contrast": 0.20228415003371747,
+          "ok": true,
+          "range": 0.3479247058823529
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "mage:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.06) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.01 under the skin (0.06): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 176,
+      "edge": 0,
+      "figLuma": 0.0592878431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0257270588235294,
+      "range": 0.27349960784313726,
+      "faceLuma": 0.0592878431372549,
+      "faceMark": 0.01340705882352941,
+      "faceSep": 0.17726588235294113,
+      "faceSkin": 12,
+      "visible": 0.7613636363636364,
+      "headMark": 0.2567701960784314,
+      "skinPx": 18,
+      "headRange": 0.27349960784313726,
+      "parts": {
+        "body": {
+          "px": 65,
+          "contrast": 0.22556179596407505,
+          "ok": true,
+          "range": 0.7109317647058823
+        },
+        "head": {
+          "px": 48,
+          "contrast": 0.028406344629763852,
+          "ok": false,
+          "range": 0.2600925490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "mage:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.06) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.02 under the skin (0.06): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 175,
+      "edge": 0,
+      "figLuma": 0.0592878431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0257270588235294,
+      "range": 0.27349960784313726,
+      "faceLuma": 0.06206588235294118,
+      "faceMark": 0.016185098039215688,
+      "faceSep": 0.17448784313725485,
+      "faceSkin": 12,
+      "visible": 0.7771428571428571,
+      "headMark": 0.2567701960784314,
+      "skinPx": 18,
+      "headRange": 0.27349960784313726,
+      "parts": {
+        "body": {
+          "px": 65,
+          "contrast": 0.22556179596407505,
+          "ok": true,
+          "range": 0.7109317647058823
+        },
+        "head": {
+          "px": 48,
+          "contrast": 0.028406344629763852,
+          "ok": false,
+          "range": 0.2600925490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "mage:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.06) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.01 under the skin (0.06): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 176,
+      "edge": 0,
+      "figLuma": 0.0592878431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0257270588235294,
+      "range": 0.27349960784313726,
+      "faceLuma": 0.0592878431372549,
+      "faceMark": 0.01340705882352941,
+      "faceSep": 0.17726588235294113,
+      "faceSkin": 12,
+      "visible": 0.7670454545454546,
+      "headMark": 0.2567701960784314,
+      "skinPx": 18,
+      "headRange": 0.27349960784313726,
+      "parts": {
+        "body": {
+          "px": 65,
+          "contrast": 0.22556179596407505,
+          "ok": true,
+          "range": 0.7109317647058823
+        },
+        "head": {
+          "px": 48,
+          "contrast": 0.028406344629763852,
+          "ok": false,
+          "range": 0.2600925490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "mage:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.06) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.02 under the skin (0.06): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 176,
+      "edge": 0,
+      "figLuma": 0.0592878431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0257270588235294,
+      "range": 0.27349960784313726,
+      "faceLuma": 0.06206588235294118,
+      "faceMark": 0.016185098039215688,
+      "faceSep": 0.17448784313725485,
+      "faceSkin": 12,
+      "visible": 0.7840909090909091,
+      "headMark": 0.2567701960784314,
+      "skinPx": 18,
+      "headRange": 0.27349960784313726,
+      "parts": {
+        "body": {
+          "px": 65,
+          "contrast": 0.22556179596407505,
+          "ok": true,
+          "range": 0.7109317647058823
+        },
+        "head": {
+          "px": 48,
+          "contrast": 0.028406344629763852,
+          "ok": false,
+          "range": 0.2600925490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "mage:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 2 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.09) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.00 under the skin (0.06): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 171,
+      "edge": 0.017857142857142856,
+      "figLuma": 0.0850149019607843,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0,
+      "range": 0.33734901960784314,
+      "faceLuma": 0.06206588235294118,
+      "faceMark": 0,
+      "faceSep": 0.24905725490196073,
+      "faceSkin": 5,
+      "visible": 0.7894736842105263,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.8543756862745098,
+      "parts": {
+        "body": {
+          "px": 76,
+          "contrast": 0.28146783929924335,
+          "ok": true,
+          "range": 0.7109317647058823
+        },
+        "head": {
+          "px": 39,
+          "contrast": 0.19942979076757275,
+          "ok": true,
+          "range": 0.2600925490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "mage:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.06) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.01 under the skin (0.06): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 181,
+      "edge": 0,
+      "figLuma": 0.0592878431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0257270588235294,
+      "range": 0.27349960784313726,
+      "faceLuma": 0.0592878431372549,
+      "faceMark": 0.01340705882352941,
+      "faceSep": 0.17726588235294113,
+      "faceSkin": 11,
+      "visible": 0.7955801104972375,
+      "headMark": 0.2567701960784314,
+      "skinPx": 18,
+      "headRange": 0.2600925490196079,
+      "parts": {
+        "body": {
+          "px": 67,
+          "contrast": 0.28146783929924335,
+          "ok": true,
+          "range": 0.47168156862745103
+        },
+        "head": {
+          "px": 48,
+          "contrast": 0.028406344629763852,
+          "ok": false,
+          "range": 0.2600925490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "mage:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.06) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area",
+        "face: the darkest marks sit only 0.01 under the skin (0.06): the eye and brow do not read (an eye in the outline colour, a brow mark, form tones turned to the light, characters.md §0.6)"
+      ],
+      "px": 171,
+      "edge": 0,
+      "figLuma": 0.0592878431372549,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0257270588235294,
+      "range": 0.27349960784313726,
+      "faceLuma": 0.0592878431372549,
+      "faceMark": 0.01340705882352941,
+      "faceSep": 0.17726588235294113,
+      "faceSkin": 13,
+      "visible": 0.7485380116959064,
+      "headMark": 0.2567701960784314,
+      "skinPx": 18,
+      "headRange": 0.27349960784313726,
+      "parts": {
+        "body": {
+          "px": 62,
+          "contrast": 0.22556179596407505,
+          "ok": true,
+          "range": 0.47168156862745103
+        },
+        "head": {
+          "px": 49,
+          "contrast": 0.028406344629763852,
+          "ok": false,
+          "range": 0.2600925490196079
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "eye:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 196,
+      "edge": 0,
+      "figLuma": 0.2318792156862745,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.1468643137254902,
+      "range": 0.39648470588235296,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.9897959183673469,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.9240635294117647,
+      "parts": {
+        "body": {
+          "px": 126,
+          "contrast": 0.2336501391894569,
+          "ok": true,
+          "range": 0.39648470588235296
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "eye:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 200,
+      "edge": 0,
+      "figLuma": 0.2318792156862745,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.1468643137254902,
+      "range": 0.39648470588235296,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.985,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.9240635294117647,
+      "parts": {
+        "body": {
+          "px": 131,
+          "contrast": 0.2336501391894569,
+          "ok": true,
+          "range": 0.39648470588235296
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "eye:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 204,
+      "edge": 0,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.26524235294117643,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.9901960784313726,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.19567372549019607,
+      "parts": {
+        "body": {
+          "px": 135,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.18257411764705878
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "eye:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 200,
+      "edge": 0,
+      "figLuma": 0.2318792156862745,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.1468643137254902,
+      "range": 0.39648470588235296,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.99,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.9240635294117647,
+      "parts": {
+        "body": {
+          "px": 131,
+          "contrast": 0.2336501391894569,
+          "ok": true,
+          "range": 0.39648470588235296
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "eye:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 196,
+      "edge": 0,
+      "figLuma": 0.2318792156862745,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.1468643137254902,
+      "range": 0.828473725490196,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.9540816326530612,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.8623835294117647,
+      "parts": {
+        "body": {
+          "px": 127,
+          "contrast": 0.35769843972166787,
+          "ok": true,
+          "range": 0.841395294117647
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "eye:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 196,
+      "edge": 0,
+      "figLuma": 0.2318792156862745,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.1468643137254902,
+      "range": 0.39648470588235296,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.9897959183673469,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.9240635294117647,
+      "parts": {
+        "body": {
+          "px": 127,
+          "contrast": 0.35769843972166787,
+          "ok": true,
+          "range": 0.9240635294117647
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "eye:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 199,
+      "edge": 0,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.39648470588235296,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.9899497487437185,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.29900392156862743,
+      "parts": {
+        "body": {
+          "px": 129,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.3138164705882353
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "brute:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 1 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 647,
+      "edge": 0.006134969325153374,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.3816721568627451,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 34,
+      "visible": 0.8670788253477589,
+      "headMark": 0.4450023529411764,
+      "skinPx": 37,
+      "headRange": 0.6543827450980392,
+      "parts": {
+        "legs": {
+          "px": 91,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.1642635294117647
+        },
+        "body": {
+          "px": 317,
+          "contrast": 0.1608813671690773,
+          "ok": true,
+          "range": 0.3317396078431372
+        },
+        "head": {
+          "px": 76,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.5785992156862744
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "brute:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 1 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 650,
+      "edge": 0.0064516129032258064,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.3816721568627451,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 34,
+      "visible": 0.86,
+      "headMark": 0.4450023529411764,
+      "skinPx": 37,
+      "headRange": 0.6543827450980392,
+      "parts": {
+        "legs": {
+          "px": 98,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.2261082352941176
+        },
+        "body": {
+          "px": 321,
+          "contrast": 0.1608813671690773,
+          "ok": true,
+          "range": 0.3317396078431372
+        },
+        "head": {
+          "px": 76,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.5785992156862744
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "brute:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 1 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 606,
+      "edge": 0.006993006993006993,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.3816721568627451,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 34,
+      "visible": 0.8712871287128713,
+      "headMark": 0.4450023529411764,
+      "skinPx": 37,
+      "headRange": 0.6543827450980392,
+      "parts": {
+        "legs": {
+          "px": 75,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.13005960784313722
+        },
+        "body": {
+          "px": 312,
+          "contrast": 0.1608813671690773,
+          "ok": true,
+          "range": 0.3317396078431372
+        },
+        "head": {
+          "px": 76,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.5785992156862744
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "brute:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 1 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 643,
+      "edge": 0.00684931506849315,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.3816721568627451,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 34,
+      "visible": 0.8538102643856921,
+      "headMark": 0.4450023529411764,
+      "skinPx": 37,
+      "headRange": 0.6543827450980392,
+      "parts": {
+        "legs": {
+          "px": 101,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.2261082352941176
+        },
+        "body": {
+          "px": 320,
+          "contrast": 0.1608813671690773,
+          "ok": true,
+          "range": 0.3317396078431372
+        },
+        "head": {
+          "px": 76,
+          "contrast": 0.438952126805494,
+          "ok": true,
+          "range": 0.5785992156862744
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "brute:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 603,
+      "edge": 0,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.33734901960784314,
+      "faceLuma": 0.4908831372549019,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 8,
+      "visible": 0.8656716417910447,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.431595294117647,
+      "parts": {
+        "legs": {
+          "px": 89,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.18257411764705878
+        },
+        "body": {
+          "px": 346,
+          "contrast": 0.16020699797185567,
+          "ok": true,
+          "range": 0.32116392156862744
+        },
+        "head": {
+          "px": 36,
+          "contrast": 0.3863600980127335,
+          "ok": true,
+          "range": 0.8049286274509804
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "brute:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 1 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.13) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 619,
+      "edge": 0.007407407407407408,
+      "figLuma": 0.12854901960784315,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.04353411764705885,
+      "range": 0.3816721568627451,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 31,
+      "visible": 0.8287560581583199,
+      "headMark": 0.06333019607843132,
+      "skinPx": 33,
+      "headRange": 0.7893396078431372,
+      "parts": {
+        "legs": {
+          "px": 105,
+          "contrast": 0.14577214897095184,
+          "ok": true,
+          "range": 0.2261082352941176
+        },
+        "body": {
+          "px": 303,
+          "contrast": 0.1531235714807551,
+          "ok": true,
+          "range": 0.3317396078431372
+        },
+        "head": {
+          "px": 76,
+          "contrast": 0.3863600980127335,
+          "ok": true,
+          "range": 0.5785992156862744
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "brute:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "px": 631,
+      "edge": 0,
+      "figLuma": 0.1810635294117647,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0960486274509804,
+      "range": 0.3816721568627451,
+      "faceLuma": 0.4275529411764706,
+      "faceMark": 0.31881803921568624,
+      "faceSep": "NaN",
+      "faceSkin": 32,
+      "visible": 0.8573692551505546,
+      "headMark": 0.4450023529411764,
+      "skinPx": 34,
+      "headRange": 0.6152486274509803,
+      "parts": {
+        "legs": {
+          "px": 95,
+          "contrast": 0.21873882681411846,
+          "ok": true,
+          "range": 0.2261082352941176
+        },
+        "body": {
+          "px": 311,
+          "contrast": 0.16172037419876348,
+          "ok": true,
+          "range": 0.3317396078431372
+        },
+        "head": {
+          "px": 75,
+          "contrast": 0.40864457455371606,
+          "ok": true,
+          "range": 0.5785992156862744
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "slime:move0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.08) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 148,
+      "edge": 0,
+      "figLuma": 0.0840321568627451,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0009827450980392088,
+      "range": 0.2555780392156863,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.7364864864864865,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.5890752941176469,
+      "parts": {
+        "body": {
+          "px": 97,
+          "contrast": 0.13789375134130377,
+          "ok": true,
+          "range": 0.21742666666666668
+        },
+        "head": {
+          "px": 5,
+          "contrast": 0.3523618338812577,
+          "ok": true,
+          "range": 0.44203450980392145
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "slime:move1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.08) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 140,
+      "edge": 0,
+      "figLuma": 0.0840321568627451,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0009827450980392088,
+      "range": 0.2555780392156863,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.7571428571428571,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.353803137254902,
+      "parts": {
+        "body": {
+          "px": 87,
+          "contrast": 0.27968098485094983,
+          "ok": true,
+          "range": 0.21742666666666668
+        },
+        "head": {
+          "px": 4,
+          "contrast": 0.3523618338812577,
+          "ok": true,
+          "range": 0.2067623529411765
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "slime:move2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.08) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 156,
+      "edge": 0,
+      "figLuma": 0.0840321568627451,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0009827450980392088,
+      "range": 0.2555780392156863,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.7948717948717948,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.5890752941176469,
+      "parts": {
+        "body": {
+          "px": 103,
+          "contrast": 0.27968098485094983,
+          "ok": true,
+          "range": 0.21742666666666668
+        },
+        "head": {
+          "px": 4,
+          "contrast": 0.3523618338812577,
+          "ok": true,
+          "range": 0.23527215686274494
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "slime:move3",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.08) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 155,
+      "edge": 0,
+      "figLuma": 0.0840321568627451,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0009827450980392088,
+      "range": 0.2555780392156863,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.7548387096774194,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6674980392156862,
+      "parts": {
+        "body": {
+          "px": 104,
+          "contrast": 0.27968098485094983,
+          "ok": true,
+          "range": 0.21742666666666668
+        },
+        "head": {
+          "px": 4,
+          "contrast": 0.3523618338812577,
+          "ok": true,
+          "range": 0.23527215686274494
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "slime:atk0",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.11) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 145,
+      "edge": 0,
+      "figLuma": 0.10873490196078432,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.02372000000000002,
+      "range": 0.3919545098039216,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.8482758620689655,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.353803137254902,
+      "parts": {
+        "body": {
+          "px": 90,
+          "contrast": 0.27968098485094983,
+          "ok": true,
+          "range": 0.6674980392156862
+        },
+        "head": {
+          "px": 4,
+          "contrast": 0.3523618338812577,
+          "ok": true,
+          "range": 0.2067623529411765
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "slime:atk1",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.08) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 175,
+      "edge": 0,
+      "figLuma": 0.0840321568627451,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0009827450980392088,
+      "range": 0.2555780392156863,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.7942857142857143,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.21742666666666668,
+      "parts": {
+        "body": {
+          "px": 117,
+          "contrast": 0.27968098485094983,
+          "ok": true,
+          "range": 0.21742666666666668
+        },
+        "head": {
+          "px": 1,
+          "contrast": "NaN",
+          "ok": true,
+          "range": 0
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "slime:atk2",
+      "ok": false,
+      "problems": [
+        "silhouette: only 0 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.08) sits on the same value as its surroundings (0.09): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "px": 155,
+      "edge": 0,
+      "figLuma": 0.0840321568627451,
+      "bgLuma": 0.0850149019607843,
+      "sep": 0.0009827450980392088,
+      "range": 0.2555780392156863,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 0.7419354838709677,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.21742666666666668,
+      "parts": {
+        "body": {
+          "px": 101,
+          "contrast": 0.27968098485094983,
+          "ok": true,
+          "range": 0.21742666666666668
+        },
+        "head": {
+          "px": 3,
+          "contrast": 0.15218263375853863,
+          "ok": true,
+          "range": 0.2067623529411765
+        }
+      },
+      "notes": [],
+      "off": false
+    }
+  ],
+  "lightStats": {
+    "dropped": 0,
+    "candidates": 0,
+    "budget": 12,
+    "inSolid": 0,
+    "ceiling": 2.75,
+    "cookie": 0,
+    "drift": 0
+  },
+  "lightRange": null,
+  "life": null,
+  "piloted": false,
+  "pageWarnings": [],
+  "planNotes": [],
+  "numbers": {
+    "flat": {
+      "now": 0,
+      "anchor": null
+    },
+    "contrast": {
+      "now": 0.6543827056884766,
+      "anchor": null
+    },
+    "palette": {
+      "now": 55,
+      "anchor": null
+    },
+    "planeDark": {
+      "now": 93.92894037780401,
+      "anchor": null
+    },
+    "planeMid": {
+      "now": 3.414625147579693,
+      "anchor": null
+    },
+    "planeLight": {
+      "now": 2.656434474616293,
+      "anchor": null
+    },
+    "lumP50": {
+      "now": 0.08501490205526352,
+      "anchor": null
+    },
+    "satP50": {
+      "now": 0.6428571343421936,
+      "anchor": null
+    }
+  },
+  "sheet": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\minions\\proj\\shots\\rounds\\r09\\sheet.png",
+  "warnings": [
+    "the fill is 275 % of the key (ambient.near against the sun + the strongest light; past 50 % lit and shaded sides sit under a stop apart): lower ambient.near or raise the key (light.md, flat light).",
+    "lone-px — 1.6 % (limit 1 %): isolated single px stay under 1 % of the frame (ref.mjs style 16)",
+    "FIGURES — 56 of 56 figure(s) fail the lit check with exact masks: imp:move0 (silhouette), imp:move1 (silhouette), imp:move2 (silhouette). Each part stands off what is behind it at 1× on the lit frame: step its ramp, or move the thing behind it (characters.md §0.6)."
+  ],
+  "advice": [
+    "the fill is 275 % of the key (ambient.near against the sun + the strongest light; past 50 % lit and shaded sides sit under a stop apart): lower ambient.near or raise the key (light.md, flat light)."
+  ],
+  "notes": [],
+  "next": [
+    "LOOK at shots\\rounds\\r09\\sheet.png, then: round.mjs --note \"…\" \"…\" \"…\" (the 3 biggest differences from the spec and the plan, biggest first, each with where and its lever; they go under round 9 in shots\\LOG.md)",
+    "DO: fix open item 1 — FIGURES — 56 of 56 figure(s) fail the lit check with exact masks: imp:move0 (silhouette), imp:move1 (silhouette), imp:move2 (silhouette). Each part stands off what is behind it at 1× on the lit frame: step its ramp, or move the thing behind it (characters.md §0.6). (ref.mjs characters 0.6)",
+    "LEVER: READ characters.md §0, §0.6 — figures and faces (56 of 56 figure(s) fail the lit check: imp:move0 silhouette+value, imp:move1 silhouette+value): the right body plan, chosen by the body's own properties (never one body with another head on it), every part standing off what is behind it at 1× on the LIT frame, 4–5 tones per part, a pose that says what it does. Tag notes [figures]; round.mjs --done figures \"why\" when spent.",
+    "LIST: 1 of 7 look items open (lone-px): round.mjs --look",
+    "TIME: next round ~min 82; final capture from min 96 (time it once: record.mjs … --dry-estimate). Never wait for the clock: spare minutes go to the lever. CLOCK: started 21:28, read from C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\minions\\.t0. Hand over only through round.mjs --handover."
+  ]
+}

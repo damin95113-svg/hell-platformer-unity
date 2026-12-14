@@ -1,0 +1,1815 @@
+{
+  "round": 12,
+  "at": 1797082455,
+  "elapsedMin": 21.77,
+  "budgetMin": 75,
+  "pct": 29,
+  "phase": "rounds",
+  "verdict": "NOT DONE at 29 %: 3 open, first: FIGURES — 7 of 27 figure(s) fail the lit check with exact masks: p-idle:4 (face), p-run:6 ; 38 min of look rounds left, capture from min 60",
+  "nextRoundAt": 30,
+  "clock": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\player\\sheet\\.t0",
+  "kind": "character",
+  "kindFrom": "DECISIONS.md",
+  "open": [
+    {
+      "id": "figures",
+      "text": "FIGURES — 7 of 27 figure(s) fail the lit check with exact masks: p-idle:4 (face), p-run:6 (face), p-jump:2 (face). A face reads by an eye mark half the skin's value under it, and by hair or headwear of another value than the skin over it: a shallower hair cap or a larger head (head 0.3 or more), a face patch with an eye (createBiped face: true), and the skin mixed with the light that reaches it in the palette so it keeps its own tone (characters.md §0.6).",
+      "ref": "ref.mjs characters 0.6",
+      "short": "FIGURES — 7 of 27 figure(s) fail the lit check with exact masks…"
+    },
+    {
+      "id": "lone-px",
+      "text": "lone-px — 1.6 % (limit 1 %): isolated single px stay under 1 % of the frame (ref.mjs style 16)",
+      "ref": "ref.mjs style 16",
+      "short": "lone-px 1.6 %, limit 1 %"
+    },
+    {
+      "id": "lever:figures",
+      "text": "7 of 27 figure(s) fail the lit check (p-idle:4, p-run:6)",
+      "ref": "characters.md §0, §0.6",
+      "short": "lever figures: 7 of 27 figure(s) fail the lit check (p-idle:4, …"
+    }
+  ],
+  "shares": {
+    "figures": 4.45
+  },
+  "look": {
+    "rows": [
+      {
+        "id": "lone-px",
+        "ok": false,
+        "measure": "1.6 % (limit 1 %)"
+      }
+    ],
+    "items": [
+      {
+        "id": "lone-px",
+        "state": "fail",
+        "measure": "1.6 % (limit 1 %)"
+      },
+      {
+        "id": "view-drawn",
+        "state": "na",
+        "measure": ""
+      },
+      {
+        "id": "side-parts",
+        "state": "na",
+        "measure": ""
+      },
+      {
+        "id": "limb-split",
+        "state": "ticked",
+        "measure": ""
+      },
+      {
+        "id": "marks-hold",
+        "state": "ticked",
+        "measure": ""
+      },
+      {
+        "id": "whole-px",
+        "state": "ticked",
+        "measure": ""
+      },
+      {
+        "id": "floor",
+        "state": "na",
+        "measure": ""
+      }
+    ]
+  },
+  "complete": "marked COMPLETE in the LOG",
+  "converged": null,
+  "change": 0.289,
+  "lever": {
+    "id": "figures",
+    "title": "figures and faces",
+    "how": "the right body plan, chosen by the body's own properties (never one body with another head on it), every part standing off what is behind it at 1× on the LIT frame, 4–5 tones per part, a pose that says what it does",
+    "ref": "characters.md §0, §0.6",
+    "why": "RE-OPENED: every lever was marked spent and the budget is not over; the largest measured gap left is 7 of 27 figure(s) fail the lit check (p-idle:4, p-run:6)"
+  },
+  "levers": {
+    "open": [
+      "figures"
+    ],
+    "spent": [
+      "views",
+      "timing",
+      "cloth",
+      "carried"
+    ],
+    "worked": {
+      "timing": 1,
+      "figures": 1,
+      "cloth": 1,
+      "carried": 1
+    },
+    "kept": false,
+    "reopened": "figures"
+  },
+  "gaps": {
+    "figures": {
+      "gap": 0.259,
+      "text": "7 of 27 figure(s) fail the lit check (p-idle:4, p-run:6)"
+    }
+  },
+  "value": {
+    "now": {
+      "dark": 5.03,
+      "p5": 19.1,
+      "p50": 38.5,
+      "p95": 56.6,
+      "edge": 14.9
+    },
+    "ref": null,
+    "against": "no reference",
+    "gated": false,
+    "advice": false,
+    "off": false,
+    "washed": false,
+    "items": []
+  },
+  "planes": [
+    {
+      "name": "play",
+      "px": 79920,
+      "share": 100,
+      "sky": false,
+      "normals": 0,
+      "light": 0,
+      "albedo": 0,
+      "shadow": 0,
+      "shadowFrom": "shadow",
+      "unlit": 0,
+      "judged": 100
+    }
+  ],
+  "planeHints": [],
+  "cover": null,
+  "palettes": [
+    {
+      "name": "sheet",
+      "count": 71
+    }
+  ],
+  "rows": {
+    "repetition": {
+      "on": "albedo",
+      "cells": 4,
+      "share": 0,
+      "shapes": 14,
+      "rows": 0,
+      "ref": null,
+      "limit": 14,
+      "gap": -1.4,
+      "planes": [
+        {
+          "name": "play",
+          "frame": 100,
+          "shapes": 14,
+          "repeated": 0,
+          "share": 0,
+          "rows": 0,
+          "region": ""
+        }
+      ],
+      "byRegion": [
+        {
+          "name": "upper-left",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "upper-centre",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "upper-right",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "middle-left",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "centre",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "middle-right",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-left",
+          "shapes": 14,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-centre",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-right",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        }
+      ],
+      "items": [
+        {
+          "where": "the frame",
+          "share": 0,
+          "shapes": 14,
+          "rows": 0,
+          "gap": -1.4,
+          "text": "the frame: 0 % of its 14 shapes are one silhouette repeated 4 times or more"
+        }
+      ],
+      "ruled": []
+    },
+    "objects": {
+      "share": 5.2,
+      "ref": null,
+      "offsets": 7,
+      "copies": 2,
+      "flagged": false,
+      "gap": -1,
+      "text": "",
+      "where": "",
+      "groups": []
+    },
+    "regions": null,
+    "layout": null,
+    "farBand": {
+      "px": 0,
+      "share": 0,
+      "now": null,
+      "ref": null,
+      "gap": -1,
+      "text": ""
+    },
+    "mid": null,
+    "keyMotion": null,
+    "mass": null,
+    "figureClip": null
+  },
+  "repeat": null,
+  "captureAt": 60,
+  "capture": {
+    "sec": null,
+    "estimate": false,
+    "fresh": null,
+    "file": null
+  },
+  "hud": false,
+  "anchor": {
+    "file": null,
+    "name": "none",
+    "why": "the Anchor line of DECISIONS.md says none",
+    "auto": false,
+    "scale": null,
+    "width": null,
+    "height": null
+  },
+  "photo": null,
+  "key": null,
+  "frame": {
+    "width": 540,
+    "height": 148
+  },
+  "zoom": {
+    "sheet": 1,
+    "crops": 4
+  },
+  "crops": [
+    {
+      "label": "now busy 1 @102,19",
+      "x": 102,
+      "y": 19,
+      "w": 68,
+      "h": 38,
+      "edges": 0.3463622291021672,
+      "lum": 0.22538909035368646,
+      "dark": 0.12151702786377709,
+      "black": 0
+    },
+    {
+      "label": "now busy 2 @102,57",
+      "x": 102,
+      "y": 57,
+      "w": 68,
+      "h": 38,
+      "edges": 0.3285603715170279,
+      "lum": 0.21164680013992468,
+      "dark": 0.12229102167182662,
+      "black": 0
+    },
+    {
+      "label": "now calm @408,57",
+      "x": 408,
+      "y": 57,
+      "w": 68,
+      "h": 38,
+      "edges": 0,
+      "lum": 0.18261803686618805,
+      "dark": 0,
+      "black": 0
+    },
+    {
+      "label": "now p-idle:1",
+      "x": 10,
+      "y": 12,
+      "w": 31,
+      "h": 32
+    },
+    {
+      "label": "now p-idle:2",
+      "x": 54,
+      "y": 13,
+      "w": 31,
+      "h": 31
+    },
+    {
+      "label": "now p-idle:3",
+      "x": 99,
+      "y": 13,
+      "w": 30,
+      "h": 31
+    },
+    {
+      "label": "now p-idle:4",
+      "x": 143,
+      "y": 12,
+      "w": 30,
+      "h": 32
+    },
+    {
+      "label": "now p-run:1",
+      "x": 184,
+      "y": 13,
+      "w": 34,
+      "h": 31
+    },
+    {
+      "label": "now p-run:2",
+      "x": 229,
+      "y": 14,
+      "w": 32,
+      "h": 30
+    },
+    {
+      "label": "now p-run:3",
+      "x": 273,
+      "y": 11,
+      "w": 35,
+      "h": 31
+    },
+    {
+      "label": "now p-run:4",
+      "x": 316,
+      "y": 13,
+      "w": 34,
+      "h": 31
+    },
+    {
+      "label": "now p-run:5",
+      "x": 361,
+      "y": 14,
+      "w": 32,
+      "h": 30
+    },
+    {
+      "label": "now p-run:6",
+      "x": 405,
+      "y": 11,
+      "w": 35,
+      "h": 31
+    },
+    {
+      "label": "now p-jump:1",
+      "x": 451,
+      "y": 10,
+      "w": 29,
+      "h": 34
+    },
+    {
+      "label": "now p-jump:2",
+      "x": 495,
+      "y": 11,
+      "w": 30,
+      "h": 32
+    }
+  ],
+  "anchorCrops": [],
+  "boxes": [
+    {
+      "name": "p-idle:1",
+      "x": 10,
+      "y": 12,
+      "w": 31,
+      "h": 32,
+      "vx": 10,
+      "vy": 12
+    },
+    {
+      "name": "p-idle:2",
+      "x": 54,
+      "y": 13,
+      "w": 31,
+      "h": 31,
+      "vx": 54,
+      "vy": 13
+    },
+    {
+      "name": "p-idle:3",
+      "x": 99,
+      "y": 13,
+      "w": 30,
+      "h": 31,
+      "vx": 99,
+      "vy": 13
+    },
+    {
+      "name": "p-idle:4",
+      "x": 143,
+      "y": 12,
+      "w": 30,
+      "h": 32,
+      "vx": 143,
+      "vy": 12
+    },
+    {
+      "name": "p-run:1",
+      "x": 184,
+      "y": 13,
+      "w": 34,
+      "h": 31,
+      "vx": 184,
+      "vy": 13
+    },
+    {
+      "name": "p-run:2",
+      "x": 229,
+      "y": 14,
+      "w": 32,
+      "h": 30,
+      "vx": 229,
+      "vy": 14
+    },
+    {
+      "name": "p-run:3",
+      "x": 273,
+      "y": 11,
+      "w": 35,
+      "h": 31,
+      "vx": 273,
+      "vy": 11
+    },
+    {
+      "name": "p-run:4",
+      "x": 316,
+      "y": 13,
+      "w": 34,
+      "h": 31,
+      "vx": 316,
+      "vy": 13
+    },
+    {
+      "name": "p-run:5",
+      "x": 361,
+      "y": 14,
+      "w": 32,
+      "h": 30,
+      "vx": 361,
+      "vy": 14
+    },
+    {
+      "name": "p-run:6",
+      "x": 405,
+      "y": 11,
+      "w": 35,
+      "h": 31,
+      "vx": 405,
+      "vy": 11
+    },
+    {
+      "name": "p-jump:1",
+      "x": 451,
+      "y": 10,
+      "w": 29,
+      "h": 34,
+      "vx": 451,
+      "vy": 10
+    },
+    {
+      "name": "p-jump:2",
+      "x": 495,
+      "y": 11,
+      "w": 30,
+      "h": 32,
+      "vx": 495,
+      "vy": 11
+    },
+    {
+      "name": "p-dash:1",
+      "x": 5,
+      "y": 59,
+      "w": 35,
+      "h": 29,
+      "vx": 5,
+      "vy": 59
+    },
+    {
+      "name": "p-dash:2",
+      "x": 48,
+      "y": 59,
+      "w": 38,
+      "h": 29,
+      "vx": 48,
+      "vy": 59
+    },
+    {
+      "name": "p-hurt:1",
+      "x": 97,
+      "y": 56,
+      "w": 26,
+      "h": 32,
+      "vx": 97,
+      "vy": 56
+    },
+    {
+      "name": "p-dead:1",
+      "x": 140,
+      "y": 56,
+      "w": 26,
+      "h": 32,
+      "vx": 140,
+      "vy": 56
+    },
+    {
+      "name": "p-dead:2",
+      "x": 184,
+      "y": 59,
+      "w": 31,
+      "h": 29,
+      "vx": 184,
+      "vy": 59
+    },
+    {
+      "name": "p-dead:3",
+      "x": 228,
+      "y": 68,
+      "w": 29,
+      "h": 20,
+      "vx": 228,
+      "vy": 68
+    },
+    {
+      "name": "p-dead:4",
+      "x": 272,
+      "y": 72,
+      "w": 28,
+      "h": 16,
+      "vx": 272,
+      "vy": 72
+    },
+    {
+      "name": "p-throw:1",
+      "x": 317,
+      "y": 56,
+      "w": 26,
+      "h": 32,
+      "vx": 317,
+      "vy": 56
+    },
+    {
+      "name": "p-throw:2",
+      "x": 366,
+      "y": 56,
+      "w": 25,
+      "h": 32,
+      "vx": 366,
+      "vy": 56
+    },
+    {
+      "name": "broker:1",
+      "x": 9,
+      "y": 110,
+      "w": 22,
+      "h": 34,
+      "vx": 9,
+      "vy": 110
+    },
+    {
+      "name": "broker:2",
+      "x": 45,
+      "y": 111,
+      "w": 22,
+      "h": 33,
+      "vx": 45,
+      "vy": 111
+    },
+    {
+      "name": "orobas:1",
+      "x": 93,
+      "y": 99,
+      "w": 25,
+      "h": 45,
+      "vx": 93,
+      "vy": 99
+    },
+    {
+      "name": "orobas:2",
+      "x": 139,
+      "y": 100,
+      "w": 23,
+      "h": 44,
+      "vx": 139,
+      "vy": 100
+    },
+    {
+      "name": "shot_card:1",
+      "x": 182,
+      "y": 100,
+      "w": 7,
+      "h": 8,
+      "vx": 182,
+      "vy": 100
+    },
+    {
+      "name": "shot_card:2",
+      "x": 196,
+      "y": 101,
+      "w": 7,
+      "h": 7,
+      "vx": 196,
+      "vy": 101
+    }
+  ],
+  "figures": [
+    {
+      "name": "p-idle:1",
+      "ok": true,
+      "problems": [],
+      "px": 539,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.661596862745098,
+      "parts": {
+        "body": {
+          "px": 174,
+          "contrast": 0.2297236023727652,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 31,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 166,
+          "contrast": 0.229419473642893,
+          "ok": true,
+          "range": 0.661596862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-idle:2",
+      "ok": true,
+      "problems": [],
+      "px": 535,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 180,
+          "contrast": 0.17407171271858402,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 30,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 162,
+          "contrast": 0.229419473642893,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-idle:3",
+      "ok": true,
+      "problems": [],
+      "px": 535,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 174,
+          "contrast": 0.1733120384399322,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 30,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 163,
+          "contrast": 0.229419473642893,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-idle:4",
+      "ok": false,
+      "problems": [
+        "face: the skin (±0.10) is the same value as the hair and top round it under this light: the head reads as one blob (hair 2+ steps darker, a top off the key's hue, characters.md §0.6)"
+      ],
+      "px": 537,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.097883137254902,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 166,
+          "contrast": 0.2297236023727652,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 31,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 168,
+          "contrast": 0.229419473642893,
+          "ok": true,
+          "range": 0.661596862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-run:1",
+      "ok": true,
+      "problems": [],
+      "px": 524,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.661596862745098,
+      "parts": {
+        "body": {
+          "px": 174,
+          "contrast": 0.2302972687369458,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 31,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 162,
+          "contrast": 0.229419473642893,
+          "ok": true,
+          "range": 0.661596862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-run:2",
+      "ok": true,
+      "problems": [],
+      "px": 489,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.15568627450980393,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6714588235294118,
+      "parts": {
+        "body": {
+          "px": 155,
+          "contrast": 0.2302972687369458,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 18,
+          "contrast": 0.1504492822968493,
+          "ok": true,
+          "range": 0.21118901960784311
+        },
+        "head": {
+          "px": 161,
+          "contrast": 0.2144520838571291,
+          "ok": true,
+          "range": 0.661596862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-run:3",
+      "ok": true,
+      "problems": [],
+      "px": 545,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.661596862745098,
+      "parts": {
+        "body": {
+          "px": 177,
+          "contrast": 0.2297236023727652,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 31,
+          "contrast": 0.1771820082635017,
+          "ok": true,
+          "range": 0.39776156862745093
+        },
+        "head": {
+          "px": 169,
+          "contrast": 0.21520802593123953,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-run:4",
+      "ok": true,
+      "problems": [],
+      "px": 515,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.5727388235294116,
+      "skinPx": 3,
+      "headRange": 0.661596862745098,
+      "parts": {
+        "body": {
+          "px": 163,
+          "contrast": 0.17407171271858402,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 31,
+          "contrast": 0.1771820082635017,
+          "ok": true,
+          "range": 0.31652549019607856
+        },
+        "head": {
+          "px": 163,
+          "contrast": 0.229419473642893,
+          "ok": true,
+          "range": 0.661596862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-run:5",
+      "ok": true,
+      "problems": [],
+      "px": 484,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.17309647058823527,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6714588235294118,
+      "parts": {
+        "body": {
+          "px": 161,
+          "contrast": 0.2302972687369458,
+          "ok": true,
+          "range": 0.5994133333333332
+        },
+        "legs": {
+          "px": 15,
+          "contrast": 0.17877880417644723,
+          "ok": true,
+          "range": 0.39942431372549025
+        },
+        "head": {
+          "px": 160,
+          "contrast": 0.2144520838571291,
+          "ok": true,
+          "range": 0.661596862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-run:6",
+      "ok": false,
+      "problems": [
+        "face: the skin (±0.10) is the same value as the hair and top round it under this light: the head reads as one blob (hair 2+ steps darker, a top off the key's hue, characters.md §0.6)"
+      ],
+      "px": 540,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.097883137254902,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 170,
+          "contrast": 0.2297236023727652,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 30,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 170,
+          "contrast": 0.21520802593123953,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-jump:1",
+      "ok": true,
+      "problems": [],
+      "px": 476,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.6132439215686274,
+      "skinPx": 20,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 156,
+          "contrast": 0.16185962752784439,
+          "ok": true,
+          "range": 0.7543576470588235
+        },
+        "legs": {
+          "px": 25,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.21118901960784311
+        },
+        "head": {
+          "px": 167,
+          "contrast": 0.229419473642893,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-jump:2",
+      "ok": false,
+      "problems": [
+        "face: the skin (±0.09) is the same value as the hair and top round it under this light: the head reads as one blob (hair 2+ steps darker, a top off the key's hue, characters.md §0.6)"
+      ],
+      "px": 548,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.09019764705882352,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 182,
+          "contrast": 0.0727554033184741,
+          "ok": false,
+          "range": 0.5994133333333332
+        },
+        "legs": {
+          "px": 34,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.21118901960784311
+        },
+        "head": {
+          "px": 175,
+          "contrast": 0.21095852354044312,
+          "ok": true,
+          "range": 0.661596862745098
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-dash:1",
+      "ok": true,
+      "problems": [],
+      "px": 505,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.17980392156862746,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.3567890196078432,
+      "skinPx": 22,
+      "headRange": 0.6714588235294118,
+      "parts": {
+        "body": {
+          "px": 155,
+          "contrast": 0.17407171271858402,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 30,
+          "contrast": 0.17877880417644723,
+          "ok": true,
+          "range": 0.31652549019607856
+        },
+        "head": {
+          "px": 160,
+          "contrast": 0.3080566263598525,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-dash:2",
+      "ok": true,
+      "problems": [],
+      "px": 522,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.17309647058823527,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.3567890196078432,
+      "skinPx": 23,
+      "headRange": 0.6714588235294118,
+      "parts": {
+        "body": {
+          "px": 150,
+          "contrast": 0.1626727928205243,
+          "ok": true,
+          "range": 0.6882713725490196
+        },
+        "legs": {
+          "px": 28,
+          "contrast": 0.17877880417644723,
+          "ok": true,
+          "range": 0.31652549019607856
+        },
+        "head": {
+          "px": 167,
+          "contrast": 0.3080566263598525,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-hurt:1",
+      "ok": false,
+      "problems": [
+        "face: the skin (±0.09) is the same value as the hair and top round it under this light: the head reads as one blob (hair 2+ steps darker, a top off the key's hue, characters.md §0.6)"
+      ],
+      "px": 475,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.5567419607843138,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.5812611764705882,
+      "faceSep": 0.09019764705882352,
+      "faceSkin": 8,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 139,
+          "contrast": 0.09063490861129235,
+          "ok": false,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 30,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 174,
+          "contrast": 0.20271285820960233,
+          "ok": true,
+          "range": 0.40514196078431375
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-dead:1",
+      "ok": false,
+      "problems": [
+        "face: the skin (±0.09) is the same value as the hair and top round it under this light: the head reads as one blob (hair 2+ steps darker, a top off the key's hue, characters.md §0.6)"
+      ],
+      "px": 474,
+      "edge": 1,
+      "figLuma": 0.24583372549019605,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.06321568627450977,
+      "range": 0.5394996078431372,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.3075639215686274,
+      "faceSep": 0.09019764705882352,
+      "faceSkin": 3,
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 130,
+          "contrast": 0.06373725381618837,
+          "ok": false,
+          "range": 0.6722070588235293
+        },
+        "legs": {
+          "px": 26,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 175,
+          "contrast": 0.185604160157011,
+          "ok": true,
+          "range": 0.40514196078431375
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-dead:2",
+      "ok": true,
+      "problems": [],
+      "px": 465,
+      "edge": 1,
+      "figLuma": 0.19748078431372548,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.014862745098039198,
+      "range": 0.5394996078431372,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.23193568627450978,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 61,
+      "visible": 1,
+      "headMark": 0.1843027450980393,
+      "skinPx": 14,
+      "headRange": 0.6714588235294118,
+      "parts": {
+        "body": {
+          "px": 144,
+          "contrast": 0.08485462612026522,
+          "ok": false,
+          "range": 0.4806603921568626
+        },
+        "legs": {
+          "px": 3,
+          "contrast": 0.17877880417644723,
+          "ok": true,
+          "range": 0.038092549019607846
+        },
+        "head": {
+          "px": 173,
+          "contrast": 0.185604160157011,
+          "ok": true,
+          "range": 0.41500392156862753
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-dead:3",
+      "ok": true,
+      "problems": [],
+      "px": 337,
+      "edge": 1,
+      "figLuma": 0.24583372549019605,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.06321568627450977,
+      "range": 0.5394996078431372,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.23193568627450978,
+      "faceSep": 0.1405035294117647,
+      "faceSkin": 44,
+      "visible": 1,
+      "headMark": 0.1843027450980393,
+      "skinPx": 14,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 99,
+          "contrast": 0.04461635342220515,
+          "ok": false,
+          "range": 0.39942431372549025
+        },
+        "legs": {
+          "px": 17,
+          "contrast": 0.1504492822968493,
+          "ok": true,
+          "range": 0.21118901960784311
+        },
+        "head": {
+          "px": 111,
+          "contrast": 0.20271285820960233,
+          "ok": true,
+          "range": 0.3567890196078432
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-dead:4",
+      "ok": true,
+      "problems": [],
+      "px": 273,
+      "edge": 1,
+      "figLuma": 0.19748078431372548,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.014862745098039198,
+      "range": 0.5394996078431372,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.5812611764705882,
+      "faceSep": 0.10701019607843137,
+      "faceSkin": 4,
+      "visible": 1,
+      "headMark": 0.1670603921568627,
+      "skinPx": 11,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 86,
+          "contrast": 0.0727554033184741,
+          "ok": false,
+          "range": 0.39942431372549025
+        },
+        "legs": {
+          "px": 5,
+          "contrast": 0.1504492822968493,
+          "ok": true,
+          "range": 0
+        },
+        "head": {
+          "px": 83,
+          "contrast": 0.2144520838571291,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-throw:1",
+      "ok": false,
+      "problems": [
+        "face: the skin (±0.10) is the same value as the hair and top round it under this light: the head reads as one blob (hair 2+ steps darker, a top off the key's hue, characters.md §0.6)"
+      ],
+      "px": 491,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.715278431372549,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.097883137254902,
+      "faceSkin": 18,
+      "visible": 1,
+      "headMark": 0.38545960784313715,
+      "skinPx": 21,
+      "headRange": 0.5812611764705882,
+      "parts": {
+        "body": {
+          "px": 190,
+          "contrast": 0.17407171271858402,
+          "ok": true,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 28,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 122,
+          "contrast": 0.2029797254284895,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "p-throw:2",
+      "ok": false,
+      "problems": [
+        "face: the skin (±0.10) is the same value as the hair and top round it under this light: the head reads as one blob (hair 2+ steps darker, a top off the key's hue, characters.md §0.6)"
+      ],
+      "px": 494,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.5567419607843138,
+      "faceLuma": 0.2778164705882353,
+      "faceMark": 0.7210462745098039,
+      "faceSep": 0.097883137254902,
+      "faceSkin": 17,
+      "visible": 1,
+      "headMark": 0.3075639215686274,
+      "skinPx": 23,
+      "headRange": 0.6132439215686274,
+      "parts": {
+        "body": {
+          "px": 150,
+          "contrast": 0.06373725381618837,
+          "ok": false,
+          "range": 0.6654996078431371
+        },
+        "legs": {
+          "px": 30,
+          "contrast": 0.08882504435361332,
+          "ok": false,
+          "range": 0.12829019607843137
+        },
+        "head": {
+          "px": 167,
+          "contrast": 0.21520802593123953,
+          "ok": true,
+          "range": 0.6132439215686274
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "broker:1",
+      "ok": true,
+      "problems": [],
+      "px": 508,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.3347372549019608,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.24576156862745102,
+      "skinPx": 49,
+      "headRange": 0.5394996078431372,
+      "parts": {
+        "body": {
+          "px": 328,
+          "contrast": 0.15595620398841456,
+          "ok": true,
+          "range": 0.5114980392156862
+        },
+        "head": {
+          "px": 77,
+          "contrast": 0.19837246277376328,
+          "ok": true,
+          "range": 0.5114980392156862
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "broker:2",
+      "ok": true,
+      "problems": [],
+      "px": 498,
+      "edge": 1,
+      "figLuma": 0.2778164705882353,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.09519843137254899,
+      "range": 0.3347372549019608,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0.24576156862745102,
+      "skinPx": 51,
+      "headRange": 0.5394996078431372,
+      "parts": {
+        "body": {
+          "px": 318,
+          "contrast": 0.15595620398841456,
+          "ok": true,
+          "range": 0.5114980392156862
+        },
+        "head": {
+          "px": 77,
+          "contrast": 0.19837246277376328,
+          "ok": true,
+          "range": 0.5114980392156862
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "orobas:1",
+      "ok": true,
+      "problems": [],
+      "px": 589,
+      "edge": 1,
+      "figLuma": 0.1549505882352941,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.027667450980392194,
+      "range": 0.5567419607843138,
+      "faceLuma": 0.33619294117647053,
+      "faceMark": 0.23602196078431367,
+      "faceSep": "NaN",
+      "faceSkin": 32,
+      "visible": 0.9422750424448217,
+      "headMark": 0.6705333333333333,
+      "skinPx": 1,
+      "headRange": 0.5394996078431372,
+      "parts": {
+        "body": {
+          "px": 267,
+          "contrast": 0.06024428037544006,
+          "ok": false,
+          "range": 0.7248235294117648
+        },
+        "legs": {
+          "px": 101,
+          "contrast": 0.10393266681397613,
+          "ok": false,
+          "range": 0.3094619607843137
+        },
+        "head": {
+          "px": 76,
+          "contrast": 0.15448193239211405,
+          "ok": true,
+          "range": 0.3843498039215686
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "orobas:2",
+      "ok": true,
+      "problems": [],
+      "px": 570,
+      "edge": 1,
+      "figLuma": 0.1549505882352941,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.027667450980392194,
+      "range": 0.5567419607843138,
+      "faceLuma": 0.33619294117647053,
+      "faceMark": 0.23602196078431367,
+      "faceSep": "NaN",
+      "faceSkin": 32,
+      "visible": 0.9403508771929825,
+      "headMark": 0.3843498039215686,
+      "skinPx": 13,
+      "headRange": 0.7248235294117648,
+      "parts": {
+        "body": {
+          "px": 256,
+          "contrast": 0.01807328411263202,
+          "ok": false,
+          "range": 0.7248235294117648
+        },
+        "legs": {
+          "px": 104,
+          "contrast": 0.10393266681397613,
+          "ok": false,
+          "range": 0.3094619607843137
+        },
+        "head": {
+          "px": 76,
+          "contrast": 0.15448193239211405,
+          "ok": true,
+          "range": 0.3843498039215686
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "shot_card:1",
+      "ok": true,
+      "problems": [],
+      "px": 40,
+      "edge": 1,
+      "figLuma": 0.3756996078431373,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.193081568627451,
+      "range": 0.715278431372549,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0,
+      "parts": {
+        "body": {
+          "px": 20,
+          "contrast": 0.5726992819207085,
+          "ok": true,
+          "range": 0.2106556862745097
+        }
+      },
+      "notes": [],
+      "off": false
+    },
+    {
+      "name": "shot_card:2",
+      "ok": true,
+      "problems": [],
+      "px": 33,
+      "edge": 1,
+      "figLuma": 0.04588078431372549,
+      "bgLuma": 0.18261803921568628,
+      "sep": 0.1367372549019608,
+      "range": 0.715278431372549,
+      "faceLuma": "NaN",
+      "faceMark": "NaN",
+      "faceSep": "NaN",
+      "faceSkin": "NaN",
+      "visible": 1,
+      "headMark": 0,
+      "skinPx": 0,
+      "headRange": 0.009060392156862718,
+      "parts": {
+        "body": {
+          "px": 13,
+          "contrast": 0.5726992819207085,
+          "ok": true,
+          "range": 0
+        }
+      },
+      "notes": [],
+      "off": false
+    }
+  ],
+  "lightStats": {
+    "dropped": 0,
+    "candidates": 0,
+    "budget": 12,
+    "inSolid": 0,
+    "ceiling": 0,
+    "cookie": 0,
+    "drift": 0
+  },
+  "lightRange": null,
+  "life": null,
+  "piloted": false,
+  "pageWarnings": [],
+  "planNotes": [],
+  "numbers": {
+    "flat": {
+      "now": 65.52986953536278,
+      "anchor": null
+    },
+    "contrast": {
+      "now": 0,
+      "anchor": null
+    },
+    "palette": {
+      "now": 44,
+      "anchor": null
+    },
+    "planeDark": {
+      "now": 5.917167167167167,
+      "anchor": null
+    },
+    "planeMid": {
+      "now": 89.86111111111111,
+      "anchor": null
+    },
+    "planeLight": {
+      "now": 4.221721721721722,
+      "anchor": null
+    },
+    "lumP50": {
+      "now": 0.18261803686618805,
+      "anchor": null
+    },
+    "satP50": {
+      "now": 0.8032786846160889,
+      "anchor": null
+    }
+  },
+  "sheet": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\player\\sheet\\shots\\rounds\\r12\\sheet.png",
+  "warnings": [
+    "lone-px — 1.6 % (limit 1 %): isolated single px stay under 1 % of the frame (ref.mjs style 16)",
+    "FIGURES — 7 of 27 figure(s) fail the lit check with exact masks: p-idle:4 (face), p-run:6 (face), p-jump:2 (face). A face reads by an eye mark half the skin's value under it, and by hair or headwear of another value than the skin over it: a shallower hair cap or a larger head (head 0.3 or more), a face patch with an eye (createBiped face: true), and the skin mixed with the light that reaches it in the palette so it keeps its own tone (characters.md §0.6)."
+  ],
+  "advice": [],
+  "notes": [
+    "this round came 57 s after the last: make a bigger change between rounds (one lever, 1–3 changes), not a tweak per round; shot.mjs is the quick check."
+  ],
+  "next": [
+    "LOOK at shots\\rounds\\r12\\sheet.png, then: round.mjs --note \"…\" \"…\" \"…\" (the 3 biggest differences from the spec and the plan, biggest first, each with where and its lever; they go under round 12 in shots\\LOG.md)",
+    "DO: fix open item 1 — FIGURES — 7 of 27 figure(s) fail the lit check with exact masks: p-idle:4 (face), p-run:6 (face), p-jump:2 (face). A face reads by an eye mark half the skin's value under it, and by hair or headwear of another value than the skin over it: a shallower hair cap or a larger head (head 0.3 or more), a face patch with an eye (createBiped face: true), and the skin mixed with the light that reaches it in the palette so it keeps its own tone (characters.md §0.6). (ref.mjs characters 0.6)",
+    "LEVER: READ characters.md §0, §0.6 — figures and faces (RE-OPENED: every lever was marked spent and the budget is not over; the largest measured gap left is 7 of 27 figure(s) fail the lit check (p-idle:4, p-run:6)): the right body plan, chosen by the body's own properties (never one body with another head on it), every part standing off what is behind it at 1× on the LIT frame, 4–5 tones per part, a pose that says what it does. Tag notes [figures]; round.mjs --done figures \"why\" when spent.",
+    "LIST: 1 of 7 look items open (lone-px): round.mjs --look",
+    "TIME: next round ~min 30; final capture from min 60 (time it once: record.mjs … --dry-estimate). Never wait for the clock: spare minutes go to the lever. CLOCK: started 22:11, read from C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\player\\sheet\\.t0. Hand over only through round.mjs --handover."
+  ]
+}

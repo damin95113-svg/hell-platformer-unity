@@ -1,0 +1,26 @@
+[
+  {
+    "id": "room-props",
+    "role": "2d",
+    "brief": "Produce a PNG atlas of original dark fantasy room props with separate cells: ember-cracked combat gate, gold chest, wine-red merchant counter, crimson altar, cyan rift arch and bronze stands. Side-on pixel art, keyed or transparent background, consistent bottom pivots. References are mood only.",
+    "inputs": [
+      "_art/references/mood"
+    ]
+  },
+  {
+    "id": "throne-statue",
+    "role": "3d",
+    "brief": "Make a Hell Coup black basalt throne and a separate hooded basalt statue with aged bronze edge details. Work via Blender MCP. Save an editable .blend and render original orthographic side-view silhouettes on transparent backgrounds. Stay in the assigned job directory.",
+    "inputs": [
+      "_art/references/mood"
+    ]
+  },
+  {
+    "id": "room-backgrounds",
+    "role": "background",
+    "brief": "Plan and build separate Pixelcore background planes for an eclipsed red ravine, a red-root shrine, a cyan rift and a bronze throne chamber. Keep upper and lower traversal readable and deliver editable scenes and transparent middle and near PNGs. Process the references as mood only.",
+    "inputs": [
+      "_art/references/mood"
+    ]
+  }
+]

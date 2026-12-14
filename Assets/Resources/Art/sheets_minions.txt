@@ -1,0 +1,18 @@
+# minions: name cellW cellH [c]; default pivot bottom-centre (feet on the bottom row). _move x4 loop, _atk x3 = wind-up, strike, recover.
+# bat and mage are flyers: bodies hover mid-cell with the same bottom-centre pivot. eye is stationary (its _move is an idle sway + blink).
+imp_move 24 24
+imp_atk 24 24
+bat_move 24 24
+bat_atk 24 24
+archer_move 24 24
+archer_atk 24 24
+hound_move 32 24
+hound_atk 32 24
+mage_move 24 24
+mage_atk 24 24
+eye_move 24 24
+eye_atk 24 24
+brute_move 40 40
+brute_atk 40 40
+slime_move 24 24
+slime_atk 24 24

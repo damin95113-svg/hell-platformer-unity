@@ -1,0 +1,1170 @@
+{
+  "round": 3,
+  "at": 1797080977,
+  "elapsedMin": 37.02,
+  "budgetMin": 120,
+  "pct": 31,
+  "phase": "rounds",
+  "verdict": "NOT DONE at 31 %: 8 open, first: flat light at the top of the view: 16 % of the play band at light 2+, floor 1.18 (p10; 1 =; 59 min of look rounds left, capture from min 96",
+  "nextRoundAt": 45,
+  "clock": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\items\\proj\\.t0",
+  "kind": "still",
+  "kindFrom": "DECISIONS.md",
+  "open": [
+    {
+      "id": "flat-light",
+      "text": "flat light at the top of the view: 16 % of the play band at light 2+, floor 1.18 (p10; 1 = the albedo as painted): the light view clips at 2, so it shows 0.8 stops there and the true range is NOT read (it is at least that). The key is not weak: do not raise it. Lower what lights the band (sun.intensity × sun.face, a pool's intensity, then the ambient) until its lit side sits under the top of the view, and paint pale bodies mid-ramp so the lit side keeps its tone steps: the headroom look item measures that (ref.mjs light 14). Then the range is read.",
+      "ref": "ref.mjs light 14",
+      "short": "flat light at the top of the view: 16 % of the play band at lig…"
+    },
+    {
+      "id": "plane-shares",
+      "text": "plane-shares — sky 81.3 % + play 18.7 % = 100.0 % (85 % at most): each plane behind the play plane shows 8 %+ of the frame; sky plus play plane 85 % at most; a near plane of 10–20 % in 2–3 tones, edge broken (ref.mjs primitives 4)",
+      "ref": "ref.mjs primitives 4",
+      "short": "plane-shares sky 81.3 % + play 18.7 % = 100.0 %, 85 % at most"
+    },
+    {
+      "id": "lamp-ramps",
+      "text": "lamp-ramps — an area of 45 px at 346,140 (9x9) changes hue at the palette snap: it snaps to #b0d8ff (3 such areas); a glow ends in a hard edge the snap made: 28 px at 311,207 (11x11) take #ffe9a8 beside #ffd08a on one surface, over the lit cap, where prelut is smooth: a disc or a ring round the emitter; a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's): the palette holds each material in a lamp's radius mixed to its full strength, and key plus lamp where both land; lamp bodies emissive 90–130; lights.dither .02 at most (ref.mjs light 14)",
+      "ref": "ref.mjs light 14",
+      "short": "lamp-ramps an area of 45 px at 346,140, 9x9 changes hue at the palette snap: it snaps to #b0d8ff, 3 such areas; a glow ends in a hard edge the snap made: 28 px at 311,207, 11x11 take #ffe9a8 beside #ffd08a on one surface, over the lit cap, where prelut is smooth: a disc or a ring round the emitter; a pale pool's hue and rings round a light were not read, no lamp is known: the page's lights, or the plan's"
+    },
+    {
+      "id": "reads-at-1x",
+      "text": "reads-at-1x — 4 of 29 boxes do not stand off what is behind at 1×: ui_blood (its top), shot_light (its centre) and 2 more: each person, animal and named prop reads by silhouette at 1×: a body plan at its size floor, acting, moving 2+ px; parts sized from one unit (ref.mjs translate 4)",
+      "ref": "ref.mjs translate 4",
+      "short": "reads-at-1x 4 of 29 boxes do not stand off what is behind at 1×: ui_blood, its top, shot_light, its centre and 2 more"
+    },
+    {
+      "id": "sky-built",
+      "text": "look sky-built: not ticked",
+      "ref": "ref.mjs scenes 8.9",
+      "short": "sky-built not ticked"
+    },
+    {
+      "id": "own-shadow",
+      "text": "look own-shadow: not ticked",
+      "ref": "ref.mjs light 22",
+      "short": "own-shadow not ticked"
+    },
+    {
+      "id": "ground-face",
+      "text": "look ground-face: not ticked",
+      "ref": "ref.mjs surfaces 8",
+      "short": "ground-face not ticked"
+    },
+    {
+      "id": "lever:light",
+      "text": "lamp-ramps — an area of 45 px at 346,140 (9x9) changes hue at the palette snap: it snaps to #b0d8ff (3 such areas); a glow ends in a hard edge the snap made: 28 px at 311,207 (11x11) take #ffe9a8 beside #ffd08a on one surface, over the lit cap, where prelut is smooth: a disc or a ring round the emitter; a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's): the palette holds each material in a lamp's radius mixed to its full strength, and key plus lamp where both land; lamp bodies emissive 90–130; lights.dither .02 at most (ref.mjs light 14)",
+      "ref": "light.md §7, §12",
+      "short": "lever light: lamp-ramps — an area of 45 px at 346,140 (9x9) cha…"
+    }
+  ],
+  "shares": {
+    "flat-light": 18.52
+  },
+  "look": {
+    "rows": [
+      {
+        "id": "two-values",
+        "ok": true,
+        "measure": "1 mass, the flattest spans 0.65 stops (0.5 or more); the play plane's largest area of one normal and one light value holds 0.3 % of the frame (under 10 %)"
+      },
+      {
+        "id": "headroom",
+        "ok": true,
+        "measure": "51.0 % of the lit px at litClamp 0.8, their commonest colour #f4c15a 26 % of them and 2.3 % of the frame; 16.7 % of the lit px at light 2 or more, their commonest colour #eef0f8 68 % of them and 2.0 % of the frame (one colour: under 30 % of them, or under 2.5 % of the frame); per surface, none reaches the clamp (one colour at the clamp: under 60 % of a surface's lit side, or under 1 % of the frame)"
+      },
+      {
+        "id": "plane-shares",
+        "ok": false,
+        "measure": "sky 81.3 % + play 18.7 % = 100.0 % (85 % at most)"
+      },
+      {
+        "id": "lamp-ramps",
+        "ok": false,
+        "measure": "an area of 45 px at 346,140 (9x9) changes hue at the palette snap: it snaps to #b0d8ff (3 such areas); a glow ends in a hard edge the snap made: 28 px at 311,207 (11x11) take #ffe9a8 beside #ffd08a on one surface, over the lit cap, where prelut is smooth: a disc or a ring round the emitter; a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's)"
+      },
+      {
+        "id": "reads-at-1x",
+        "ok": false,
+        "measure": "4 of 29 boxes do not stand off what is behind at 1×: ui_blood (its top), shot_light (its centre) and 2 more"
+      },
+      {
+        "id": "lone-px",
+        "ok": true,
+        "measure": "0.3 % (limit 1 %)"
+      }
+    ],
+    "items": [
+      {
+        "id": "two-values",
+        "state": "ok",
+        "measure": "1 mass, the flattest spans 0.65 stops (0.5 or more); the play plane's largest area of one normal and one light value holds 0.3 % of the frame (under 10 %)"
+      },
+      {
+        "id": "headroom",
+        "state": "ok",
+        "measure": "51.0 % of the lit px at litClamp 0.8, their commonest colour #f4c15a 26 % of them and 2.3 % of the frame; 16.7 % of the lit px at light 2 or more, their commonest colour #eef0f8 68 % of them and 2.0 % of the frame (one colour: under 30 % of them, or under 2.5 % of the frame); per surface, none reaches the clamp (one colour at the clamp: under 60 % of a surface's lit side, or under 1 % of the frame)"
+      },
+      {
+        "id": "plane-shares",
+        "state": "fail",
+        "measure": "sky 81.3 % + play 18.7 % = 100.0 % (85 % at most)"
+      },
+      {
+        "id": "sky-built",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "lamp-ramps",
+        "state": "fail",
+        "measure": "an area of 45 px at 346,140 (9x9) changes hue at the palette snap: it snaps to #b0d8ff (3 such areas); a glow ends in a hard edge the snap made: 28 px at 311,207 (11x11) take #ffe9a8 beside #ffd08a on one surface, over the lit cap, where prelut is smooth: a disc or a ring round the emitter; a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's)"
+      },
+      {
+        "id": "own-shadow",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "reads-at-1x",
+        "state": "fail",
+        "measure": "4 of 29 boxes do not stand off what is behind at 1×: ui_blood (its top), shot_light (its centre) and 2 more"
+      },
+      {
+        "id": "ground-face",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "lone-px",
+        "state": "ok",
+        "measure": "0.3 % (limit 1 %)"
+      }
+    ]
+  },
+  "complete": "marked COMPLETE in the LOG",
+  "converged": null,
+  "change": 0.103,
+  "lever": {
+    "id": "light",
+    "title": "the light view alone",
+    "how": "pools that land on things, form inside the shade, no discs or rings (--view lightstops for pools); beams and glows from the engine, not overlays",
+    "ref": "light.md §7, §12",
+    "why": "flat light at the top of the view: 16 % of the play band at light 2+, floor 1.18"
+  },
+  "levers": {
+    "open": [
+      "figures",
+      "focal",
+      "plain",
+      "light",
+      "framing",
+      "second"
+    ],
+    "spent": [],
+    "worked": {
+      "light": 1
+    },
+    "kept": false,
+    "reopened": null
+  },
+  "gaps": {
+    "plain": {
+      "gap": 31.455,
+      "text": "one flat region of 81.1 % of the frame",
+      "region": "box 0,0 640x233 #2c2630, the centre"
+    },
+    "framing": {
+      "gap": -0.987,
+      "text": "dead dark 8×8 blocks 0 %"
+    },
+    "light": {
+      "gap": 1,
+      "text": "lamp-ramps — an area of 45 px at 346,140 (9x9) changes hue at the palette snap: it snaps to #b0d8ff (3 such areas); a glow ends in a hard edge the snap made: 28 px at 311,207 (11x11) take #ffe9a8 beside #ffd08a on one surface, over the lit cap, where prelut is smooth: a disc or a ring round the emitter; a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's): the palette holds each material in a lamp's radius mixed to its full strength, and key plus lamp where both land; lamp bodies emissive 90–130; lights.dither .02 at most (ref.mjs light 14)"
+    },
+    "figures": {
+      "gap": 1,
+      "text": "reads-at-1x — 4 of 29 boxes do not stand off what is behind at 1×: ui_blood (its top), shot_light (its centre) and 2 more: each person, animal and named prop reads by silhouette at 1×: a body plan at its size floor, acting, moving 2+ px; parts sized from one unit (ref.mjs translate 4)"
+    }
+  },
+  "value": {
+    "now": {
+      "dark": 0.92,
+      "p5": 27.9,
+      "p50": 27.9,
+      "p95": 88.3,
+      "edge": 16.96
+    },
+    "ref": null,
+    "against": "no reference",
+    "gated": false,
+    "advice": false,
+    "off": false,
+    "washed": false,
+    "items": []
+  },
+  "planes": [
+    {
+      "name": "play",
+      "px": 27871,
+      "share": 18.69031652360515,
+      "sky": false,
+      "normals": 51.07039392001204,
+      "light": 0.8057039461224282,
+      "albedo": 5.106965344345253,
+      "shadow": 0,
+      "shadowFrom": "shadow",
+      "unlit": 4.635642782820853,
+      "judged": 17.823900214592275
+    },
+    {
+      "name": "sky",
+      "px": 121249,
+      "share": 81.30968347639485,
+      "sky": true,
+      "normals": 0,
+      "light": 0,
+      "albedo": 0.4670454548841757,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 81.30968347639485
+    }
+  ],
+  "planeHints": [],
+  "cover": null,
+  "palettes": [
+    {
+      "name": "items",
+      "count": 72
+    }
+  ],
+  "rows": {
+    "repetition": {
+      "on": "albedo",
+      "cells": 5,
+      "share": 21.6,
+      "shapes": 176,
+      "rows": 71,
+      "ref": null,
+      "limit": 14,
+      "gap": 2.65,
+      "planes": [
+        {
+          "name": "play",
+          "frame": 18.7,
+          "shapes": 154,
+          "repeated": 31,
+          "share": 20.1,
+          "rows": 68,
+          "region": "middle-left"
+        },
+        {
+          "name": "sky",
+          "frame": 81.3,
+          "shapes": 22,
+          "repeated": 7,
+          "share": 31.8,
+          "rows": 86,
+          "region": "upper-left"
+        }
+      ],
+      "byRegion": [
+        {
+          "name": "upper-left",
+          "shapes": 32,
+          "repeated": 5,
+          "share": 15.6
+        },
+        {
+          "name": "upper-centre",
+          "shapes": 33,
+          "repeated": 9,
+          "share": 27.3
+        },
+        {
+          "name": "upper-right",
+          "shapes": 15,
+          "repeated": 2,
+          "share": 13.3
+        },
+        {
+          "name": "middle-left",
+          "shapes": 37,
+          "repeated": 15,
+          "share": 40.5
+        },
+        {
+          "name": "centre",
+          "shapes": 8,
+          "repeated": 1,
+          "share": 12.5
+        },
+        {
+          "name": "middle-right",
+          "shapes": 0,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-left",
+          "shapes": 22,
+          "repeated": 1,
+          "share": 4.5
+        },
+        {
+          "name": "lower-centre",
+          "shapes": 26,
+          "repeated": 5,
+          "share": 19.2
+        },
+        {
+          "name": "lower-right",
+          "shapes": 3,
+          "repeated": 0,
+          "share": 0
+        }
+      ],
+      "items": [
+        {
+          "where": "the middle-left",
+          "share": 40.5,
+          "shapes": 37,
+          "rows": 71,
+          "gap": 2.65,
+          "text": "the middle-left: 41 % of its 37 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline"
+        },
+        {
+          "where": "the upper-centre",
+          "share": 27.3,
+          "shapes": 33,
+          "rows": 71,
+          "gap": 1.33,
+          "text": "the upper-centre: 27 % of its 33 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline"
+        },
+        {
+          "where": "the frame",
+          "share": 21.6,
+          "shapes": 176,
+          "rows": 71,
+          "gap": 0.76,
+          "text": "the frame: 22 % of its 176 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline"
+        },
+        {
+          "where": "the play plane (middle-left)",
+          "share": 20.1,
+          "shapes": 154,
+          "rows": 68,
+          "gap": 0.61,
+          "text": "the play plane (middle-left): 20 % of its 154 shapes are one silhouette repeated 4 times or more, 68 % of them in rows on a shared baseline"
+        }
+      ],
+      "ruled": []
+    },
+    "objects": {
+      "share": 1.9,
+      "ref": null,
+      "offsets": 5,
+      "copies": 2,
+      "flagged": false,
+      "gap": -1,
+      "text": "",
+      "where": "",
+      "groups": []
+    },
+    "regions": {
+      "plan": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\items\\proj\\plan.json",
+      "against": "the plan plan.json (no reference picture: tone and pattern size only)",
+      "view": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "viewWhy": "the scene is one frame",
+      "n": 1,
+      "off": 0,
+      "sheet": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\items\\proj\\shots\\rounds\\r03\\regions.png",
+      "skipped": [],
+      "rows": [
+        {
+          "name": "a",
+          "shape": "a",
+          "ok": true,
+          "accepted": false,
+          "worst": "L",
+          "gap": 0,
+          "now": 33.5,
+          "ref": 58.7,
+          "hint": "it reads 33.5 L, inside what the plan's light gives its material (30 in full shade to 69 turned to the key)",
+          "box": [
+            0,
+            0.7,
+            1,
+            0.3
+          ],
+          "shadow": 0
+        }
+      ]
+    },
+    "layout": null,
+    "farBand": {
+      "px": 0,
+      "share": 0,
+      "now": null,
+      "ref": null,
+      "gap": -1,
+      "text": ""
+    },
+    "mid": null,
+    "keyMotion": null,
+    "mass": null,
+    "figureClip": null
+  },
+  "repeat": null,
+  "captureAt": 96,
+  "capture": {
+    "sec": null,
+    "estimate": false,
+    "fresh": null,
+    "file": null
+  },
+  "hud": false,
+  "anchor": {
+    "file": null,
+    "name": "none",
+    "why": "the Anchor line of DECISIONS.md says none",
+    "auto": false,
+    "scale": null,
+    "width": null,
+    "height": null
+  },
+  "photo": null,
+  "key": null,
+  "frame": {
+    "width": 640,
+    "height": 233
+  },
+  "zoom": {
+    "sheet": 1,
+    "crops": 4
+  },
+  "crops": [
+    {
+      "label": "now busy 1 @200,44",
+      "x": 200,
+      "y": 44,
+      "w": 80,
+      "h": 45,
+      "edges": 0.35694444444444445,
+      "lum": 0.25808659821955693,
+      "dark": 0.18055555555555555,
+      "black": 0
+    },
+    {
+      "label": "now busy 2 @120,0",
+      "x": 120,
+      "y": 0,
+      "w": 80,
+      "h": 45,
+      "edges": 0.33555555555555555,
+      "lum": 0.30196584733823933,
+      "dark": 0.005833333333333334,
+      "black": 0
+    },
+    {
+      "label": "now calm @440,66",
+      "x": 440,
+      "y": 66,
+      "w": 80,
+      "h": 45,
+      "edges": 0,
+      "lum": 0.1568533331155777,
+      "dark": 0,
+      "black": 0
+    },
+    {
+      "label": "now flat @0,0 640x233",
+      "x": 200,
+      "y": 72,
+      "w": 240,
+      "h": 90
+    },
+    {
+      "label": "now rift",
+      "x": 3,
+      "y": 38,
+      "w": 201,
+      "h": 96
+    },
+    {
+      "label": "now statue",
+      "x": 388,
+      "y": 38,
+      "w": 48,
+      "h": 64
+    }
+  ],
+  "anchorCrops": [],
+  "boxes": [
+    {
+      "name": "chest",
+      "x": 3,
+      "y": 3,
+      "w": 102,
+      "h": 24,
+      "vx": 3,
+      "vy": 3
+    },
+    {
+      "name": "altar",
+      "x": 108,
+      "y": 3,
+      "w": 99,
+      "h": 32,
+      "vx": 108,
+      "vy": 3
+    },
+    {
+      "name": "circle",
+      "x": 210,
+      "y": 3,
+      "w": 265,
+      "h": 16,
+      "vx": 210,
+      "vy": 3
+    },
+    {
+      "name": "rift",
+      "x": 3,
+      "y": 38,
+      "w": 201,
+      "h": 96,
+      "vx": 3,
+      "vy": 38
+    },
+    {
+      "name": "door",
+      "x": 207,
+      "y": 38,
+      "w": 102,
+      "h": 48,
+      "vx": 207,
+      "vy": 38
+    },
+    {
+      "name": "brazier",
+      "x": 312,
+      "y": 38,
+      "w": 73,
+      "h": 32,
+      "vx": 312,
+      "vy": 38
+    },
+    {
+      "name": "statue",
+      "x": 388,
+      "y": 38,
+      "w": 48,
+      "h": 64,
+      "vx": 388,
+      "vy": 38
+    },
+    {
+      "name": "barrel",
+      "x": 439,
+      "y": 38,
+      "w": 16,
+      "h": 20,
+      "vx": 439,
+      "vy": 38
+    },
+    {
+      "name": "sign",
+      "x": 458,
+      "y": 38,
+      "w": 149,
+      "h": 16,
+      "vx": 458,
+      "vy": 38
+    },
+    {
+      "name": "pk_blood",
+      "x": 3,
+      "y": 137,
+      "w": 41,
+      "h": 8,
+      "vx": 3,
+      "vy": 137
+    },
+    {
+      "name": "pk_soul",
+      "x": 47,
+      "y": 137,
+      "w": 27,
+      "h": 12,
+      "vx": 47,
+      "vy": 137
+    },
+    {
+      "name": "pk_tarot",
+      "x": 77,
+      "y": 137,
+      "w": 35,
+      "h": 20,
+      "vx": 77,
+      "vy": 137
+    },
+    {
+      "name": "pk_relic",
+      "x": 115,
+      "y": 137,
+      "w": 73,
+      "h": 16,
+      "vx": 115,
+      "vy": 137
+    },
+    {
+      "name": "icon_relic",
+      "x": 191,
+      "y": 137,
+      "w": 225,
+      "h": 16,
+      "vx": 191,
+      "vy": 137
+    },
+    {
+      "name": "icon_hell",
+      "x": 3,
+      "y": 160,
+      "w": 434,
+      "h": 16,
+      "vx": 3,
+      "vy": 160
+    },
+    {
+      "name": "icon_curse",
+      "x": 3,
+      "y": 179,
+      "w": 282,
+      "h": 16,
+      "vx": 3,
+      "vy": 179
+    },
+    {
+      "name": "ui_soul",
+      "x": 288,
+      "y": 179,
+      "w": 42,
+      "h": 12,
+      "vx": 288,
+      "vy": 179
+    },
+    {
+      "name": "ui_blood",
+      "x": 333,
+      "y": 179,
+      "w": 10,
+      "h": 10,
+      "vx": 333,
+      "vy": 179
+    },
+    {
+      "name": "shot_light",
+      "x": 346,
+      "y": 179,
+      "w": 19,
+      "h": 8,
+      "vx": 346,
+      "vy": 179
+    },
+    {
+      "name": "shot_feather",
+      "x": 368,
+      "y": 179,
+      "w": 12,
+      "h": 6,
+      "vx": 368,
+      "vy": 179
+    },
+    {
+      "name": "shot_lance",
+      "x": 383,
+      "y": 179,
+      "w": 24,
+      "h": 6,
+      "vx": 383,
+      "vy": 179
+    },
+    {
+      "name": "shot_water",
+      "x": 410,
+      "y": 179,
+      "w": 23,
+      "h": 10,
+      "vx": 410,
+      "vy": 179
+    },
+    {
+      "name": "shot_ring",
+      "x": 436,
+      "y": 179,
+      "w": 27,
+      "h": 12,
+      "vx": 436,
+      "vy": 179
+    },
+    {
+      "name": "shot_shadow",
+      "x": 466,
+      "y": 179,
+      "w": 19,
+      "h": 8,
+      "vx": 466,
+      "vy": 179
+    },
+    {
+      "name": "shot_card",
+      "x": 488,
+      "y": 179,
+      "w": 23,
+      "h": 8,
+      "vx": 488,
+      "vy": 179
+    },
+    {
+      "name": "shot_enemy",
+      "x": 514,
+      "y": 179,
+      "w": 19,
+      "h": 8,
+      "vx": 514,
+      "vy": 179
+    },
+    {
+      "name": "fx_slash",
+      "x": 3,
+      "y": 198,
+      "w": 150,
+      "h": 32,
+      "vx": 3,
+      "vy": 198
+    },
+    {
+      "name": "fx_hit",
+      "x": 156,
+      "y": 198,
+      "w": 73,
+      "h": 16,
+      "vx": 156,
+      "vy": 198
+    },
+    {
+      "name": "fx_boom",
+      "x": 232,
+      "y": 198,
+      "w": 172,
+      "h": 32,
+      "vx": 232,
+      "vy": 198
+    }
+  ],
+  "figures": [
+    {
+      "name": "chest",
+      "ok": true,
+      "problems": [],
+      "edge": 0.8142857142857143,
+      "sep": 0.6133662745098039,
+      "range": 0.7500368627450981,
+      "h": 24,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "altar",
+      "ok": true,
+      "problems": [],
+      "edge": 0.9819494584837545,
+      "sep": 0.39375215686274523,
+      "range": 0.4695396078431373,
+      "h": 32,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "circle",
+      "ok": true,
+      "problems": [],
+      "edge": 0.8559322033898306,
+      "sep": 0.08846745098039216,
+      "range": 0.3242368627450981,
+      "h": 16,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "rift",
+      "ok": false,
+      "problems": [
+        "silhouette: only 13 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "edge": 0.12772277227722773,
+      "sep": 0.6924611764705882,
+      "range": 0.7731513725490197,
+      "h": 96,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "door",
+      "ok": true,
+      "problems": [],
+      "edge": 0.9341317365269461,
+      "sep": 0.06855686274509804,
+      "range": 0.6218776470588236,
+      "h": 48,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "brazier",
+      "ok": true,
+      "problems": [],
+      "edge": 1,
+      "sep": 0.33402980392156856,
+      "range": 0.3233396078431372,
+      "h": 32,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "statue",
+      "ok": true,
+      "problems": [],
+      "edge": 1,
+      "sep": 0.39281725490196084,
+      "range": 0.48191529411764694,
+      "h": 64,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "barrel",
+      "ok": true,
+      "problems": [],
+      "edge": 0.7755102040816326,
+      "sep": 0.24696156862745103,
+      "range": 0.37781019607843147,
+      "h": 20,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "sign",
+      "ok": false,
+      "problems": [
+        "silhouette: only 31 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "edge": 0.30689655172413793,
+      "sep": 0.09199843137254904,
+      "range": 0.737446274509804,
+      "h": 16,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "pk_blood",
+      "ok": true,
+      "problems": [],
+      "edge": 0.6875,
+      "sep": 0.2887772549019608,
+      "range": 0.45752470588235294,
+      "h": 8,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "pk_soul",
+      "ok": false,
+      "problems": [
+        "form: the inside spans only 0.00 in luma under this light: the key flattens it (a ramp with more value range, a lit edge, less ambient on it)"
+      ],
+      "edge": 1,
+      "sep": 0.4643772549019608,
+      "range": 0,
+      "h": 12,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "pk_tarot",
+      "ok": false,
+      "problems": [
+        "silhouette: only 50 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)"
+      ],
+      "edge": 0.5,
+      "sep": 0.1542698039215686,
+      "range": 0.5832603921568628,
+      "h": 20,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "pk_relic",
+      "ok": false,
+      "problems": [
+        "form: the inside spans only 0.00 in luma under this light: the key flattens it (a ramp with more value range, a lit edge, less ambient on it)"
+      ],
+      "edge": 1,
+      "sep": 0.7849207843137256,
+      "range": 0.0004682352941176582,
+      "h": 16,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "icon_relic",
+      "ok": true,
+      "problems": [],
+      "edge": 1,
+      "sep": 0.6781984313725491,
+      "range": 0.17155450980392173,
+      "h": 16,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "icon_hell",
+      "ok": true,
+      "problems": [],
+      "edge": 0.8832599118942731,
+      "sep": 0.39375215686274523,
+      "range": 0.6825364705882354,
+      "h": 16,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "icon_curse",
+      "ok": true,
+      "problems": [],
+      "edge": 0.9237147595356551,
+      "sep": 0.34956235294117655,
+      "range": 0.6924815686274509,
+      "h": 16,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "ui_soul",
+      "ok": false,
+      "problems": [
+        "silhouette: only 50 % of its edge stands ≥ 0.08 off what is beside it: it melts into the surroundings (darken the outline side away from the key, add a rim on the lit side, or move it off a same-value area)",
+        "value: the figure (0.17) sits on the same value as its surroundings (0.16): step its ramps apart or put it on a lighter / darker area"
+      ],
+      "edge": 0.5,
+      "sep": 0.015913725490196123,
+      "range": 0.5246925490196078,
+      "h": 12,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "ui_blood",
+      "ok": true,
+      "problems": [],
+      "edge": 0.6875,
+      "sep": 0.5270400000000001,
+      "range": 0.45752470588235294,
+      "h": 10,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "shot_light",
+      "ok": false,
+      "problems": [
+        "form: the inside spans only 0.00 in luma under this light: the key flattens it (a ramp with more value range, a lit edge, less ambient on it)"
+      ],
+      "edge": 1,
+      "sep": 0.7849207843137256,
+      "range": 0.0004682352941176582,
+      "h": 8,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "shot_water",
+      "ok": false,
+      "problems": [
+        "form: the inside spans only 0.01 in luma under this light: the key flattens it (a ramp with more value range, a lit edge, less ambient on it)"
+      ],
+      "edge": 1,
+      "sep": 0.6924611764705882,
+      "range": 0.011789803921568587,
+      "h": 10,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "shot_ring",
+      "ok": false,
+      "problems": [
+        "form: the inside spans only 0.00 in luma under this light: the key flattens it (a ramp with more value range, a lit edge, less ambient on it)"
+      ],
+      "edge": 1,
+      "sep": 0.7849207843137256,
+      "range": 0.0004682352941176582,
+      "h": 12,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "shot_shadow",
+      "ok": true,
+      "problems": [],
+      "edge": 1,
+      "sep": 0.34956235294117655,
+      "range": 0.19323764705882357,
+      "h": 8,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "shot_card",
+      "ok": true,
+      "problems": [],
+      "edge": 1,
+      "sep": 0.1542698039215686,
+      "range": 0.2693325490196078,
+      "h": 8,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "shot_enemy",
+      "ok": true,
+      "problems": [],
+      "edge": 1,
+      "sep": 0.45921803921568627,
+      "range": 0.15414823529411759,
+      "h": 8,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "fx_slash",
+      "ok": false,
+      "problems": [
+        "form: the inside spans only 0.09 in luma under this light: the key flattens it (a ramp with more value range, a lit edge, less ambient on it)"
+      ],
+      "edge": 1,
+      "sep": 0.7849207843137256,
+      "range": 0.092927843137255,
+      "h": 32,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "fx_hit",
+      "ok": true,
+      "problems": [],
+      "edge": 1,
+      "sep": 0.7568101960784314,
+      "range": 0.17155450980392173,
+      "h": 16,
+      "off": false,
+      "px": 0
+    },
+    {
+      "name": "fx_boom",
+      "ok": true,
+      "problems": [],
+      "edge": 0.9865319865319865,
+      "sep": 0.33402980392156856,
+      "range": 0.47847215686274513,
+      "h": 32,
+      "off": false,
+      "px": 0
+    }
+  ],
+  "lightStats": {
+    "dropped": 0,
+    "candidates": 0,
+    "budget": 12,
+    "inSolid": 0,
+    "ceiling": 0,
+    "cookie": 0,
+    "drift": 0
+  },
+  "lightRange": {
+    "range": 0.7642497055294224,
+    "share": 0.5887594819068909,
+    "p10": 1.1775189638137817,
+    "p90": 2,
+    "n": 27612,
+    "clipped": 16.108938142836447
+  },
+  "life": null,
+  "piloted": false,
+  "pageWarnings": [],
+  "planNotes": [],
+  "numbers": {
+    "flat": {
+      "now": 55.65825772873354,
+      "anchor": null
+    },
+    "contrast": {
+      "now": 0,
+      "anchor": null
+    },
+    "palette": {
+      "now": 61,
+      "anchor": null
+    },
+    "planeDark": {
+      "now": 1.5202521459227467,
+      "anchor": null
+    },
+    "planeMid": {
+      "now": 85.76917918454936,
+      "anchor": null
+    },
+    "planeLight": {
+      "now": 12.710568669527897,
+      "anchor": null
+    },
+    "lumP50": {
+      "now": 0.1568533331155777,
+      "anchor": null
+    },
+    "satP50": {
+      "now": 0.2083333283662796,
+      "anchor": null
+    }
+  },
+  "sheet": "C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\items\\proj\\shots\\rounds\\r03\\sheet.png",
+  "warnings": [
+    "FLAT REGION — one colour holds 81.1 % of the frame (2.50 % at most): box 0,0 640x233 #2c2630, the centre; the \"now flat\" crop on the sheet shows it. Give it 2–4 large value steps: a form for the key to model, a far shape a step off the haze, a soft pattern in the surface's own u, v, or light that crosses it (surfaces.md, primitives.md; the plain lever).",
+    "flat light at the top of the view: 16 % of the play band at light 2+, floor 1.18 (p10; 1 = the albedo as painted): the light view clips at 2, so it shows 0.8 stops there and the true range is NOT read (it is at least that). The key is not weak: do not raise it. Lower what lights the band (sun.intensity × sun.face, a pool's intensity, then the ambient) until its lit side sits under the top of the view, and paint pale bodies mid-ramp so the lit side keeps its tone steps: the headroom look item measures that (ref.mjs light 14). Then the range is read.",
+    "REPETITION — the middle-left: 41 % of its 37 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline; the upper-centre: 27 % of its 33 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline; the frame: 22 % of its 176 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline. A field stamped from one shape reads as mechanical: vary the size widely (1 : 4 and more), break and overlap the outlines, merge neighbours, and take the shapes off shared baselines; draw what recurs from one recipe with a seed per instance (stampSet, fieldOn), silhouette first (surfaces.md).",
+    "plane-shares — sky 81.3 % + play 18.7 % = 100.0 % (85 % at most): each plane behind the play plane shows 8 %+ of the frame; sky plus play plane 85 % at most; a near plane of 10–20 % in 2–3 tones, edge broken (ref.mjs primitives 4)",
+    "lamp-ramps — an area of 45 px at 346,140 (9x9) changes hue at the palette snap: it snaps to #b0d8ff (3 such areas); a glow ends in a hard edge the snap made: 28 px at 311,207 (11x11) take #ffe9a8 beside #ffd08a on one surface, over the lit cap, where prelut is smooth: a disc or a ring round the emitter; a pale pool's hue and rings round a light were not read (no lamp is known: the page's lights, or the plan's): the palette holds each material in a lamp's radius mixed to its full strength, and key plus lamp where both land; lamp bodies emissive 90–130; lights.dither .02 at most (ref.mjs light 14)",
+    "reads-at-1x — 4 of 29 boxes do not stand off what is behind at 1×: ui_blood (its top), shot_light (its centre) and 2 more: each person, animal and named prop reads by silhouette at 1×: a body plan at its size floor, acting, moving 2+ px; parts sized from one unit (ref.mjs translate 4)"
+  ],
+  "advice": [
+    "FLAT REGION — one colour holds 81.1 % of the frame (2.50 % at most): box 0,0 640x233 #2c2630, the centre; the \"now flat\" crop on the sheet shows it. Give it 2–4 large value steps: a form for the key to model, a far shape a step off the haze, a soft pattern in the surface's own u, v, or light that crosses it (surfaces.md, primitives.md; the plain lever).",
+    "REPETITION — the middle-left: 41 % of its 37 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline; the upper-centre: 27 % of its 33 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline; the frame: 22 % of its 176 shapes are one silhouette repeated 4 times or more, 71 % of them in rows on a shared baseline. A field stamped from one shape reads as mechanical: vary the size widely (1 : 4 and more), break and overlap the outlines, merge neighbours, and take the shapes off shared baselines; draw what recurs from one recipe with a seed per instance (stampSet, fieldOn), silhouette first (surfaces.md)."
+  ],
+  "notes": [],
+  "next": [
+    "LOOK at shots\\rounds\\r03\\sheet.png and shots\\rounds\\r03\\regions.png (the plan's regions at 4x), then: round.mjs --note \"…\" \"…\" \"…\" (the 3 biggest differences from the spec and the plan, biggest first, each with where and its lever; they go under round 3 in shots\\LOG.md)",
+    "DO: fix open item 1 — flat light at the top of the view: 16 % of the play band at light 2+, floor 1.18 (p10; 1 = the albedo as painted): the light view clips at 2, so it shows 0.8 stops there and the true range is NOT read (it is at least that). The key is not weak: do not raise it. Lower what lights the band (sun.intensity × sun.face, a pool's intensity, then the ambient) until its lit side sits under the top of the view, and paint pale bodies mid-ramp so the lit side keeps its tone steps: the headroom look item measures that (ref.mjs light 14). Then the range is read.",
+    "LEVER: READ light.md §7, §12 — the light view alone (flat light at the top of the view: 16 % of the play band at light 2+, floor 1.18): pools that land on things, form inside the shade, no discs or rings (--view lightstops for pools); beams and glows from the engine, not overlays. Tag notes [light]; round.mjs --done light \"why\" when spent.",
+    "LIST: 6 of 9 look items open (plane-shares, sky-built, lamp-ramps, own-shadow, …): round.mjs --look",
+    "TIME: next round ~min 45; final capture from min 96 (time it once: record.mjs … --dry-estimate). Never wait for the clock: spare minutes go to the lever. CLOCK: started 21:28, read from C:\\Users\\User\\Documents\\다민\\hell-platformer-unity\\_art\\items\\proj\\.t0. Hand over only through round.mjs --handover."
+  ]
+}
