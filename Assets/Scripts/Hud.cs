@@ -25,8 +25,9 @@ namespace Hell
         {
             atlas = LoadAtlas("tarot_atlas_1x");
             cursedAtlas = LoadAtlas("tarot_atlas_cursed_1x");
-            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; };
+            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; healAt = goldAt = dashAt = actAt = momAt = -9; dashWas = 1; actWas = 0; };
             G.OnPlayerHurt += () => hurtAt = Now;
+            G.OnKill += _ => momAt = G.time;
             G.OnRoomClear += () => { if (G.room?.type == RoomType.Fight) Banner("정화 완료", "출구가 열렸다"); };
         }
 
@@ -34,6 +35,19 @@ namespace Hell
         static readonly List<(Option o, float at)> gets = new();
         const float GET_HOLD = 2.6f;
         static float hurtAt = -9, goldShown;
+        // edges seen once a frame in Update (OnGUI runs several times a frame): a heal, a gold gain, dash and active coming back, a boss hit
+        static int hpSeen = -1, goldSeen = -1;
+        static float healAt = -9, goldAt = -9, dashAt = -9, actAt = -9, momAt = -9, bossHitAt = -9, bossHp, dashWas = 1, actWas;
+        static void Track()
+        {
+            if (hpSeen >= 0 && G.P.hp > hpSeen) healAt = Now;
+            if (goldSeen >= 0 && G.P.blood > goldSeen && Now - goldAt > .22f) goldAt = Now; // a stream of pickups still hops
+            hpSeen = G.P.hp; goldSeen = G.P.blood;
+            float d = Player.DashCd01, a = Actives.id == null ? 0 : Actives.Cd01; // opposite polarity: dash 1 = ready, active 0 = ready
+            if (d >= 1 && dashWas < 1) dashAt = Now;
+            if (Actives.id != null && a <= 0 && actWas > 0) actAt = Now;
+            dashWas = d; actWas = a;
+        }
         static Color Tone(Option o) => o.kind == "curse" ? Red : o.grade > 0 ? Items.GradeCol(o.grade) : Pal.Cyan;
         public static void Get(Option o)
         {
@@ -130,6 +144,7 @@ namespace Hell
             lastModal = G.modal;
             entered = Now;
             page = 0;
+            Array.Clear(lift, 0, lift.Length);
             shop = false;
             infoSel = null;
             if (G.modal is Modal.Dead or Modal.Win) Hub.Bank(G.modal == Modal.Win);
@@ -170,14 +185,18 @@ namespace Hell
                     break;
                 default: return;
             }
+            Track();
             Enemy found = null;
             foreach (var e in G.enemies)
                 if (e.boss && !e.dead) { found = e; break; }
             if (found != null)
             {
                 float hp = Health(found);
-                trail = found != boss ? hp : Mathf.Lerp(trail, hp, 1 - Mathf.Exp(-3 * Time.unscaledDeltaTime));
+                if (found == boss && hp < bossHp) bossHitAt = Now;
+                // the lost chunk holds a beat after the last hit, then drains
+                trail = found != boss ? hp : Now - bossHitAt < .35f && trail - hp < .25f ? trail : Mathf.Lerp(trail, hp, 1 - Mathf.Exp(-4 * Time.unscaledDeltaTime));
                 trail = Mathf.Max(trail, hp);
+                bossHp = hp;
             }
             boss = found;
         }
@@ -248,6 +267,7 @@ namespace Hell
             tooltip = null;
             if (Hub.on) { Rect r = new Rect(Ui.W - 150, 10, 140, 32); Panel(r, Gold); Label(r, "★ " + Hub.M.crowns, 18, Gold); string ready = Town.BlessingText(Hub.M.bless); if (ready != null) Label(new Rect(Ui.W - 330, 44, 320, 24), "축복 · " + ready, 14, Gold, TextAnchor.MiddleRight); }
             else Status();
+            DashBar();
             if (boss != null && !boss.dead) BossBar();
             Announcements();
             Gets();
@@ -293,20 +313,28 @@ namespace Hell
             Panel(new Rect(4, 4, width + 12, 132), Gold); // the frame's stone sits outside the old 10 px layout
             float jolt = Mathf.Max(0, 1 - (Now - hurtAt) / .45f), sx = Mathf.Round(Mathf.Sin(Now * 70) * 3 * jolt); // the souls shake when one is lost
             if (jolt > 0) Ui.Box(new Rect(14, 15, souls * step + 8, 24), Red.A(.3f * jolt));
+            int last = (G.P.hp - 1) / 2; // the soul holding the last half
+            float heal = 1 - Ease.Out(Ease.T(Now - healAt, .3f)), pulse = .5f + .5f * Mathf.Sin(Now * 7);
+            bool low = G.P.hp <= 2 && G.P.maxHp > 2; // one soul or less: it beats red
             for (int i = 0; i < souls; i++)
             {
                 int halves = Mathf.Clamp(G.P.hp - i * 2, 0, 2);
                 Rect r = new Rect(18 + i * step + sx, 17, step, 20);
+                if (i == last && low) Ui.Halo(r.center, 15, Red.A(.25f + .35f * pulse));
+                if (i == last && heal > 0) Ui.Halo(r.center, 18, Pink.A(.6f * heal));
+                var old = Ui.Pose(r.center, 0, Vector2.one * (i == last ? 1 + .4f * heal : 1)); // the healed soul pops
                 if (!Ui.Sprite(r, "ui_soul", 2 - halves))
                 {
                     Rect box = new Rect(r.x + 1, r.y + 3, r.width - 2, 14);
                     Panel(box, Pink);
                     Ui.Box(new Rect(box.x + 1, box.y + 1, (box.width - 2) * halves / 2, 12), Pink);
                 }
+                GUI.matrix = old;
             }
             if (Event.current.type == EventType.Repaint) // gold counts up instead of jumping
                 goldShown = G.P.blood < goldShown ? G.P.blood : Mathf.MoveTowards(goldShown, G.P.blood, Mathf.Max(14, (G.P.blood - goldShown) * 7) * Time.unscaledDeltaTime);
-            Blood(new Rect(width - 104, 14, 54, 26), Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
+            Blood(new Rect(width - 104, 14 - Mathf.Round(3 * Mathf.Sin(Mathf.PI * Ease.T(Now - goldAt, .22f))), 54, 26), // hops on a gain
+Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             Color shardCol = Items.GradeCol(3);
             Label(new Rect(width - 46, 14, 16, 26), "◆", 13, shardCol);
             Label(new Rect(width - 29, 14, 36, 26), Items.shards.ToString(), 15, shardCol, Left);
@@ -340,11 +368,13 @@ namespace Hell
                 Icon(ai, act);
                 float f = Actives.Cd01;
                 if (f > 0) { Ui.Box(new Rect(ai.x, ai.y, ai.width, ai.height * f), new Color(0, 0, 0, .65f)); Label(ai, Mathf.CeilToInt(Actives.cd).ToString(), 12, White); }
+                float ready = 1 - Ease.T(Now - actAt, .5f); // back from cooldown: a gold flare and a white rim
+                if (ready > 0) { Ui.Halo(ai.center, 22, Gold.A(.55f * ready)); Ui.Outline(ai, White.A(ready)); }
                 Label(new Rect(49, 98, width - 85, 26), act.name, 14, Items.GradeCol(act.grade), Left);
                 if (Ui.Hover(actRow)) tooltip = act;
             }
             else Label(new Rect(49, 98, width - 85, 26), "액티브 없음", 12, Color.gray, Left);
-            Label(new Rect(width - 28, 98, 30, 26), "R", 14, Actives.id != null && Actives.cd <= 0 ? Gold : Color.gray);
+            Label(new Rect(width - 28, 98, 30, 26), "R", 14 + Mathf.RoundToInt(5 * (1 - Ease.T(Now - actAt, .25f))), Actives.id != null && Actives.cd <= 0 ? Gold : Color.gray);
             float y = 136;
             OwnedRow("tarot", Items.tarots, width, ref y);
             OwnedRow("hell", Items.hells, width, ref y);
@@ -352,6 +382,30 @@ namespace Hell
             Rect progress = new Rect(Ui.W - 128, 10, 118, 32);
             Panel(progress, Gold);
             Label(progress, $"{G.floor}층  {Rooms.roomNo}/{Rooms.roomCount}", 16, White);
+            Momentum(width + 26);
+        }
+
+        /// Under the player's feet while the dash recharges; it flashes white and fades when the dash is back.
+        static void DashBar()
+        {
+            float d = Player.DashCd01, back = Now - dashAt;
+            if (Cam.cam == null || G.P.dashing || d >= 1 && back > .3f) return;
+            Vector2 p = Ui.WorldToUi(G.P.b.p);
+            var r = new Rect(Mathf.Round(p.x - 12), Mathf.Round(p.y + 5), 24, 4);
+            float a = d >= 1 ? 1 - back / .3f : 1;
+            Ui.Box(r, new Color(0, 0, 0, .7f * a));
+            Ui.Box(new Rect(r.x + 1, r.y + 1, Mathf.Round(22 * d), 2), d >= 1 ? White.A(a) : Gold.A(.85f));
+        }
+
+        /// Kill momentum (Player.Haste): the bonus beside the status frame, a bar draining over its 2 s, a pop on each kill.
+        static void Momentum(float x)
+        {
+            float haste = Player.Haste, t = G.time - momAt;
+            if (haste <= 1) return;
+            int size = 14 + Mathf.RoundToInt(6 * (1 - Ease.Out(Ease.T(t, .18f))));
+            Label(new Rect(x, 10, 120, 24), $"기세 +{(haste - 1) * 100:0}%", size, Gold, Left);
+            Ui.Box(new Rect(x, 34, 64, 3), new Color(0, 0, 0, .7f));
+            Ui.Box(new Rect(x + 1, 35, Mathf.Round(62 * Mathf.Clamp01(1 - t / 2)), 1), Gold); // shortcut: mirrors Player's 2 s MOM_T, which is private
         }
 
         static readonly Dictionary<string, int> counts = new();
@@ -399,13 +453,14 @@ namespace Hell
         static void BossBar()
         {
             Rect r = Ui.Mid(484, Mathf.Min(520, Ui.W - 32), 48);
+            float hit = 1 - Ease.T(Now - bossHitAt, .15f);
             Label(new Rect(r.x + 24, r.y, r.width - 24, 20), boss.name, 15, Gold, Left);
             Label(new Rect(r.x, r.y, r.width - 18, 20), $"{Mathf.CeilToInt(boss.hp)} / {Mathf.CeilToInt(boss.maxHp)}", 12, White.A(.8f), TextAnchor.MiddleRight);
             Rect frame = new Rect(r.x, r.y + 20, r.width, 20); // the art's own height: its track is rows 8-13, x 18 to width-14
             bool kit = Ui.Skin(frame, "ui_bar");
             Rect bar = kit ? new Rect(frame.x + 18, frame.y + 8, frame.width - 32, 6) : new Rect(frame.x + 10, frame.y + 8, frame.width - 20, 6);
             if (!kit) { Panel(frame, Gold); Ui.Box(bar, Color.black); }
-            Ui.Box(new Rect(bar.x, bar.y, bar.width * trail, bar.height), new Color(1, .88f, .62f));
+            Ui.Box(new Rect(bar.x, bar.y, bar.width * trail, bar.height), Color.Lerp(new Color(1, .88f, .62f), White, hit)); // the lost chunk flashes on a hit
             Ui.Box(new Rect(bar.x, bar.y, bar.width * Health(boss), bar.height), Red);
             Ui.Box(new Rect(bar.x, bar.y, bar.width * Health(boss), 1), new Color(1, .6f, .55f)); // a lit top edge
             for (int k = 1; k < 10; k++) Ui.Box(new Rect(bar.x + bar.width * k / 10f, bar.y, 1, bar.height), new Color(0, 0, 0, .45f)); // segments
@@ -449,6 +504,7 @@ namespace Hell
             "천계 창고에서 잠깐 '빌려온' 물건들이지.", "망설이면 다음 층엔 없을지도 몰라.",
         };
         static Option pickHover;
+        static readonly float[] lift = new float[3];
 
         static void Pick()
         {
@@ -482,7 +538,8 @@ namespace Hell
                 Vector2 localMouse = (Vector2)(Quaternion.Euler(0, 0, -angle) * (Ui.Mouse - pivot)) + pivot;
                 Rect hit = new Rect(r.x, r.y - 10, r.width, r.height + 10);
                 bool hover = hit.Contains(localMouse);
-                if (hover) r.y -= 10;
+                if (Event.current.type == EventType.Repaint) lift[i] = Mathf.MoveTowards(lift[i], hover ? 10 : 0, 90 * Time.unscaledDeltaTime); // the hovered card rises instead of jumping
+                r.y -= Mathf.Round(lift[i]);
                 Option o = Items.pick[first + i];
                 if (hover) pickHover = o;
                 if (turn < .5f) { CardBack(r); GUI.matrix = old; continue; }
