@@ -10,7 +10,7 @@
 1. Gemini(나노바나나)에서 **새 채팅**을 열어요. 첨부할 이미지는 없어요.
 2. 채팅 A에는 보스 프롬프트(1~10)를, 새 채팅 B에는 잡몹 프롬프트(11~14)를 순서대로 하나씩 붙여 넣어요. 같은 채팅 안에서는 2번째부터 "앞 그림과 같은 스타일"로 맞춰져요.
 3. 나온 그림은 각 프롬프트 아래 적힌 이름으로 `_art/inbox/refresh/` 폴더에 저장해요.
-4. Claude에게 "아트 리프레시 넣어줘"라고 말해요. 초록 배경을 지우고, 칸을 잘라 색을 정리한 뒤 원래 시트 이름으로 `Assets/Resources/Art/`에 넣어요. (자르기 스크립트는 그림이 들어오면 만들어요.) 칸 크기는 지금 시트와 같아서 코드는 바꾸지 않아도 돼요.
+4. Claude에게 "리프레시 아트 넣어줘"라고 말해요. 초록 배경을 지우고, 칸을 잘라 색을 정리한 뒤 원래 시트 이름으로 `Assets/Resources/Art/`에 넣어요. (맨 아래 "넣는 방법"을 봐요.) 칸 크기는 지금 시트와 같아서 코드는 바꾸지 않아도 돼요.
 5. 칸 밖으로 나가거나 픽셀이 뭉개져 나오면 같은 프롬프트로 다시 생성해요.
 
 ---
@@ -272,3 +272,15 @@ BACKGROUND: ONE perfectly flat pure green #00ff00 everywhere outside the charact
 
 → 저장: `_art/inbox/refresh/hound.png` (`_art/inbox/refresh` 폴더에 `hound.png` 이름으로)
 → 바꾸는 시트: `hound_move` (윗줄 4칸) + `hound_atk` (아랫줄 3칸, 마지막 칸은 비어 있어요), 칸 크기 32×24 (`sheets_minions.txt`)
+
+---
+
+## 넣는 방법 (그림이 다 모인 뒤)
+
+그림을 `_art/inbox/refresh`에 넣은 뒤 Claude에게 **"리프레시 아트 넣어줘"**라고 말하면 `python _art/refresh/slice_refresh.py cut-all`을 돌린다.
+- 폴더에 있는 그림만 처리해요. 몇 장만 먼저 넣어도 돼요. 이름이 위 목록과 다르면 건너뛰고 알려줘요.
+- 초록 배경과 오른쪽 아래 워터마크를 지우고, 칸마다 그림을 찾아 원래 칸 크기(보스 64×64, 타락천사 80×80, 잡몹 24×24 / 하운드 32×24 / 브루트 40×40)로 줄여요. 색은 캐릭터마다 16색 이하로 맞추고, 테두리는 1픽셀 #0e0810, 발은 칸 맨 아래 줄에 놓아요.
+- 원래 시트는 처음 한 번만 `_art/refresh/backup/`에 복사해 둬요. 다시 돌려도 원본 백업은 덮어쓰지 않아요.
+- 한 장만 다시 넣을 때: `python _art/refresh/slice_refresh.py cut boss_bael _art/inbox/refresh/boss_bael.png`
+- 스크립트 점검: `python _art/refresh/slice_refresh.py --test`
+- 칸끼리 그림이 붙어 있거나 한 칸이 비어 있으면 "regenerate"라고 멈춰요. 그때는 같은 프롬프트로 다시 생성해요.
