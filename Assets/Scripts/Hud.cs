@@ -144,6 +144,7 @@ namespace Hell
             lastModal = G.modal;
             entered = Now;
             page = 0;
+            Array.Clear(lift, 0, lift.Length);
             shop = false;
             infoSel = null;
             if (G.modal is Modal.Dead or Modal.Win) Hub.Bank(G.modal == Modal.Win);
@@ -504,6 +505,7 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             "천계 창고에서 잠깐 '빌려온' 물건들이지.", "망설이면 다음 층엔 없을지도 몰라.",
         };
         static Option pickHover;
+        static readonly float[] lift = new float[3];
 
         static void Pick()
         {
@@ -537,7 +539,8 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
                 Vector2 localMouse = (Vector2)(Quaternion.Euler(0, 0, -angle) * (Ui.Mouse - pivot)) + pivot;
                 Rect hit = new Rect(r.x, r.y - 10, r.width, r.height + 10);
                 bool hover = hit.Contains(localMouse);
-                if (hover) r.y -= 10;
+                if (Event.current.type == EventType.Repaint) lift[i] = Mathf.MoveTowards(lift[i], hover ? 10 : 0, 90 * Time.unscaledDeltaTime); // the hovered card rises instead of jumping
+                r.y -= Mathf.Round(lift[i]);
                 Option o = Items.pick[first + i];
                 if (hover) pickHover = o;
                 if (turn < .5f) { CardBack(r); GUI.matrix = old; continue; }
