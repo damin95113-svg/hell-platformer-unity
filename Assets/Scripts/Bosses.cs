@@ -18,11 +18,12 @@ namespace Hell
             public Func<float, bool> run;  // t = seconds since the strike; returns true when done
             public int kind; public float hold; // BossFurfur: which attack, and when its recovery starts
             public bool warnRun;           // keep drawing the warnings while running
+            public bool hot;               // Seq: the next part strikes in an instant (marks flash hot)
             public float punish;           // after a big committed move: the boss stands dazed this long (a free window for the player)
         }
-        class B { public Def d; public Act act; public bool p2, hidden; public string head; public int last = -1, n; public float tele, dying, rage, daze; public Vector2 deathPos; public int force = -1; public readonly FurPose pose = new(); }
+        class B { public Def d; public Act act; public bool p2, hidden, sigNext; public string head; public int last = -1, n; public float tele, dying, rage, daze; public Vector2 deathPos; public int force = -1; public readonly FurPose pose = new(); }
         delegate Act Pat(Enemy e, B s);
-        class Def { public string id, name, sub; public bool fly; public float hpMul = 1, rest = 1.3f, tele = .8f, speed = 45; public Pat[] pats; public Pat combo; public string[] heads; }
+        class Def { public string id, name, sub; public bool fly; public float hpMul = 1, rest = 1.3f, tele = .8f, speed = 45; public Pat[] pats; public Pat combo, sign; public string[] heads; } // sign: phase-2 signature move
         class Beam { public Vector2 a, b; public float w, warn, live; public Color col; public bool hit; }
 
         static readonly Color HOT = new(1, .9f, .7f, .85f), WARN = new(1, .15f, .1f, .45f), EMBER = new(.91f, .39f, .24f), GOLD = new(.96f, .76f, .35f),
@@ -32,39 +33,49 @@ namespace Hell
         static readonly Def[] DEFS = {
             new() { id = FURFUR, name = "간부 푸르푸르", sub = "번개를 부르는 백작", fly = true, rest = 1.5f,
                 pats = new Pat[] { (e, s) => Thunder(e, s, s.p2 ? 3 : 1, .14f), (e, s) => Hex(e, s, s.p2 ? 8 : 6) },
-                combo = (e, s) => Thunder(e, s, 8, .12f, true) },
+                combo = (e, s) => Thunder(e, s, 8, .12f, true), sign = ThunderGrid },
             new() { id = "bael", name = "간부 바엘", sub = "세 머리의 왕", heads = new[] { "두꺼비 머리", "고양이 머리", "사람 머리" },
                 pats = new Pat[] { (e, s) => Fan(e, s, 5, 50, 110, 2), (e, s) => Slam(e, s), (e, s) => Vanish(e, s) },
-                combo = (e, s) => Both(Slam(e, s), Fan(e, s, 7, 70, 100)) },
+                combo = (e, s) => Both(Slam(e, s), Fan(e, s, 7, 70, 100)),
+                sign = (e, s) => Seq(s, .9f, () => Vanish(e, s), () => Vanish(e, s), () => Vanish(e, s)) }, // three heads, three ambushes
             new() { id = "paimon", name = "간부 파이몬", sub = "나팔 부는 낙타 왕",
                 pats = new Pat[] { (e, s) => Trumpet(e, s, 4, 120), (e, s) => Summon(e, s, "imp", "imp"), (e, s) => Fan(e, s, 3, 30, 120, 3, true) },
-                combo = (e, s) => Both(Trumpet(e, s, 5, 130), Fan(e, s, 5, 60, 100)) },
+                combo = (e, s) => Both(Trumpet(e, s, 5, 130), Fan(e, s, 5, 60, 100)),
+                sign = (e, s) => Punish(Both(Trumpet(e, s, 4, 110), Rain(e, s, 100)), .8f) }, // march: jump the waves inside a rain gap
             new() { id = "asmodeus", name = "간부 아스모데우스", sub = "용을 탄 창기사",
                 pats = new Pat[] { (e, s) => Charge(e, s, 280), (e, s) => Lance(e, s, 3), (e, s) => Fan(e, s, 3, 40, 130, 2) },
-                combo = (e, s) => Both(Charge(e, s, 300), Lance(e, s, 2)) },
+                combo = (e, s) => Both(Charge(e, s, 300), Lance(e, s, 2)),
+                sign = (e, s) => Seq(s, .9f, () => Charge(e, s, 300), () => Charge(e, s, 300), () => Lance(e, s, 2)) }, // there and back, then the lance
             new() { id = "astaroth", name = "간부 아스타로트", sub = "독사를 쥔 용기수",
                 pats = new Pat[] { (e, s) => Clouds(e, s, 3), (e, s) => Fan(e, s, 3, 24, 140, 2, true), (e, s) => Slam(e, s) },
-                combo = (e, s) => Both(Clouds(e, s, 4), Fan(e, s, 5, 50, 110)) },
+                combo = (e, s) => Both(Clouds(e, s, 4), Fan(e, s, 5, 50, 110)),
+                sign = (e, s) => Seq(s, .7f, () => Clouds(e, s, 5), () => Slam(e, s)) }, // poison floor, then she lands on you
             new() { id = "amon", name = "간부 아몬", sub = "불을 뿜는 늑대", speed = 55,
                 pats = new Pat[] { (e, s) => Breath(e, s, .9f, 150), (e, s) => Charge(e, s, 330, true), (e, s) => Slam(e, s) },
-                combo = (e, s) => Both(Charge(e, s, 300, true), Breath(e, s, .8f, 150)) },
+                combo = (e, s) => Both(Charge(e, s, 300, true), Breath(e, s, .8f, 150)),
+                sign = (e, s) => Seq(s, .9f, () => Charge(e, s, 330), () => { e.face = e.ToPlayer; return Breath(e, s, 1, 150); }, () => Charge(e, s, 330)) },
             new() { id = "stolas", name = "간부 스톨라스", sub = "별을 읽는 올빼미 왕자", fly = true,
                 pats = new Pat[] { (e, s) => Stars(e, s), (e, s) => Ring(e, s, 14, 80, 2), (e, s) => Rain(e, s, 120) },
-                combo = (e, s) => Both(Stars(e, s), Rain(e, s, 110)) },
+                combo = (e, s) => Both(Stars(e, s), Rain(e, s, 110)),
+                sign = (e, s) => Seq(s, .9f, () => Stars(e, s), () => Stars(e, s), () => Ring(e, s, 16, 70)) }, // a constellation that follows you
             new() { id = "barbatos", name = "간부 바르바토스", sub = "짐승을 부리는 사냥꾼",
                 pats = new Pat[] { (e, s) => Fan(e, s, 3, 16, 170, 3, true), (e, s) => Summon(e, s, "bat", "hound"), (e, s) => Rain(e, s, 200) },
-                combo = (e, s) => Both(Fan(e, s, 3, 16, 170, 3, true), Rain(e, s, 180)) },
+                combo = (e, s) => Both(Fan(e, s, 3, 16, 170, 3, true), Rain(e, s, 180)),
+                sign = (e, s) => Seq(s, .8f, () => Rain(e, s, 170, 10), () => Rain(e, s, 170, 32), () => Fan(e, s, 3, 16, 170, 3, true)) }, // the second volley lands in the first one's gaps
             new() { id = "gremory", name = "간부 그레모리", sub = "사랑을 파는 공작부인",
                 pats = new Pat[] { (e, s) => Heart(e, s, 50), (e, s) => Charge(e, s, 240), (e, s) => Fan(e, s, 5, 40, 100) },
-                combo = (e, s) => Both(Heart(e, s, 55), Charge(e, s, 260)) },
+                combo = (e, s) => Both(Heart(e, s, 55), Charge(e, s, 260)),
+                sign = (e, s) => Seq(s, .9f, () => Cage(e, s), () => Charge(e, s, 260)) },
             // final 1: looks mighty, deliberately easy (x0.6 HP, slow and obvious)
             new() { id = "belial", name = "가짜 왕 벨리알", sub = "불 전차의 지옥 왕", hpMul = .6f, rest = 2.2f, tele = .9f, speed = 30,
                 pats = new Pat[] { (e, s) => Charge(e, s, 160, false, true), (e, s) => Fan(e, s, 5, 60, 80), (e, s) => Rain(e, s, 90) },
-                combo = (e, s) => Both(Charge(e, s, 170, false, true), Fan(e, s, 3, 40, 80)) },
+                combo = (e, s) => Both(Charge(e, s, 170, false, true), Fan(e, s, 3, 40, 80)),
+                sign = (e, s) => Seq(s, 1.4f, () => Charge(e, s, 160, false, true), () => Charge(e, s, 160, false, true)) }, // all show: two wall hits, a long daze
             // final 2: hardest; x1.5 HP (provisional, was x3 on the old curve)
             new() { id = "angel", name = "타락천사", fly = true, hpMul = 1.5f, rest = .9f, tele = .7f,
                 pats = new Pat[] { (e, s) => Pillars(e, s, 4), (e, s) => Fan(e, s, 7, 70, 150, 2, true), (e, s) => DashSlash(e, s) },
-                combo = (e, s) => G.Chance(.5f) ? Both(Pillars(e, s, 5), Fan(e, s, 9, 90, 130)) : Both(DashSlash(e, s), Pillars(e, s, 3)) },
+                combo = (e, s) => G.Chance(.5f) ? Both(Pillars(e, s, 5), Fan(e, s, 9, 90, 130)) : Both(DashSlash(e, s), Pillars(e, s, 3)),
+                sign = (e, s) => Seq(s, .7f, () => PillarWall(e, s), () => PillarWall(e, s), () => DashSlash(e, s)) }, // judgement: find the gap twice
         };
 
         // ---------- state ----------
@@ -180,7 +191,8 @@ namespace Hell
         {
             s.n++;
             if (s.force >= 0) { int f = s.force; s.force = -1; return f < s.d.pats.Length ? s.d.pats[s.last = f](e, s) : s.d.combo(e, s); }
-            if (s.p2 && s.d.combo != null && s.n % 3 == 0) { if (s.d.heads != null) s.head = "세 머리"; return s.d.combo(e, s); }
+            bool sign = s.d.sign != null && (s.sigNext || s.p2 && s.n % 6 == 0); // the roar opens with it, then every other combined slot
+            if (sign || s.p2 && s.d.combo != null && s.n % 3 == 0) { s.sigNext = false; if (s.d.heads != null) s.head = "세 머리"; return sign ? s.d.sign(e, s) : s.d.combo(e, s); }
             int i = s.last = G.PickNot(s.d.pats.Length, s.last);
             // shortcut: Bael's head swap is a label + puff (one sprite sheet); per-head art would need boss_bael_<head> sheets
             if (s.d.heads != null) { if (s.head != s.d.heads[i]) Fx.Burst(e.C + Vector2.up * 16, VIOLET, 12, 90); s.head = s.d.heads[i]; }
@@ -202,7 +214,7 @@ namespace Hell
         const float RAGE = 1.2f;
         static void Enrage(Enemy e, B s)
         {
-            s.p2 = true; s.rage = RAGE; s.daze = 0; s.act = null; s.hidden = false; e.state = 0;
+            s.p2 = true; s.rage = RAGE; s.daze = 0; s.sigNext = true; s.act = null; s.hidden = false; e.state = 0;
             beams.Clear(); bolts.Clear(); if (circle != null && circle.gone < 0) circle.gone = circle.age; // Furfur's circle still dissolves
             Shots.Erase(null, EMBER);
             Hud.Banner(e.name + " 격노!", "패턴이 빨라진다");
@@ -298,7 +310,7 @@ namespace Hell
             float prep = e.state == 1 && s.act != null && s.act.tele > 0 ? 1 - e.st / s.act.tele : 0;
             // the marks grow bolder as the strike nears and flash hot in its last instant, so the timing reads as well as the place
             float k = (e.state == 1 ? .3f + .25f * prep : .35f) + .1f * Mathf.Sin(G.time * 30);
-            bool now = e.state == 1 && e.st < .12f;
+            bool now = e.state == 1 && e.st < .12f || s.act != null && s.act.hot;
             var wl = now ? HOT : WARN.A(k); var wd = now ? HOT.A(.3f) : WARN.A(k * .5f);
             if (s.act != null && (e.state == 1 || s.act.warnRun))
             {
@@ -354,6 +366,26 @@ namespace Hell
             c.lines.AddRange(a.lines); c.lines.AddRange(b.lines); c.discs.AddRange(a.discs); c.discs.AddRange(b.discs);
             bool da = false, db = false;
             c.run = t => { if (!da) da = a.run(t); if (!db) db = b.run(t); return da && db; };
+            return c;
+        }
+
+        static Act Punish(Act a, float p) { a.punish = p; return a; }
+        /// Parts one after another. A later part is built when the one before ends (so it aims at where the player is then)
+        /// and shows its warnings for `gap` seconds, flashing hot at the end, before it strikes. Ends dazed for `punish`.
+        static Act Seq(B s, float punish, params Func<Act>[] parts)
+        {
+            var now = parts[0](); var c = new Act { tele = now.tele, prep = now.prep, punish = punish }; int i = 0; float start = 0; const float GAP = .6f;
+            void Show() { c.lines.Clear(); c.lines.AddRange(now.lines); c.discs.Clear(); c.discs.AddRange(now.discs); }
+            Show();
+            c.run = t =>
+            {
+                if (t < start) { now.prep?.Invoke(); c.hot = start - t < .12f; return false; } // the next part is still warning
+                c.hot = false; bool end = now.run(t - start); c.warnRun = now.warnRun; Show();
+                if (!end) return false;
+                if (++i == parts.Length) return true;
+                now = parts[i](); start = t + GAP; c.warnRun = true; Show();
+                return false;
+            };
             return c;
         }
 
@@ -517,10 +549,10 @@ namespace Hell
         }
 
         /// Falling stars / arrow rain in marked lanes 44 px apart (36 px safe gaps).
-        static Act Rain(Enemy e, B s, float spd)
+        static Act Rain(Enemy e, B s, float spd, float off = -1)
         {
             var a = New(s); var xs = new List<float>();
-            for (float x = L + G.Range(10, 40); x < R - 8; x += 44) { xs.Add(x); a.lines.Add((new Vector2(x, top), new Vector2(x, floorY))); a.discs.Add((new Vector2(x, floorY), 5)); }
+            for (float x = L + (off < 0 ? G.Range(10, 40) : off); x < R - 8; x += 44) { xs.Add(x); a.lines.Add((new Vector2(x, top), new Vector2(x, floorY))); a.discs.Add((new Vector2(x, floorY), 5)); }
             a.run = Once(.3f, () => { foreach (var x in xs) { var b = Shoot(new Vector2(x, top - 4), new Vector2(0, -spd), 1, 4); b.ghost = true; b.life = (top - 4 - floorY) / spd; } });
             return a;
         }
@@ -536,6 +568,41 @@ namespace Hell
             }
             for (int i = 0; i < 16; i++) a.lines.Add((pts[i], pts[(i + 1) % 16]));
             a.run = Once(.3f, () => { var d = (G.PC - c).normalized; foreach (var p in pts) { var b = Shoot(p, d * spd, 1, 4); b.homing = 18; b.life = 7; } });
+            return a;
+        }
+
+        /// Gremory's signature: a dome of bullets settles around the player and closes on its middle; a marked gap (no bullets) lets them out, or dash through.
+        static Act Cage(Enemy e, B s)
+        {
+            const int N = 18; const float RAD = 64;
+            var a = New(s); var c = G.PC; int gap = 1 + G.PickNot(N / 2 - 3, -1); var pts = new List<Vector2>(); // the gap is always in the upper half
+            bool Gap(int i) => (i - gap + N) % N < 3;
+            void Lay()
+            {
+                pts.Clear(); a.lines.Clear();
+                for (int i = 0; i < N; i++) { var p = c + V.Rot(Vector2.right, 360f * i / N) * RAD; if (p.y > floorY + 4 && !Gap(i)) pts.Add(p); }
+                for (int i = 0; i < pts.Count; i++) { var q = pts[(i + 1) % pts.Count]; if ((q - pts[i]).magnitude < RAD * .5f) a.lines.Add((pts[i], q)); }
+            }
+            Lay(); a.prep = () => { if (e.st > .3f) { c = G.PC; Lay(); } }; // follows the player, then stays put
+            var shots = new List<Shot>();
+            a.run = t =>
+            {
+                if (shots.Count == 0) foreach (var p in pts) { var b = Shoot(p, Vector2.zero, 1, 4); b.ghost = true; b.life = 2.5f; shots.Add(b); }
+                if (t < .45f) return false;
+                foreach (var b in shots) if (!b.dead) b.v = (c - b.p).normalized * 80;
+                return true;
+            };
+            return a;
+        }
+
+        /// Angel's signature: light pillars over the whole arena but for one gap a short run from the player.
+        static Act PillarWall(Enemy e, B s)
+        {
+            var a = New(s); int d = G.PC.x < (L + R) / 2 ? 1 : -1; if (G.Chance(.35f)) d = -d;
+            float gx = X(G.PC.x + d * G.Range(50, 90));
+            for (float x = L + 16; x < R - 8; x += 40)
+                if (Mathf.Abs(x - gx) > 34) beams.Add(new Beam { a = new Vector2(x, top), b = new Vector2(x, floorY), w = 22, warn = s.tele + .15f, live = .35f, col = HOLY });
+            a.run = t => t >= .5f;
             return a;
         }
 

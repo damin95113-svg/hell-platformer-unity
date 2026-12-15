@@ -32,7 +32,7 @@ namespace Hell
         internal static int BoltsWarned => bolts.FindAll(b => b.warn > 0).Count;
         internal static float CircleK => circle == null ? 0 : Mathf.Clamp01(circle.K);
         /// QA: start attack i (0 thunder, 1 hex, 2 storm) on the next tick.
-        internal static void Force(Enemy e, int i) { var s = (B)e.data; e.state = 0; e.st = 0; s.force = i; s.rage = s.daze = 0; FurClear(); }
+        internal static void Force(Enemy e, int i) { var s = (B)e.data; e.state = 0; e.st = 0; s.force = i; s.rage = s.daze = 0; s.sigNext = false; FurClear(); }
 
         static void FurClear() { bolts.Clear(); circle = null; }
 
@@ -67,6 +67,21 @@ namespace Hell
             {
                 if (!slam) { slam = true; Cam.Shake(5); Fx.Burst(e.b.p + new Vector2(e.face * 34, -6), EMBER, 10, 120, .3f); }
                 if (t < .12f) Player.HurtIn(new Rect(e.b.p.x + (e.face > 0 ? 6 : -50), e.b.p.y - 16, 44, 50), 1, e.C);
+                return t >= a.hold + SETTLE;
+            };
+            return a;
+        }
+
+        /// Phase-2 signature: bolts in every lane 46 px apart, the even lanes first, the odd ones .55 s later; stand on an odd lane, then step over.
+        static Act ThunderGrid(Enemy e, B s)
+        {
+            var a = new Act { tele = THUNDER_TELE, kind = 1, hold = .42f + .55f, punish = .8f };
+            float off = L + 14 + G.Range(0, 30); int i = 0;
+            for (float x = off; x < R - 8; x += 46, i++) bolts.Add(new Bolt { x = x, warn = a.tele + .04f + (i % 2) * .55f });
+            bool slam = false;
+            a.run = t =>
+            {
+                if (!slam) { slam = true; Cam.Shake(5); Fx.Burst(e.b.p + new Vector2(e.face * 34, -6), EMBER, 10, 120, .3f); }
                 return t >= a.hold + SETTLE;
             };
             return a;
@@ -119,7 +134,7 @@ namespace Hell
             for (int i = bolts.Count - 1; i >= 0; i--)
             {
                 var b = bolts[i];
-                if (b.warn > 0) { b.warn -= G.DT; if (b.warn <= 0) { Cam.Shake(4); Shock(b.x, b.shock); } continue; }
+                if (b.warn > 0) { b.warn -= G.DT; if (b.warn <= 0) { Cam.Shake(4); if (b.shock > 0) Shock(b.x, b.shock); } continue; }
                 if (!b.hit && b.age < BOLT_HURTS && Phys.CircleRect(new Vector2(b.x, Mathf.Max(G.PC.y, floorY)), BOLT_HALF, G.P.b.R)) b.hit = Player.Hurt(2, new Vector2(b.x, G.PC.y));
                 b.age += G.DT; if (b.age >= BOLT_LIFE) bolts.RemoveAt(i);
             }
