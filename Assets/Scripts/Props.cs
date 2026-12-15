@@ -14,7 +14,7 @@ namespace Hell
             public Body body = new();
             public bool pickup, used, paid, choice; // choice: taking one removes the other choices
             public int amount, rounds = 3;
-            public float age, fill, opened = -1, sealedAt = -1, landed = -1; // sealedAt: the vault chest that lost the choice; landed: when a pickup first touched ground
+            public float age, fill, opened = -1, sealedAt = -1, landed = -1, delay; // delay: a coin waits this much longer before flying home // sealedAt: the vault chest that lost the choice; landed: when a pickup first touched ground
             public Option info;
             public List<Option> stock;
             public List<(string kind, int amount, string id)> loot;
@@ -40,7 +40,7 @@ namespace Hell
         static Prop table;
         static Vector2 Slot => G.room.slots.Count > 0 ? G.room.slots[0] : G.room.spawn;
         const float OPEN = .3f; // wind-up from E to the lid flying open; the loot leaves at its end
-        static int chainN, chainGold; static float chainT; // coins collected back to back: one running counter over the player
+        static int chainN, chainGold, coinSeq; static float chainT; // coins collected back to back: one running counter over the player
 
         public static void Init()
         {
@@ -99,6 +99,7 @@ namespace Hell
             if (!Defs.TryGetValue(kind, out var def)) return;
             var q = new Prop { kind = kind, id = id, amount = Mathf.Max(1, arg), pickup = def.pickup };
             q.body.p = feet;
+            if (kind == "blood") q.delay = coinSeq++ % 6 * .05f; // coins of one drop come home one after another, so they chain
             switch (kind)
             {
                 case "hell":
@@ -256,7 +257,7 @@ namespace Hell
         static void MovePickup(Prop q)
         {
             var b = q.body;
-            float late = q.age - GOLD_WAIT;
+            float late = q.age - GOLD_WAIT - q.delay;
             if (q.kind == "blood" && late >= 0)
             {   // gold flies home on its own, faster and faster, through walls
                 b.p = Vector2.MoveTowards(b.p, G.P.b.C - Vector2.up * b.h / 2, (140 + 620 * late) * G.DT);
@@ -492,7 +493,7 @@ namespace Hell
         /// How loud a chest's opening is: an item chest by its grade, the others by what they hold.
         static int Tier(Prop q) => q.box switch { "item" => Mathf.Clamp(q.grade, 1, 4), "tarot" => 2, "rtarot" => 3, "relic" => 4, _ => 1 };
         /// The chest's body over its feet: half width, bottom, top (the coffer, or the reliquary on its dais).
-        static (float w, float y0, float y1) Box(Prop q) => BigBox(q) ? (50, 22, 112) : (19, 2, 27);
+        static (float w, float y0, float y1) Box(Prop q) => BigBox(q) ? (31, 12, 61) : (13, 1, 19); // both sheets are x2: half their texel size in the world
         static float Flicker(float t) => Mathf.Sin(t * 23) * Mathf.Sin(t * 7.3f) > .25f ? 1 : .3f + .2f * Mathf.Sin(t * 5);
 
         static void DrawChest(Prop q, Vector2 p)
@@ -500,7 +501,7 @@ namespace Hell
             var bc = BoxCol(q); bool big = BigBox(q); var (w, y0, y1) = Box(q);
             float since = q.opened < 0 ? -1 : q.age - q.opened, wind = since < 0 ? 0 : Mathf.Clamp01(since / OPEN), burst = since - OPEN;
             float st = q.sealedAt < 0 ? -1 : q.age - q.sealedAt;
-            bool cursed = q.box == "rtarot" && q.opened < 0 && !q.used;
+            bool cursed = q.box == "rtarot" && since < OPEN && !q.used; // the chains hold until the burst snaps them
             // a fight's chest drops in, a wound-up one rattles harder and harder, a sealed one shudders, a ready one hops when you are close
             var o = Vector2.zero;
             if (q.id == "clear" && q.age < OPEN) o.y = Mathf.Round(48 * Mathf.Pow(1 - q.age / OPEN, 2));
@@ -541,7 +542,7 @@ namespace Hell
         /// The open chest's fanfare, t s after the burst: a ring of light by tier; 전설 and relics raise a pillar of heaven light.
         static void Fanfare(Prop q, Vector2 p, float t, Color col, bool big)
         {
-            int tier = Tier(q); var c = p + Vector2.up * (big ? 60 : 16);
+            int tier = Tier(q); var c = p + Vector2.up * (big ? 50 : 14);
             if (t < .5f)
             {
                 int n = 8 + 4 * tier; float r = (16 + 14 * tier) * Mathf.Sqrt(t / .5f);
@@ -575,7 +576,7 @@ namespace Hell
             bool near = G.modal == null && (G.P.b.p - p).sqrMagnitude < 90 * 90;
             for (int i = 0; i < q.stock.Count; i++)
             {
-                var o = q.stock[i]; var at = p + new Vector2(-96 + 30 * i, 62 + Mathf.Round(Mathf.Sin(q.age * 2.5f + i * 1.3f) * 2));
+                var o = q.stock[i]; var at = p + new Vector2(-64 + 20 * i, 32 + Mathf.Round(Mathf.Sin(q.age * 2.5f + i * 1.3f) * 2));
                 var c = o.grade > 0 ? Items.GradeCol(o.grade) : gold;
                 Art.Glow(at, 10, c.A(.3f), 11);
                 if (o.sheet == null || !Art.Has(o.sheet)) Art.Disc(at, 5, c, 12); else Art.Sprite(o.sheet, o.frame, at, layer: 12);
