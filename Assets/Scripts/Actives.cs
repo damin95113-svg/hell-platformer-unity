@@ -19,11 +19,11 @@ namespace Hell
             ("thunder", "낙뢰", "무작위 적에게 낙뢰 5번, 각 공격력 200%", 14, 3),
             ("reap", "영혼 수확", "영혼 반 칸 회복", 45, 3),
             ("frenzy", "광기", "10초 동안 피해 +40%, 영혼 반 칸을 바친다", 25, 4),
-            ("bloodrush", "혈류 돌진", "조준 방향으로 돌진, 지나간 적에게 공격력 250% 피해, 길 위의 적 탄을 지운다", 8, 2),
+            ("bloodrush", "혈류 돌진", "조준 방향으로 돌진, 지나간 적에게 공격력 250% 피해, 길 위의 적 탄을 지운다", 11, 2),
             ("imp", "임프 소환", "8초 동안 곁에서 불씨를 쏘는 임프를 부른다 (발당 공격력 60%)", 18, 2),
             ("abyss", "심연의 소용돌이", "조준한 곳에 3초 동안 적과 적 탄을 빨아들이는 소용돌이, 끝에 공격력 300% 폭발", 16, 3),
             ("rewind", "역류의 시계", "2.5초 동안 주변 적 탄을 멈추고, 끝나면 공격력 150%로 적에게 되돌려 쏜다", 18, 3),
-            ("nova", "희생의 신성", "영혼 반 칸을 바쳐 잠시 뒤 큰 폭발, 공격력 600%", 28, 4),
+            ("nova", "희생의 신성", "영혼 반 칸을 바쳐 잠시 뒤 큰 폭발, 공격력 1000%", 28, 4),
         };
         public static string id;                 // equipped active, null = empty slot
         public static float cd;                  // seconds left
@@ -67,8 +67,8 @@ namespace Hell
         static Room liveRoom; static float impT, impFire, wellT, rewT, novaT; static Shot imp, well; static Vector2 wellP;
         static readonly List<(Shot s, Vector2 v, Vector2 p)> held = new(); // rewind: frozen enemy shots, their velocity and where they hang
 
-        static Shot Host(Vector2 p, string sheet, Color col, float scale) =>
-            Shots.Add(new Shot { p = p, sheet = sheet, col = col, scale = scale, ghost = true, rot = false, dmg = 0, pierce = 9999, life = 99, knock = 0, fps = 8 });
+        static Shot Host(Vector2 p, string sheet, Color col, float scale, float life) =>
+            Shots.Add(new Shot { p = p, sheet = sheet, col = col, scale = scale, ghost = true, rot = false, dmg = 0, pierce = 9999, life = life, knock = 0, fps = 8 });
 
         /// Ends every lasting effect. Frozen shots get their speed back (they leave with the room anyway on a room change).
         static void Stop()
@@ -83,6 +83,8 @@ namespace Hell
             if (G.room != liveRoom || G.P.dead) { Stop(); liveRoom = G.room; return; }
             float dt = G.DT; var pc = G.PC;
             foreach (var h in new[] { imp, well }) if (h != null) foreach (var e in G.enemies) h.seen.Add(e); // bodies never touch enemies (no shield blocks)
+            if (imp != null && (imp.dead || !Shots.all.Contains(imp))) { imp = null; impT = 0; } // the body went first: the effect goes with it
+            if (well != null && (well.dead || !Shots.all.Contains(well))) { well = null; wellT = 0; }
             if (imp != null)
             {
                 if ((impT -= dt) <= 0) { Fx.Burst(imp.p + Vector2.up * 10, FIRE, 10, 70); imp.dead = true; imp = null; }
@@ -92,6 +94,7 @@ namespace Hell
                     imp.p = Vector2.Lerp(imp.p, home, .15f); imp.col.a = impT < 1.5f && G.Blink(impT, 8) ? .4f : 1; // blinks before it leaves
                     var muzzle = imp.p + Vector2.up * 12; var t = Shots.Nearest(muzzle, 200, e => Phys.Sight(muzzle, e.C));
                     imp.flip = t != null ? t.C.x < imp.p.x : G.P.face < 0;
+                    if (G.Chance(.3f)) Fx.Spark(imp.p + new Vector2(G.Range(-5, 5), 2), new Vector2(0, G.Range(20, 40)), Pal.Gold.A(.8f), .35f, 1); // gold embers: ours, not the enemy imp
                     if ((impFire -= dt) <= 0 && t != null)
                     {
                         impFire = .45f; var v = (t.C - muzzle).normalized * 240;
@@ -142,7 +145,7 @@ namespace Hell
                 for (int i = 0; i < 3; i++) { var o = V.Dir(G.Range(0, 6.283f)) * G.Range(50, 80); Fx.Spark(pc + o, -o * 2.4f, BLOOD, .4f, 2); } // the blood gathers in
                 if ((novaT -= dt) <= 0)
                 {
-                    Weapons.Blast(pc, 140, 6, BLOOD); Cam.Shake(6); Fx.Flash(pc, 160, BLOOD, .4f);
+                    Weapons.Blast(pc, 140, 10, BLOOD); Cam.Shake(6); Fx.Flash(pc, 160, BLOOD, .4f);
                     Weapons.Ring(pc, 150, BLOOD, .55f); Weapons.Ring(pc, 100, Color.white, .4f); Fx.Burst(pc, BLOOD, 30, 220, .6f, 3, 200);
                 }
             }
@@ -201,13 +204,13 @@ namespace Hell
                         Weapons.Ring(c, 24, BLOOD, .25f); Weapons.Ring(end, 40, BLOOD, .3f); Fx.Burst(end, BLOOD, 10, 90); return true;
                     }
                 case "imp":
-                    imp = Host(c + Vector2.up * 6, "imp_move", new Color(1, .85f, .6f), 1); impT = 8; impFire = .3f;
+                    if (imp != null) imp.dead = true; imp = Host(c + Vector2.up * 6, "imp_move", new Color(1, .85f, .6f), 1, 8.2f); impT = 8; impFire = .3f;
                     Fx.Burst(c, FIRE, 14, 100, .4f, 2, 0); Weapons.Ring(c, 30, FIRE, .3f); Hud.Toast("임프가 따라온다 · 8초"); return true;
                 case "abyss":
                     {
                         var dir = P.aim.sqrMagnitude > .01f ? P.aim.normalized : new Vector2(P.face, 0);
                         wellP = c + dir * Mathf.Max(0, Phys.Ray(c, dir, 100) - 10); wellT = 3;
-                        well = Host(wellP, "shot_shadow", SHADE, 3);
+                        if (well != null) well.dead = true; well = Host(wellP, "shot_shadow", SHADE, 3, 3.2f);
                         Weapons.Ring(wellP, 90, SHADE, .4f); Fx.Burst(wellP, SHADE, 12, 90, .4f, 2, 0); return true;
                     }
                 case "rewind":
