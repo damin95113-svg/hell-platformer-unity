@@ -14,7 +14,7 @@ namespace Hell
             public Body body = new();
             public bool pickup, used, paid, choice; // choice: taking one removes the other choices
             public int amount, rounds = 3;
-            public float age, fill, opened = -1;
+            public float age, fill, opened = -1, sealedAt = -1, landed = -1; // sealedAt: the vault chest that lost the choice; landed: when a pickup first touched ground
             public Option info;
             public List<Option> stock;
             public List<(string kind, int amount, string id)> loot;
@@ -39,6 +39,8 @@ namespace Hell
         static float bloodFraction;
         static Prop table;
         static Vector2 Slot => G.room.slots.Count > 0 ? G.room.slots[0] : G.room.spawn;
+        const float OPEN = .3f; // wind-up from E to the lid flying open; the loot leaves at its end
+        static int chainN, chainGold; static float chainT; // coins collected back to back: one running counter over the player
 
         public static void Init()
         {
@@ -53,7 +55,7 @@ namespace Hell
             foreach (var q in props) if (q.kind == "blood") Bank(q.amount); // gold left lying in the last room is not lost
             props.Clear();
             table = null;
-            rewarded = false;
+            rewarded = false; chainN = 0;
             if (G.modal == Modal.Dice) G.modal = null;
         }
 
@@ -220,18 +222,7 @@ namespace Hell
                         continue;
                     }
                 }
-                else if (q.opened >= 0 && q.loot != null && q.age - q.opened >= .3f)
-                {
-                    var p = q.body.p + Vector2.up * 14;
-                    for (int j = 0; j < q.loot.Count; j++)
-                    {
-                        var reward = q.loot[j];
-                        Spawn(reward.kind, p, reward.id, reward.amount);
-                        props[props.Count - 1].body.v.x = V.Mid(j, q.loot.Count) * 24;
-                    }
-                    q.loot = null;
-                    Fx.Burst(p, gold, 9);
-                }
+                else if (q.kind == "chest") ChestTick(q);
                 if (!Available(q) || !Near(q)) continue;
                 float distance = (q.body.C - G.P.b.C).sqrMagnitude;
                 if (distance < nearest) { nearest = distance; target = q; }
@@ -244,8 +235,8 @@ namespace Hell
                 switch (target.kind)
                 {
                     case "chest":
-                        target.opened = target.age; Cam.Shake(1);
-                        if (target.id == "vault") foreach (var o in props) if (o != target && o.kind == "chest" && o.id == "vault" && o.opened < 0) { o.used = true; Fx.Burst(o.body.p + Vector2.up * 30, Color.gray, 10, 60); }
+                        target.opened = target.age; // the wind-up runs OPEN s, then ChestTick bursts it
+                        if (target.id == "vault") foreach (var o in props) if (o != target && o.kind == "chest" && o.id == "vault" && o.opened < 0) { o.used = true; o.sealedAt = o.age; Ring(o.body.p + Vector2.up * 30, IRON, 10, 60, .35f); }
                         break;
                     case "shop": Items.OpenShop(target.stock); break;
                     case "dice": OpenDice(target); break;
@@ -273,8 +264,44 @@ namespace Hell
             }
             b.g = .58f;
             if (b.ground) b.v.x = Mathf.MoveTowards(b.v.x, 0, 320 * G.DT);
+            float vy = b.v.y; bool was = b.ground;
             Phys.Move(b);
+            if (q.landed >= 0 || !b.ground || was) return;
+            q.landed = q.age; // first touch: a puff of dust, and a coin bounces once
+            Fx.Spark(b.p + Vector2.up, new Vector2(-35, 12), DUST, .2f, 1, 60); Fx.Spark(b.p + Vector2.up, new Vector2(35, 12), DUST, .2f, 1, 60);
+            if (q.kind == "blood" && vy < -60) b.v.y = -vy * .3f;
         }
+
+        /// A fight's chest landing, the sealed vault chest's padlock, and the burst that throws the loot out when the wind-up ends.
+        static void ChestTick(Prop q)
+        {
+            var (_, y0, y1) = Box(q);
+            if (q.id == "clear" && Crossed(q.age, OPEN)) { Cam.Shake(1); Ring(q.body.p + Vector2.up * 2, DUST, 6, 50, .25f, 2, 150); }
+            if (q.sealedAt >= 0 && Crossed(q.age - q.sealedAt, .5f)) { Cam.Shake(1); Fx.Flash(q.body.p + Vector2.up * ((y0 + y1) / 2), 50, IRON.A(.8f), .2f); }
+            if (q.opened < 0 || q.loot == null || q.age - q.opened < OPEN) return;
+            var p = q.body.p + Vector2.up * (BigBox(q) ? 44 : 14);
+            int coins = q.loot.Count(l => l.kind == "blood"), others = q.loot.Count - coins, ci = 0, oi = 0;
+            foreach (var reward in q.loot)
+            {
+                Spawn(reward.kind, p, reward.id, reward.amount);
+                var b = props[^1].body;
+                if (reward.kind != "blood") { b.v = new Vector2(V.Mid(oi++, others) * 34, 185); continue; } // the prize pops high in the middle
+                float s = coins > 1 ? V.Mid(ci, coins) / ((coins - 1) / 2f) : .7f; ci++;
+                b.v = new Vector2(s * 80, 150 - 30 * Mathf.Abs(s)); // coins fan out to both sides
+            }
+            q.loot = null;
+            int tier = Tier(q); var c = BoxCol(q);
+            Cam.Shake(tier switch { 1 => 1, 2 => 1.5f, 3 => 2, _ => 3 }); // CONTRACT sizes: 1 light ... 3 heavy, never a boss slam
+            Ring(p, c, 6 + 4 * tier, 50 + 25 * tier, .3f + .1f * tier, tier >= 3 ? 3 : 2);
+            Fx.Flash(p, 40 + 30 * tier, c.A(.9f), .2f + .1f * tier);
+            if (tier >= 3) for (int i = 0; i < 8; i++) Fx.Spark(p, V.Dir((60 + i * 60 / 7f) * Mathf.Deg2Rad) * (140 + 20 * (i % 3)), Color.Lerp(c, Color.white, .5f), .7f, 2, 260); // a fountain
+            if (q.box == "rtarot") Ring(p, IRON, 10, 90, .4f, 2, 400); // the chains snap
+            if (tier == 4) Fx.Num(p + Vector2.up * 24, q.box == "relic" ? "성물!" : "전설!", c, true);
+        }
+        static bool Crossed(float t, float at) => t >= at && t - G.DT < at; // the moment passed this tick
+        /// n sparks evenly round a circle (no rng: cosmetic bursts leave the seeded rolls alone).
+        static void Ring(Vector2 p, Color c, int n, float speed, float life, float size = 2, float grav = 200)
+        { for (int i = 0; i < n; i++) Fx.Spark(p, V.Dir(i * 6.283f / n + .3f) * speed, c, life, size, grav); }
 
         /// Adds gold after the gain multiplier (fractions carry over) and returns the whole coins gained.
         static int Bank(int amount)
@@ -291,7 +318,9 @@ namespace Hell
             {
                 case "blood":
                     int n = Bank(q.amount); if (n == 0) return;
-                    name = "골드 +" + n; break;
+                    if (G.time - chainT > .6f) { chainN = 0; chainGold = 0; }
+                    chainN++; chainGold += n; chainT = G.time; // Sfx.Tick already ticks Snd.Gold on every gain (it has no pitch control)
+                    Ring(G.PC, gold, 3, 45, .2f, 1, 0); return;
                 case "soul": Player.Heal(q.amount); name = q.amount == 1 ? "영혼 반 칸" : "영혼"; color = ice; break;
                 case "hell": Items.Give("hell", q.id); name = q.info.name; break;
                 case "tarot": Items.OpenTarotPick(q.id == "cursed"); name = "타로 카드팩"; break;
@@ -359,38 +388,39 @@ namespace Hell
                 var p = q.body.p;
                 if (q.pickup)
                 {
-                    p = q.body.C + Vector2.up * Mathf.Round(Mathf.Sin(q.age * 4) * 2);
+                    bool prize = q.kind is "hell" or "relic" or "tarot"; // these hover once they land
+                    float hover = prize && q.landed >= 0 ? Mathf.Round(4 * Mathf.Min(1, (q.age - q.landed) * 3)) : 0;
+                    p = q.body.C + Vector2.up * (Mathf.Round(Mathf.Sin(q.age * 4) * 2) + hover);
+                    float sq = q.landed >= 0 ? Mathf.Clamp01((q.age - q.landed) / .15f) : 1; // squash on landing
+                    if (prize) Art.Rect(new Rect(q.body.p.x - 4, q.body.p.y, 8, 1), new Color(0, 0, 0, .35f), 11); // its shadow
+                    if (q.kind == "hell") Aura(p, q.info.grade, q.age);
                     string sheet = q.kind switch { "hell" => "icon_hell", "blood" => "pk_gold", _ => "pk_" + q.kind };
                     int frame = q.kind switch {
                         "hell" => q.info.frame, "soul" => q.amount == 1 ? 1 : 0,
                         "tarot" => q.id == "cursed" ? 1 : 0, _ => Art.Anim(sheet, 5, q.age) };
                     if (q.choice) Art.Disc(p, 12, Items.GradeCol(q.info.grade).A(.35f), 11);
                     if (q.kind == "hell" && q.info.sheet == null) Art.Disc(p, 6, Items.GradeCol(q.info.grade), 12); // shortcut: a new item without its icon yet shows a grade-coloured orb, until icon_hell has 80 frames
-                    else Art.Sprite(sheet, frame, p, layer: 12);
+                    else Art.Sprite(sheet, frame, p, false, 12, null, 0, 1 + .3f * (1 - sq), false, 1 - .3f * (1 - sq));
+                    if (q.kind == "blood" && Mathf.Repeat(q.age * 1.3f + (q.GetHashCode() & 15) / 16f, 1) < .12f) // a coin twinkles now and then
+                    { Art.Rect(new Rect(p.x + 2, p.y, 1, 5), Color.white, 13); Art.Rect(new Rect(p.x, p.y + 2, 5, 1), Color.white, 13); }
                     // every pickup is its own small lamp: gold, soul blue, the grade of an item, heaven light for a relic
                     Color lamp = q.kind switch { "blood" => gold, "soul" => ice, "hell" => Items.GradeCol(q.info.grade), "tarot" => new Color(.8f, .6f, 1), _ => ice };
                     float glow = q.kind == "blood" ? 26 : q.kind == "relic" ? 60 : 42;
                     Art.Light(p, glow, lamp.A(q.kind == "blood" ? .5f : .8f));
                     if (q.kind != "blood") Art.Glow(p, glow * .3f, lamp.A(.3f), 11);
-                    if (q.kind == "hell" && (!q.choice || Near(q))) // five names side by side would overlap: a choice shows its own up close
+                    // the name fades in on approach; five names side by side would overlap, so a choice shows its own up close
+                    float named = q.kind != "hell" || G.modal != null ? 0 : q.choice ? (Near(q) ? 1 : 0) : Mathf.Clamp01((80 - (G.P.b.C - p).magnitude) / 20);
+                    if (named > 0)
                     {
-                        Art.Text(p + Vector2.up * 23, q.info.name, Items.GradeCol(q.info.grade));
-                        Art.Text(p + Vector2.up * 15, q.info.desc, Color.white, 11);
+                        Art.Text(p + Vector2.up * 23, q.info.name, Items.GradeCol(q.info.grade).A(named));
+                        Art.Text(p + Vector2.up * 15, q.info.desc, Color.white.A(named), 11);
                     }
                 }
                 else
                 {
                     switch (q.kind)
                     {
-                        case "chest":
-                            int lid = q.opened < 0 ? 0 : q.age - q.opened < .3f ? 1 : 2;
-                            // shortcut: one sprite per size, tinted by kind; swap for per-kind chest art when it exists
-                            var bc = BoxCol(q); bool big = BigBox(q);
-                            Art.Sprite(big ? "chest" : "coffer", lid, p, false, 10, q.used ? new Color(.35f, .33f, .38f) : Color.Lerp(Color.white, bc, q.box == "gold" ? 0 : .45f)); // the dais reliquary or the coffer
-                            float open = q.opened < 0 ? 0 : Mathf.Clamp01(1.4f - (q.age - q.opened)); // the light inside spills out and settles
-                            if (!q.used) Art.Light(p + Vector2.up * (big ? 44 : 14), 60 + 90 * open + (q.box == "gold" ? 0 : 20), bc.A(q.opened < 0 ? .45f : .55f + .45f * open));
-                            if (open > 0) Art.Glow(p + Vector2.up * (big ? 46 : 14), 34 * open, bc.A(.5f * open), 11);
-                            break;
+                        case "chest": DrawChest(q, p); break;
                         case "altar":
                             Art.Sprite("altar", q.paid ? 1 : 0, p, layer: 10);
                             Art.Sprite("circle", Mathf.Min(3, (int)(q.fill * 4)), p, layer: 10);
@@ -415,7 +445,7 @@ namespace Hell
                         case "event": Events.Draw(q.id, p, q.age, q.used, G.modal == null && (G.P.b.p - p).sqrMagnitude < 90 * 90); break;
                         default:
                             string npc = q.kind == "shop" ? "npc_broker" : "npc_orobas";
-                            if (q.kind == "shop") { Art.Sprite("stall", 0, p, layer: 9); Rooms.Fire(p + new Vector2(46, 62), 5, .95f); Art.Light(p + new Vector2(-30, 50), 90, new Color(1, .8f, .55f, .5f)); }
+                            if (q.kind == "shop") { Art.Sprite("stall", 0, p, layer: 9); Rooms.Fire(p + new Vector2(46, 62), 5, .95f); Art.Light(p + new Vector2(-30, 50), 90, new Color(1, .8f, .55f, .5f)); Goods(q, p); }
                             else
                             {
                                 Art.Sprite("dtable", 0, p, layer: 9); // behind Orobas so the dealer stays readable
@@ -448,6 +478,108 @@ namespace Hell
                     Art.Rect(new Rect(label.x - 19, label.y - 8, Mathf.Round(38 * q.fill), 1),
                         q.kind == "rift" ? ice : red, 14);
                 }
+            }
+            // gold picked up back to back: one counter over the player that grows bigger and whiter with the chain
+            float ago = G.time - chainT;
+            if (chainN > 0 && ago < .9f && G.modal == null)
+            {
+                int n = Mathf.Min(chainN, 12);
+                Art.Text(G.P.b.p + Vector2.up * (38 + n + ago * 10), "+" + chainGold, Color.Lerp(gold, Color.white, n / 12f).A(Mathf.Clamp01((.9f - ago) * 4)), 11 + n / 2);
+            }
+        }
+
+        static readonly Color IRON = new(.48f, .45f, .52f), DUSK = new(.45f, .12f, .62f), DUST = new(.6f, .5f, .5f, .8f);
+        /// How loud a chest's opening is: an item chest by its grade, the others by what they hold.
+        static int Tier(Prop q) => q.box switch { "item" => Mathf.Clamp(q.grade, 1, 4), "tarot" => 2, "rtarot" => 3, "relic" => 4, _ => 1 };
+        /// The chest's body over its feet: half width, bottom, top (the coffer, or the reliquary on its dais).
+        static (float w, float y0, float y1) Box(Prop q) => BigBox(q) ? (50, 22, 112) : (19, 2, 27);
+        static float Flicker(float t) => Mathf.Sin(t * 23) * Mathf.Sin(t * 7.3f) > .25f ? 1 : .3f + .2f * Mathf.Sin(t * 5);
+
+        static void DrawChest(Prop q, Vector2 p)
+        {
+            var bc = BoxCol(q); bool big = BigBox(q); var (w, y0, y1) = Box(q);
+            float since = q.opened < 0 ? -1 : q.age - q.opened, wind = since < 0 ? 0 : Mathf.Clamp01(since / OPEN), burst = since - OPEN;
+            float st = q.sealedAt < 0 ? -1 : q.age - q.sealedAt;
+            bool cursed = q.box == "rtarot" && q.opened < 0 && !q.used;
+            // a fight's chest drops in, a wound-up one rattles harder and harder, a sealed one shudders, a ready one hops when you are close
+            var o = Vector2.zero;
+            if (q.id == "clear" && q.age < OPEN) o.y = Mathf.Round(48 * Mathf.Pow(1 - q.age / OPEN, 2));
+            if (since >= 0 && since < OPEN) o.x = Mathf.Round(Mathf.Sin(q.age * 80) * (1 + 2 * wind) * (big ? 1.5f : 1));
+            if (st >= 0 && st < .45f) o.x = Mathf.Round(Mathf.Sin(q.age * 70) * 2.5f * (1 - st / .45f));
+            if (G.modal == null && Available(q) && Near(q) && Mathf.Repeat(q.age, 1.1f) < .1f) o.y += 1;
+            if (cursed && Mathf.Repeat(q.age * 1.7f, 1) < .08f) o.x += Mathf.Sin(q.age * 90) > 0 ? 1 : -1; // it twitches on its own
+            p += o;
+            int lid = q.opened < 0 ? 0 : since < OPEN ? 1 : 2;
+            // shortcut: one sprite per size, tinted by kind; swap for per-kind chest art when it exists
+            var tint = q.used ? new Color(.35f, .33f, .38f) : cursed ? Color.Lerp(new Color(.48f, .34f, .62f), Color.white, .2f * Flicker(q.age)) : Color.Lerp(Color.white, bc, q.box == "gold" ? 0 : .45f);
+            Art.Sprite(big ? "chest" : "coffer", lid, p, false, 10, tint); // the dais reliquary or the coffer
+            var lamp = p + Vector2.up * (big ? 44 : 14); var mid = p + Vector2.up * ((y0 + y1) / 2); var top = p + Vector2.up * y1;
+            float open = since < 0 ? 0 : burst < 0 ? wind : Mathf.Clamp01(1.4f - burst); // the light builds in the wind-up, spills out and settles
+            if (!q.used) Art.Light(lamp, 60 + 90 * open + (q.box == "gold" ? 0 : 20), cursed ? DUSK.A(.35f + .4f * Flicker(q.age)) : bc.A(q.opened < 0 ? .45f : .55f + .45f * open));
+            if (open > 0) Art.Glow(lamp + Vector2.up * 2, 34 * open, bc.A(.5f * open), 11);
+            if (since >= 0 && since < OPEN) // motes gather at the lid
+                for (int i = 0; i < 6; i++) { var d = V.Dir(i * 1.047f + q.age * 3) * (30 * (1 - wind) + 4); Art.Rect(new Rect(top.x + d.x, top.y + d.y, 2, 2), bc.A(.4f + .6f * wind), 11); }
+            if (burst >= 0 && burst < 1.6f) Fanfare(q, p, burst, bc, big);
+            if (cursed)
+            {   // the reversed pack: chained shut, a sick purple light breathing out of it
+                float f = Flicker(q.age);
+                Chain(p + new Vector2(-w, y0 + 3), p + new Vector2(w, y1 - 2), 1, IRON); Chain(p + new Vector2(w, y0 + 3), p + new Vector2(-w, y1 - 2), 1, IRON);
+                Art.Glow(mid, 16 + 6 * f, DUSK.A(.25f + .25f * f), 11);
+                for (int i = 0; i < 4; i++) { float t = Mathf.Repeat(q.age * .6f + i * .25f, 1); Art.Rect(new Rect(p.x + Mathf.Sin(i * 1.9f + q.age * 2) * w * .7f, top.y + t * 26, 2, 2), DUSK.A(.8f * (1 - t)), 11); }
+            }
+            if (st < 0) return;
+            // the chest that was not chosen: its lid crumbles, chains wrap it and a padlock clunks shut
+            float k = Mathf.Clamp01((st - .1f) / .35f);
+            Chain(p + new Vector2(-w, y0 + 3), p + new Vector2(w, y1 - 2), k, IRON); Chain(p + new Vector2(w, y0 + 3), p + new Vector2(-w, y1 - 2), k, IRON);
+            if (st < .9f) for (int i = 0; i < 8; i++) Art.Rect(new Rect(p.x + Mathf.Sin(i * 12.99f) * w, Mathf.Max(p.y, top.y - 6 - 260 * st * st + i % 3 * 4), 2, 2), new Color(.4f, .38f, .42f, 1 - st / .9f), 11);
+            if (st < .5f) return;
+            float s = (big ? 2 : 1) * Mathf.Max(1, 1.6f - (st - .5f) * 4); var lk = new Color(.72f, .6f, .3f);
+            Art.Rect(new Rect(mid.x - 3 * s, mid.y + 2 * s, s, 4 * s), IRON, 12); Art.Rect(new Rect(mid.x + 2 * s, mid.y + 2 * s, s, 4 * s), IRON, 12); Art.Rect(new Rect(mid.x - 3 * s, mid.y + 5 * s, 6 * s, s), IRON, 12);
+            Art.Rect(new Rect(mid.x - 4 * s, mid.y - 4 * s, 8 * s, 7 * s), lk, 12); Art.Rect(new Rect(mid.x - .5f * s, mid.y - 2 * s, s, 2 * s), new Color(.1f, .05f, .05f), 13);
+            Art.Text(top + Vector2.up * 10, "봉인됨", new Color(.6f, .58f, .62f), 11);
+        }
+        /// The open chest's fanfare, t s after the burst: a ring of light by tier; 전설 and relics raise a pillar of heaven light.
+        static void Fanfare(Prop q, Vector2 p, float t, Color col, bool big)
+        {
+            int tier = Tier(q); var c = p + Vector2.up * (big ? 60 : 16);
+            if (t < .5f)
+            {
+                int n = 8 + 4 * tier; float r = (16 + 14 * tier) * Mathf.Sqrt(t / .5f);
+                for (int i = 0; i < n; i++) { var d = V.Dir(i * 6.283f / n) * r; Art.Rect(new Rect(c.x + d.x, c.y + d.y * .5f, 2, 2), col.A(1 - t / .5f), 11); }
+            }
+            if (tier < 4) return;
+            float k = 1 - t / 1.6f, wpx = Mathf.Round(4 + 18 * Mathf.Sqrt(k)); var pc = q.box == "relic" ? ice : col;
+            Art.Rect(new Rect(p.x - wpx / 2, p.y + 4, wpx, 300), pc.A(.35f * k), 11);
+            Art.Rect(new Rect(p.x - Mathf.Max(1, wpx * .2f), p.y + 4, Mathf.Max(1, wpx * .4f), 300), Color.white.A(.6f * k), 11);
+            for (int i = 0; i < 4; i++) Art.Glow(p + Vector2.up * (30 + i * 60), wpx * 1.4f, pc.A(.4f * k), 11);
+            Art.Light(p + Vector2.up * 90, 220 * k, pc.A(.9f * k));
+            for (int i = 0; i < 10; i++) Art.Rect(new Rect(p.x + Mathf.Sin(i * 2.3f + t * 4) * wpx * .6f, p.y + 8 + Mathf.Repeat(t * 140 + i * 31, 260), 2, 2), Color.white.A(k), 11);
+        }
+        /// A chain of alternating links from a to b, drawn up to the fraction k of its length.
+        static void Chain(Vector2 a, Vector2 b, float k, Color c)
+        {
+            int n = Mathf.Max(1, Mathf.RoundToInt((b - a).magnitude / 4)); var dark = Color.Lerp(c, Color.black, .4f);
+            for (int i = 0; i <= n * k; i++) { var at = Vector2.Lerp(a, b, i / (float)n); bool odd = i % 2 == 1; Art.Rect(new Rect(at.x - 1, at.y - 1, odd ? 2 : 3, odd ? 3 : 2), odd ? dark : c, 11); }
+        }
+        /// An item's grade shows around it: a soft halo for all, turning rays for 영웅 and 전설, rising sparks for 전설.
+        static void Aura(Vector2 p, int g, float t)
+        {
+            var c = Items.GradeCol(g); float beat = .5f + .5f * Mathf.Sin(t * 3);
+            Art.Glow(p, 8 + 3 * g + 2 * beat, c.A(.2f + .1f * g), 11);
+            if (g >= 3) { int n = g == 3 ? 4 : 8; for (int i = 0; i < n; i++) { var d = V.Dir(i * 6.283f / n + t * (g == 4 ? .8f : .5f)); Art.Line(p + d * 8, p + d * (12 + 3 * beat + (g == 4 ? 4 : 0)), 1, c.A(.45f), 11); } }
+            if (g == 4) for (int i = 0; i < 3; i++) { float k = Mathf.Repeat(t * .7f + i / 3f, 1); Art.Rect(new Rect(p.x + Mathf.Sin(i * 2.4f + t * 2) * 7, p.y - 6 + k * 22, 1, 2), Color.white.A(1 - k), 13); }
+        }
+        /// The broker's goods bob over the counter; prices show when you are close. Sold goods leave the list (Items), so they vanish here too.
+        static void Goods(Prop q, Vector2 p)
+        {
+            bool near = G.modal == null && (G.P.b.p - p).sqrMagnitude < 90 * 90;
+            for (int i = 0; i < q.stock.Count; i++)
+            {
+                var o = q.stock[i]; var at = p + new Vector2(-96 + 30 * i, 62 + Mathf.Round(Mathf.Sin(q.age * 2.5f + i * 1.3f) * 2));
+                var c = o.grade > 0 ? Items.GradeCol(o.grade) : gold;
+                Art.Glow(at, 10, c.A(.3f), 11);
+                if (o.sheet == null || !Art.Has(o.sheet)) Art.Disc(at, 5, c, 12); else Art.Sprite(o.sheet, o.frame, at, layer: 12);
+                if (near) Art.Text(at + Vector2.up * 14, o.price > 0 ? o.price + "G" : "무료", gold, 11);
             }
         }
 
