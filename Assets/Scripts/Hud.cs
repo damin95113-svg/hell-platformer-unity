@@ -173,7 +173,7 @@ namespace Hell
             bannerStart = Now;
         }
 
-        // The first run starts in combat; once the player owns anything the title leads to the town. Pause restart always goes to combat.
+        // Pause restart always goes to combat; the title goes through StartGame.
         static void NewRun(bool hub = true)
         {
             notices.Clear();
@@ -203,9 +203,8 @@ namespace Hell
             switch (G.modal)
             {
                 case Modal.Dice: return;
-                case Modal.Title:
-                    if (KeyboardDown) NewRun(hub: Hub.Known);
-                    return;
+                case Modal.Title: TitleKeys(); return;
+                case Modal.Talk: Story.Update(); return;
                 case Modal.Dead:
                     if (Now - entered >= .8f && KeyboardDown) NewRun();
                     return;
@@ -297,6 +296,7 @@ namespace Hell
             switch (G.modal)
             {
                 case Modal.Title: Title(); return;
+                case Modal.Talk: Story.OnGUI(); return;
                 case Modal.Pick: Pick(); return;
                 case Modal.Pause: Pause(); return;
                 case Modal.Info: BuildInfo(); return;
@@ -836,23 +836,61 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             if (count != null) Label(r, count, 12, White.A(.7f), TextAnchor.MiddleRight);
         }
 
+        /// Title: the first start plays the opening and the fall into the throne room; after that the title leads to the town.
+        static void StartGame(bool replayIntro = false)
+        {
+            if (replayIntro || Story.NeedIntro) { NewRun(true); Story.Intro(); return; }
+            NewRun(Hub.Known || Story.Seen("intro"));
+        }
+        static void TitleKeys()
+        {
+            if (Now - entered < .4f) return; // the logo is still landing
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.E)) StartGame();
+            else if (Story.Seen("intro") && Input.GetKeyDown(KeyCode.O)) StartGame(true);
+        }
+
+        /// The title: the painted sky drifts, a relic falls through the tear again and again, the name lands, then the menu.
         static void Title()
         {
-            Ui.Box(Ui.Full, new Color32(22, 6, 12, 255));
+            float age = Now - entered;
+            Ui.Box(Ui.Full, new Color32(14, 4, 9, 255));
             int scale = Mathf.FloorToInt(Mathf.Min(Screen.width / (float)G.VW, Screen.height / (float)G.VH));
             float logicalScale = scale > 0 ? scale / Ui.K : Mathf.Min(Ui.W / G.VW, Ui.H / G.VH);
-            float h = G.VH * logicalScale;
-            Ui.Sprite(Ui.Mid((Ui.H - h) / 2, G.VW * logicalScale, h), "title");
-            float w = Mathf.Min(500, Ui.W - 24);
-            Panel(Ui.Mid(65, w, 124), Gold, 1, true);
-            Label(Ui.Mid(71, w, 70), "HELL COUP", 54, Gold);
-            Label(Ui.Mid(143, w, 31), "졸병 악마의 지옥 쿠데타", 21, White);
-            float blink = .68f + .32f * Mathf.Cos(Now * 4);
-            Label(Ui.Mid(383, w, 47), "아무 키나 눌러 시작", 23, White.A(blink));
-            Panel(Ui.Mid(463, Mathf.Min(730, Ui.W - 16), 55), Gold);
-            Label(Ui.Mid(464, Mathf.Min(712, Ui.W - 28), 53),
-                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · E 상호작용 · Tab 인벤토리\n공중에서 아래+F(휠 클릭) 내려찍기 · 대시 중 점프로 대시 점프 · 적 탄을 대시로 뚫으면 완벽 회피", 13, White);
-            if (Ui.Click(Ui.Hover(Ui.Full), true)) NewRun();
+            float h = G.VH * logicalScale * 1.06f, w = G.VW * logicalScale * 1.06f, drift = Mathf.Sin(Now * .12f) * w * .02f; // a slow pan over a slightly larger picture
+            Ui.Sprite(new Rect((Ui.W - w) / 2 + drift, (Ui.H - h) / 2, w, h), "title", 0, Color.Lerp(Color.black, White, Ease.Out(Ease.T(age, 1.2f))));
+            Ui.Box(new Rect(0, 0, Ui.W, 230), new Color(0, 0, 0, .45f)); Ui.Box(new Rect(0, Ui.H - 150, Ui.W, 150), new Color(0, 0, 0, .55f)); // calm bands for the text
+
+            // the falling relic: a gold mote with a trail, from the tear in the sky
+            float fall = Mathf.Repeat(Now * .45f, 1.6f);
+            if (fall < 1)
+            {
+                var rp = new Vector2(Ui.W * .58f - fall * 40, 20 + fall * 300);
+                Ui.Halo(rp, 26, Gold.A(.5f * (1 - fall)));
+                for (int i = 1; i <= 6; i++) Ui.Box(new Rect(rp.x + i * 2.2f - 1, rp.y - i * 14, 2, 12), Gold.A(.35f * (1 - i / 7f) * (1 - fall)));
+                Ui.Box(new Rect(rp.x - 3, rp.y - 5, 6, 10), Gold.A(1 - fall * .6f));
+            }
+
+            // the name lands: drops in big, settles, a gold rule draws out under it
+            float land = Ease.Out(Ease.T(age - .3f, .35f));
+            var pose = Ui.Pose(new Vector2(Ui.W / 2, 92), 0, Vector2.one * (1 + 1.2f * (1 - land)));
+            Ui.Halo(new Vector2(Ui.W / 2, 96), 260 + 10 * Mathf.Sin(Now * 2), Gold.A(.12f * land));
+            Label(Ui.Mid(56, Ui.W, 34), "SACRAMENTAL", 30, White.A(land));
+            Label(Ui.Mid(84, Ui.W, 70), "RUSH", 64, Gold.A(land));
+            GUI.matrix = pose;
+            float rule = Ease.Out(Ease.T(age - .6f, .4f)) * 360;
+            Ui.Box(new Rect(Ui.W / 2 - rule / 2, 156, rule, 1), Gold.A(.8f));
+            Label(Ui.Mid(162, Ui.W, 28), "성물을 쥔 졸병, 지옥의 꼭대기까지 돌격한다", 16, White.A(.85f * Ease.T(age - .8f, .4f)));
+
+            // the menu
+            if (age < .9f) return;
+            float bw = 240, by = 300; bool seen = Story.Seen("intro");
+            string first = !seen ? "이야기 시작" : Hub.Known ? "이어서 출정" : "출정";
+            if (Button(Ui.Mid(by, bw, 42), first + "   Enter")) { StartGame(); return; }
+            if (seen && Button(Ui.Mid(by + 52, bw, 36), "오프닝 다시 보기   O")) { StartGame(true); return; }
+            if (Button(Ui.Mid(by + (seen ? 98 : 52), bw, 36), "종료")) { Application.Quit(); return; }
+
+            Label(Ui.Mid(Ui.H - 64, Mathf.Min(760, Ui.W - 24), 44),
+                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · F 근접 · E 상호작용 · Tab 인벤토리\n공중에서 아래+F 내려찍기 · 대시 중 점프로 대시 점프 · 적 탄을 대시로 뚫으면 완벽 회피", 12, White.A(.6f));
         }
 
         static void Pause()

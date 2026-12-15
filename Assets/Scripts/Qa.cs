@@ -1,5 +1,5 @@
 // QA hooks (coordinator owns this file).
-// HellCoup.exe -autoshot <prefix> : plays with a simple bot and saves stills plus runs of consecutive frames (<prefix>_mvNN.png), then quits.
+// SacramentalRush.exe -autoshot <prefix> : plays with a simple bot and saves stills plus runs of consecutive frames (<prefix>_mvNN.png), then quits.
 //   The bot run also saves 8 frames, 3 apart, of the first melee hit (<prefix>_ml0..7.png) and of the first active skill (<prefix>_ac0..7.png).
 //   The bot enters the throne room first (<prefix>_hub0.png) and walks out of its door. It saves under its own PlayerPrefs key, wiped at launch unless -qakeep is given (to check that a save survives a restart).
 //   -qafloor 7 = hub still mode: growth bought up to every room stage (<prefix>_hub1..N.png), the growth screen (_grow), a run's start stats, the summary (_sum).
@@ -17,7 +17,7 @@
 //   -qafloor 16 = town checks: people, unlocks and the pools they gate, blessings, save.
 // WebGL: the same flags as a URL query (index.html?autoshot=web&qafloor=12). Stills are offscreen 960x540 and go to the console as "QA png <file> <base64>"; Application.Quit does nothing there.
 // F9 (debug): panel to jump to any floor or room type.
-// HellCoup.exe -arena goblin : a test fight you play yourself: floor 2, a flat room, only that elite (rider or goblin); a new one comes 2 s after each kill. Saves under its own key.
+// SacramentalRush.exe -arena goblin : a test fight you play yourself: floor 2, a flat room, only that elite (rider or goblin); a new one comes 2 s after each kill. Saves under its own key.
 // F-keys while playing (debug): F1 gold +100, F2 tarot pick, F3 relic pick, F4 invulnerable, F5 kill all, F6 full heal.
 using System.Collections;
 using UnityEngine;

@@ -1,0 +1,16 @@
+{
+  "states": {
+    "move": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "action": "slow inching crawl of a fat segmented larva, segments bunching and stretching, legs pattering"
+    },
+    "atk": {
+      "frames": 3,
+      "fps": 8,
+      "loop": false,
+      "action": "spit: 1 rearing up, mouth pointing up-forward; 2 mouth open spitting an ember glob; 3 flattened, settling back"
+    }
+  }
+}

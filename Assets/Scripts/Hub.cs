@@ -9,7 +9,7 @@ namespace Hell
 {
     public static class Hub
     {
-        [Serializable] public class Meta { public int crowns; public int[] lv = new int[16]; public List<string> open = new(); public string bless = ""; public List<string> done = new(); public int slain; } // lv: one slot per UPS row (spare slots for later rows); open: unlocked relics and items, bless: bought for the next run (Town); done: goals already paid (GOALS ids, "boss:", "win:", "set:"), slain: kills over all runs
+        [Serializable] public class Meta { public int crowns; public int[] lv = new int[16]; public List<string> open = new(); public string bless = ""; public List<string> done = new(); public int slain; public List<string> seen = new(); } // lv: one slot per UPS row (spare slots for later rows); open: unlocked relics and items, bless: bought for the next run (Town); done: goals already paid (GOALS ids, "boss:", "win:", "set:"), slain: kills over all runs
         public static Meta M = new();
         public static string key = "hellcoup_meta";   // PlayerPrefs key (one JSON string); Qa swaps it so bot runs never touch the real save
         public static bool on;                        // true while the player is in the throne room
@@ -77,7 +77,7 @@ namespace Hell
         {
             try { M = JsonUtility.FromJson<Meta>(PlayerPrefs.GetString(key, "")) ?? new Meta(); } catch (ArgumentException) { M = new Meta(); } // a broken save starts over
             if (M.lv == null || M.lv.Length != 16) Array.Resize(ref M.lv, 16);
-            M.open ??= new(); M.bless ??= ""; M.done ??= new(); M.slain = Mathf.Max(0, M.slain);
+            M.open ??= new(); M.bless ??= ""; M.done ??= new(); M.seen ??= new(); M.slain = Mathf.Max(0, M.slain);
             M.crowns = Mathf.Max(0, M.crowns);
             for (int i = 0; i < 16; i++) M.lv[i] = i < UPS.Length ? Mathf.Clamp(M.lv[i], 0, UPS[i].cost.Length) : 0;
             Items.Rebuild();

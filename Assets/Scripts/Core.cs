@@ -26,7 +26,7 @@ namespace Hell
         public static int SignFrame(RoomType t) => t > RoomType.Boss ? (int)t : ((int)t + 7) % 8;
     }
     /// G.modal values (null = playing).
-    public static class Modal { public const string Title = "title", Pick = "pick", Dice = "dice", Pause = "pause", Dead = "dead", Win = "win", Map = "map", Grow = "grow", Town = "town", Info = "info"; }
+    public static class Modal { public const string Title = "title", Pick = "pick", Dice = "dice", Pause = "pause", Dead = "dead", Win = "win", Map = "map", Grow = "grow", Town = "town", Info = "info", Talk = "talk"; }
     /// Art-bible palette (CONTRACT.md). Only for colours that are exactly these values.
     public static class Pal
     {
@@ -671,7 +671,7 @@ namespace Hell
             var go = new GameObject("Game"); DontDestroyOnLoad(go);
             var cg = new GameObject("Cam"); DontDestroyOnLoad(cg); var c = cg.AddComponent<Camera>();
             c.orthographic = true; c.orthographicSize = G.VH / 2f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.06f, .015f, .03f); c.allowMSAA = false; Cam.cam = c;
-            Draw.Init(); Look.Init(c); Items.Init(); Weapons.Init(); Player.Init(); Enemies.Init(); Bosses.Init(); Props.Init(); Events.Init(); Rooms.Init(); Hud.Init(); Hub.Init();
+            Draw.Init(); Look.Init(c); Items.Init(); Weapons.Init(); Player.Init(); Enemies.Init(); Bosses.Init(); Props.Init(); Events.Init(); Rooms.Init(); Hud.Init(); Hub.Init(); Story.Init();
             go.AddComponent<Game>(); Qa.Init(); Hub.Load(); // after Qa: the bot uses its own save key
         }
         void Update()
@@ -689,6 +689,7 @@ namespace Hell
         {
             if (Bosses.IntroTick()) { Rooms.FadeIn(); Fx.Tick(); Cam.Tick(); return; } // the world waits for a boss entrance
             G.time += G.DT;
+            Story.Tick();
             Player.Tick(); Weapons.Tick();
             G.Each(e =>
             {

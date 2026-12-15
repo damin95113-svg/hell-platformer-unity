@@ -1,0 +1,16 @@
+{
+  "states": {
+    "move": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "action": "fast hunched run cycle on two legs, long arms swinging low"
+    },
+    "atk": {
+      "frames": 3,
+      "fps": 8,
+      "loop": false,
+      "action": "pounce: 1 deep crouch coiled to spring, 2 leaping forward with both claws outstretched, 3 landing in a low crouch"
+    }
+  }
+}

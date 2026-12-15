@@ -449,7 +449,7 @@ namespace Hell
                             if (q.kind == "shop") { Art.Sprite("stall", 0, p, layer: 9); Rooms.Fire(p + new Vector2(46, 62), 5, .95f); Art.Light(p + new Vector2(-30, 50), 90, new Color(1, .8f, .55f, .5f)); Goods(q, p); }
                             else
                             {
-                                Art.Sprite("dtable", 0, p, layer: 9); // behind Orobas so the dealer stays readable
+                                Art.Sprite("dtable", 0, p, layer: 9); // behind Orobas so he stays readable
                                 var lamp = p + Vector2.up * 112;
                                 Art.Sprite("chandelier", Art.Anim("chandelier", 6, q.age), lamp, layer: 9);
                                 Rooms.Fire(lamp + Vector2.up * 30, 7, 1.35f);

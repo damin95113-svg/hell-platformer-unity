@@ -109,7 +109,7 @@ Asset table (sheet name: cell, frames; all horizontal strips):
 - Player (reference for the design, measured not pasted: `C:\Users\User\Documents\다민\sprites\protagonist_sheet.png`: a little witch-hat demon girl,
   pink/black split bob, round pink glasses, checker-lined poncho, tarot cards in hand, chunky boots). Body about 24 px tall in a 32x32 cell:
   `player_idle` 32x32 x4, `player_run` x6, `player_jump` x2 (rise, fall), `player_dash` x2, `player_hurt` x1, `player_dead` x4, `player_throw` x2 (arm flick, overlays idle/run timing)
-- NPC: `npc_broker` 32x40 x2 (hooded plain merchant, face hidden), `npc_orobas` 40x48 x2 (horse-headed demon dealer, honest and stiff)
+- NPC: `npc_broker` 32x40 x2 (hooded plain merchant, face hidden), `npc_orobas` 40x48 x2 (horse-headed demon gambler, honest and stiff)
 - Minions, each `<k>_move` x4 and `<k>_atk` x3 (wind-up, strike, recover), 24x24 unless noted: `imp` (pitchfork grunt), `bat` (flyer; design reference
   `C:\Users\User\Documents\다민\card-dungeon-unity\Assets\Resources\Pixel\bat_fly.png`), `archer` (bone bow), `hound` 32x24 (charger), `mage` (floating caster),
   `eye` (stationary turret eye on a stalk), `brute` 40x40 (big slow smasher), `slime` (blood slime, hops)

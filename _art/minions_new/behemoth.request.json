@@ -1,0 +1,16 @@
+{
+  "states": {
+    "move": {
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "action": "slow heavy stomping walk, huge body swaying, fists dragging low"
+    },
+    "atk": {
+      "frames": 3,
+      "fps": 8,
+      "loop": false,
+      "action": "two-fist slam: 1 both fists raised high overhead, 2 fists smashing the ground with debris flying, 3 rising back up from the crouch"
+    }
+  }
+}

@@ -27,9 +27,9 @@ public static class BuildTools
     public static void BuildWin()
     {
         MakeScene();
-        PlayerSettings.productName = "Hell Coup"; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080;
+        PlayerSettings.productName = "Sacramental Rush"; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080;
         PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = true;
-        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "Build/HellCoup.exe", target = BuildTarget.StandaloneWindows64 });
+        var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "Build/SacramentalRush.exe", target = BuildTarget.StandaloneWindows64 });
         Report(r);
     }
     const string WebFont = "Assets/Resources/Fonts/NotoSansKR-Regular.otf";
@@ -42,7 +42,7 @@ public static class BuildTools
         if (AssetDatabase.LoadAssetAtPath<Font>(WebFont) == null) { Debug.LogError("BUILD missing Korean web font " + WebFont); EditorApplication.Exit(1); return; }
         var args = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(args, "-webOut");
         string output = i >= 0 && i + 1 < args.Length ? args[i + 1] : "Build/Web";
-        PlayerSettings.productName = "Hell Coup"; PlayerSettings.defaultWebScreenWidth = 960; PlayerSettings.defaultWebScreenHeight = 540;
+        PlayerSettings.productName = "Sacramental Rush"; PlayerSettings.defaultWebScreenWidth = 960; PlayerSettings.defaultWebScreenHeight = 540;
         // plain local HTTP sends no Content-Encoding header, so ship the files uncompressed
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         Report(BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = output, target = BuildTarget.WebGL }));

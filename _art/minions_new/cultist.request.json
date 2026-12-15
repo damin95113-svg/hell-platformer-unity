@@ -1,0 +1,16 @@
+{
+  "states": {
+    "move": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "action": "slow gliding walk cycle, robe hem swaying, staff held upright"
+    },
+    "atk": {
+      "frames": 3,
+      "fps": 8,
+      "loop": false,
+      "action": "fire spell: 1 raising the staff high as the flame grows, 2 thrusting the staff down toward the ground, 3 lowering the staff back to rest"
+    }
+  }
+}

@@ -715,7 +715,7 @@ namespace Hell
             Furnace, Colonnade, Ziggurat, Undercroft, Foundry, Gallows
         };
         static readonly string[][] Calms = { Calm, Dais, Court, Crypt }, Arenas = { Arena, Pulpit, Stair };
-        static readonly string[] FloorNames = { "로비", "블랙잭 라운지", "금고", "하이롤러 룸", "펜트하우스", "타락천사의 옥좌" };
+        static readonly string[] FloorNames = { "잿빛 황무지", "무너진 성벽", "피의 성당", "장미창 회랑", "폭풍의 왕궁", "타락천사의 옥좌" };
         internal static string FloorTitle => $"{G.floor}층 · {FloorNames[G.floor - 1]}";
         public static bool Elite => NodeMap.Current?.Elite == true;
         static int mod, moonTick; // this fight's room modifier (NodeMap.ModName), 0 outside fights

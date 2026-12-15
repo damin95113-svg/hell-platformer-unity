@@ -1,0 +1,16 @@
+{
+  "states": {
+    "move": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "action": "heavy four-legged trot cycle, legs alternating, head low, mane bouncing"
+    },
+    "atk": {
+      "frames": 3,
+      "fps": 8,
+      "loop": false,
+      "action": "charge attack: 1 rearing back and pawing the ground, 2 lunging forward head-down with horns leading, 3 skidding to a stop recovering"
+    }
+  }
+}

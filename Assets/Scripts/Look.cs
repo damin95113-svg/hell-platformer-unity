@@ -3,7 +3,7 @@
 //   (sorting order SHADE: tiles, backdrops and props are shaded; fighters, shots and effects never are, so a fight stays readable).
 // - The camera's last pass (Shaders/Post): bloom, the grade of the floor's theme, vignette, the hurt edge, flashes, the iris between rooms.
 // - The air of a room: drifting embers, dust or ash, floor fog, shafts of light, contact shadows.
-// HellCoup.exe -nolook turns all of it off (the look before this file, for comparison stills).
+// SacramentalRush.exe -nolook turns all of it off (the look before this file, for comparison stills).
 using System;
 using UnityEngine;
 namespace Hell
