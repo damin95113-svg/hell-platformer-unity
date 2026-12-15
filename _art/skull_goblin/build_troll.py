@@ -1,6 +1,8 @@
-# Skull goblin phase 2 ("Meganar", the armoured troll): supplied drawings -> game strips at the drawings' own pixel grid, 1:1.
-# Every game pixel is one drawn pixel: the sheet's grid (pitch and phase found per frame) is read cell by cell and each cell
-# keeps its dominant colour, always one of the drawing's own pixels (no shrinking, no palette reduction, no colour correction).
+# Skull goblin phase 2 ("Meganar", the armoured troll): supplied drawings -> game strips on the drawings' pixel grid.
+# The drawn grid makes the standing troll about 120 pixels tall; the game wants it in an 80x80 cell, so each sheet is read on a
+# grid STAND times coarser (about 1.5 drawn pixels per game pixel), cell by cell: each cell keeps its dominant colour, always one
+# of the drawing's own pixels, and the black outline wins a cell it fills a third of, so lines stay unbroken.
+# (No palette reduction, no colour correction.)
 # src/evolve.png     6 frames: skull goblin -> green muscle -> armoured troll      -> goblin_evolve
 # src/troll_idle.png one still on grey paper, sparkle watermark bottom right       -> troll_idle
 # src/troll_walk.png 6 frames walk loop                                            -> troll_walk
@@ -15,12 +17,13 @@ from scipy import ndimage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import dominant, OUT, HERE
 
-# sheet: (file, frames, drawn pixel pitch per frame)
+STAND = 79  # the standing troll's height in game pixels (an 80x80 cell)
+# sheet: (file, frames, drawn pixel pitch per frame, the standing troll's height in drawn pixels)
 SHEETS = {
-    "goblin_evolve": ("evolve.png", 6, [14.2, 6.83, 6.83, 6.83, 6.83, 6.83]),
-    "troll_idle": ("troll_idle.png", 1, [16.0]),
-    "troll_walk": ("troll_walk.png", 6, [6.82] * 6),
-    "troll_atk": ("troll_atk.png", 6, [5.45] * 6),
+    "goblin_evolve": ("evolve.png", 6, [14.2, 6.83, 6.83, 6.83, 6.83, 6.83], 137),  # frame 0, the goblin, stays on its own grid
+    "troll_idle": ("troll_idle.png", 1, [16.0], 118),
+    "troll_walk": ("troll_walk.png", 6, [6.82] * 6, 121),
+    "troll_atk": ("troll_atk.png", 6, [5.45] * 6, 120),
 }
 INNER = .3  # the cell's colour is read from its middle, away from the upscaler's blurred edges
 
@@ -72,8 +75,12 @@ def grid(rgb, m, p, x0):
             fc, fd = int(round(c)), int(round(d))
             if fa < 0 or fc < 0 or fb > m.shape[0] or fd > m.shape[1]: continue
             if m[fa:fb, fc:fd].mean() < .5: continue
-            mi = m[ia:ib, ic:idd]
-            px = r[ia:ib, ic:idd][mi] if mi.any() else r[fa:fb, fc:fd][m[fa:fb, fc:fd]]
+            full = r[fa:fb, fc:fd][m[fa:fb, fc:fd]]
+            dark = full.max(1) < 60
+            if dark.mean() > .33: px = full[dark]  # the outline keeps its line
+            else:
+                mi = m[ia:ib, ic:idd]
+                px = r[ia:ib, ic:idd][mi] if mi.any() else full
             out[j - j0, k - k0, :3] = dominant(px.astype(np.int32)); out[j - j0, k - k0, 3] = 255
     # the frame's place in the slice, in grid cells, so frames line up as the artist placed them
     return out, (k0 + bx / p, j0 + by / p)
@@ -81,7 +88,9 @@ def grid(rgb, m, p, x0):
 
 def main():
     strips = {}
-    for name, (file, n, pitches) in SHEETS.items():
+    for name, (file, n, pitches, stand) in SHEETS.items():
+        k = stand / STAND
+        pitches = [p if (name == "goblin_evolve" and i == 0) else p * k for i, p in enumerate(pitches)]
         rgb, fg = mask(file)
         W = fg.shape[1]; frames = []
         for i in range(n):

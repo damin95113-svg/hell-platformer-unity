@@ -6,10 +6,10 @@
 // States: 0 move, 1 wind-up, 2 strike (phase 2: the leap), 3 recover, 4 evolving. f0 cooldown, f1 the strike has landed (2 = it hit).
 // Sheets (bottom-centre pivot; made by _art/skull_goblin/build.py and build_troll.py from the supplied drawings, colours as drawn):
 // phase 1 (40x40, facing LEFT): goblin_idle x1, goblin_run x6, goblin_slam x4 = claws up, swing down, impact, rise.
-// The troll sheets are the drawings' own pixels 1:1 (no shrinking), so the troll is about 120 px tall.
-// evolve (106x137, facing RIGHT): goblin_evolve x6 = goblin, green muscle, ... armoured troll.
-// phase 2 (facing RIGHT): troll_idle x1 (108x118), troll_walk x6 (106x121; played last to first, one frame per STEP px walked),
-// troll_atk x6 (126x178) = crouch, leap, fists up, dive, impact, stand.
+// The troll stands 79 px tall (an 80x80 cell), read on the drawings' grid at about 1.5 drawn pixels per game pixel.
+// evolve (64x79, facing RIGHT): goblin_evolve x6 = goblin, green muscle, ... armoured troll.
+// phase 2 (facing RIGHT): troll_idle x1 (74x80), troll_walk x6 (72x80; played last to first, one frame per STEP px walked),
+// troll_atk x6 (86x118, the leap frames are taller) = crouch, leap, fists up, dive, impact, stand.
 using UnityEngine;
 namespace Hell
 {
@@ -22,9 +22,9 @@ namespace Hell
         // evolution: at EVOLVE_AT of max hp; EVOLVE_FRAME s per frame, the last held to EVOLVE_TIME
         internal const float EVOLVE_AT = .5f, EVOLVE_FRAME = .22f, EVOLVE_TIME = 1.7f;
         // phase 2: walk speed, crouch, leap (up speed, longest throw), landing slam box, rest after
-        internal const float WALK = 60, CROUCH = .55f, LEAP_UP = 400, LEAP_MAX = 300, LEAP_RANGE = 240, SLAM_W = 58, SLAM_H = 40, LAND_REST = .8f;
+        internal const float WALK = 60, CROUCH = .55f, LEAP_UP = 400, LEAP_MAX = 300, LEAP_RANGE = 240, SLAM_W = 46, SLAM_H = 32, LAND_REST = .8f;
         internal const int SLAM_DMG = 3; // in half souls: one and a half souls
-        const float STEP = 12, BIG_W = 44, BIG_H = 100; // STEP: px walked per walk frame, the planted foot's travel in the drawings
+        const float STEP = 8, BIG_W = 32, BIG_H = 66; // STEP: px walked per walk frame, the planted foot's travel in the drawings
         static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.52f, .47f, .46f), SMOKE_DARK = new(.3f, .26f, .27f);
 
         class Pose { public string sheet = "goblin_idle", old; public int frame, oldFrame; public float blend, squash = 1, walked; public bool big; }
@@ -209,7 +209,7 @@ namespace Hell
             if (p.blend > 0 && p.old != null && e.flash <= 0)
                 Draw.Sprite(p.old, p.oldFrame, e.b.p, Flip(p.old, e.face), 21, Color.white.A(seen * p.blend / BLEND * .7f), 0, sx, false, sy);
             if (e.state == 1) Enemies.DrawWindupMark(e, e.st / (p.big ? CROUCH : WIND));
-            Enemies.DrawEliteBar(e, e.b.p.y + (p.big ? 126 : 46), p.big ? 60 : 30);
+            Enemies.DrawEliteBar(e, e.b.p.y + (p.big ? 86 : 46), p.big ? 46 : 30);
         }
     }
 }

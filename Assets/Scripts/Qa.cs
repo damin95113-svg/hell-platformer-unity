@@ -894,7 +894,7 @@ namespace Hell
             last = ""; path = ""; n = 0;
             for (int i = 0; i < 160 && e.state == 4; i++) { string now = SkullGoblin.Frame(e); if (now != last) { path += now.Replace("goblin_evolve", "") + " "; Shot("evolve" + n++.ToString("00")); last = now; } yield return null; }
             CheckMelee(path.Trim() == "0 1 2 3 4 5", "the evolution plays its six frames: " + path);
-            CheckMelee(SkullGoblin.Big(e) && e.b.w > 40 && e.b.h > 90, $"phase 2 has the troll's body ({e.b.w}x{e.b.h})");
+            CheckMelee(SkullGoblin.Big(e) && e.b.w > 28 && e.b.h > 60, $"phase 2 has the troll's body ({e.b.w}x{e.b.h})");
             // phase 2: walks, then crouches, leaps at the player and slams down with smoke
             Stand(new Vector2(e.b.p.x + 170, y)); e.f[0] = 99; yield return Wait(.3f);
             float wx = e.b.p.x; for (int i = 0; i < 40; i++) { if (i % 6 == 0) Shot("walk" + (i / 6).ToString("00")); yield return null; }
