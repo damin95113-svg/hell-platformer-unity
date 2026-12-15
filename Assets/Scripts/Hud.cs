@@ -27,9 +27,10 @@ namespace Hell
             atlas = LoadAtlas("tarot_atlas_1x");
             cursedAtlas = LoadAtlas("tarot_atlas_cursed_1x");
             Array.Fill(setSeen, -1);
-            G.OnNewRun += () => { Array.Fill(setSeen, -1); spare = dashWas = readyWas = false; boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; goldEarned = 0; healAt = goldAt = actAt = momAt = -9; actWas = 0; };
+            G.OnNewRun += () => { Array.Fill(setSeen, -1); spare = dashWas = readyWas = featherUp = wardSpent = goldSpent = false; featherT = 4; invWas = 0; timeWas = 0; boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; goldEarned = 0; healAt = goldAt = actAt = momAt = -9; actWas = 0; };
             G.OnPlayerHurt += () => hurtAt = Now;
             G.OnKill += _ => momAt = G.time;
+            G.OnRoomEnter += () => wardSpent = goldSpent = false;
             G.OnRoomClear += () => { if (G.room?.type == RoomType.Fight) Banner("정화 완료", "출구가 열렸다"); };
         }
 
@@ -42,6 +43,16 @@ namespace Hell
         static float healAt = -9, goldAt = -9, actAt = -9, momAt = -9, bossHitAt = -9, bossHp, actWas;
         static void Track()
         {
+            // shortcut: mirrors Weapons' private guard / wardUsed / goldUsed: only Absorb gives .6 s of grace without losing hp (parry .5, active .4); public getters would make it exact
+            float dt = Mathf.Max(0, G.time - timeWas); timeWas = G.time;
+            if (!featherUp && Items.HasHell("featherguard") && (featherT -= dt) <= 0) featherUp = true;
+            if (G.P.inv > invWas && G.P.inv > .5f && G.P.inv <= .6f && hpSeen >= 0 && G.P.hp >= hpSeen)
+            {   // the same order Absorb tries them in
+                if (featherUp && Items.HasHell("featherguard")) { featherUp = false; featherT = 4; }
+                else if (!wardSpent && Items.HasHell("ward")) wardSpent = true;
+                else goldSpent = true;
+            }
+            invWas = G.P.inv;
             if (hpSeen >= 0 && G.P.hp > hpSeen) healAt = Now;
             if (goldSeen >= 0 && G.P.blood > goldSeen)
             {
@@ -66,7 +77,8 @@ namespace Hell
             dashWas = G.P.dashing; readyWas = ready;
         }
         static readonly int[] setSeen = new int[Items.TAGS.Length];
-        static bool spare, dashWas, readyWas;
+        static bool spare, dashWas, readyWas, featherUp, wardSpent, goldSpent;
+        static float featherT = 4, invWas, timeWas;
         static int Charges => (Player.DashCd01 >= 1 ? 1 : 0) + (spare ? 1 : 0);
 
         // ---------- hell item tags: colour, "불꽃 2/3", the orb an item without its icon shows
@@ -333,7 +345,7 @@ namespace Hell
             if (o.kind == "tarot" && Face(r, o.id, o.reversed)) return;
             string t = TagOf(o);
             if (t != "") { Orb(r, TagCol(t), t.Substring(0, 1)); return; }
-            if (o.kind == "hell" && !string.IsNullOrEmpty(o.name)) { Orb(r, Items.GradeCol(o.grade), o.name.Substring(o.name.IndexOf(' ') + 1, 1)); return; } // untagged: the grade's colour, the name's first letter
+            if (o.kind == "hell" && o.grade > 0 && !string.IsNullOrEmpty(o.name)) { Orb(r, Items.GradeCol(o.grade), o.name.Substring(o.name.IndexOf(' ') + 1, 1)); return; } // untagged: the grade's colour, the name's first letter
             Panel(r, Gold);
             if (!string.IsNullOrEmpty(o.name)) Label(r, o.name.Substring(0, 1), 12, White);
         }
@@ -434,16 +446,17 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
 
         static readonly string[] GUARDS = { "featherguard", "ward", "goldarmor", "twinshadow" };
         /// The owned guards beside the souls; returns the x after them.
-        /// shortcut: the feather's layer, the ward's and the armour's use this room are private to Weapons, so only "owned" (and the armour's 15 gold) shows; public getters there would light them exactly
         static float Guards(float x)
         {
             foreach (string id in GUARDS)
             {
                 if (!Items.HasHell(id)) continue;
                 var o = Items.Info("hell", id); Rect r = new Rect(x, 15, 22, 22);
-                bool twin = id == "twinshadow", off = twin ? Charges == 0 : id == "goldarmor" && G.P.blood < 15;
+                bool twin = id == "twinshadow";
+                float off = id switch { "featherguard" => featherUp ? 0 : Mathf.Clamp01(featherT / 4), "ward" => wardSpent ? 1 : 0, "goldarmor" => goldSpent || G.P.blood < 15 ? 1 : 0, _ => Charges == 0 ? 1 : 0 }; // 1 = spent; the feather fills back from the bottom
                 Slot(r, o, 1, false);
-                if (off) Ui.Box(r, new Color(0, 0, 0, .6f));
+                if (off > 0) Ui.Box(new Rect(r.x, r.y, r.width, r.height * off), new Color(0, 0, 0, .6f));
+                else if (!twin) Ui.Outline(r, Gold.A(.5f + .3f * Mathf.Sin(Now * 4))); // ready: a soft gold rim
                 if (twin) Label(new Rect(r.x, r.y + 8, r.width - 1, 16), Charges.ToString(), 11, Charges > 0 ? White : Color.gray, TextAnchor.LowerRight);
                 if (Ui.Hover(r)) tooltip = o;
                 x += 25;
@@ -738,7 +751,7 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             gridH -= setH;
             var sections = new (string title, string kind, List<string> ids)[] { ("타로", "tarot", Items.tarots), ("지옥 아이템", "hell", Items.hells), ("네거티브", "curse", Items.curses) };
             float size = 36;
-            for (; size > 22; size -= 2) if (GridHeight(size) <= gridH) break;
+            for (; size > 18; size -= 2) if (GridHeight(size) <= gridH) break;
             float gy = gridTop;
             foreach (var sec in sections)
             {
@@ -850,7 +863,7 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             Label(Ui.Mid(383, w, 47), "아무 키나 눌러 시작", 23, White.A(blink));
             Panel(Ui.Mid(463, Mathf.Min(730, Ui.W - 16), 55), Gold);
             Label(Ui.Mid(464, Mathf.Min(712, Ui.W - 28), 53),
-                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · E 상호작용 · Tab 인벤토리", 15, White);
+                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · E 상호작용 · Tab 인벤토리\n공중에서 아래+F(휠 클릭) 내려찍기 · 대시 중 점프로 대시 점프 · 적 탄을 대시로 뚫으면 완벽 회피", 13, White);
             if (Ui.Click(Ui.Hover(Ui.Full), true)) NewRun();
         }
 
