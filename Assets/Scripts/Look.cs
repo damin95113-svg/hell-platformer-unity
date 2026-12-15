@@ -13,17 +13,19 @@ namespace Hell
         public static bool on = true;
         public const int SHADE = 15; // sorting order of the shade quad: under it is scenery, over it the fight
 
-        // kind of air: 0 embers rise, 1 dust hangs, 2 ash falls
-        class Mood { public Color amb, shadow, high, lift, air, shaft, haze; public float sat = 1.12f, vig = .42f, bloom = .85f; public int kind; }
+        // kind of air: 0 embers rise, 1 dust hangs, 2 ash falls. wx = the weather in front of the room: -1 none, 0 ash fall, 1 incense smoke, 2 ember rain (in `fall`)
+        class Mood { public Color amb, shadow, high, lift, air, shaft, haze, fall; public float sat = 1.12f, vig = .42f, bloom = .85f; public int kind, wx = -1; }
         static readonly Mood[] MOODS =
         {
             // 1 ash wasteland under the eclipse: cold violet dusk, so every fire reads warm
-            new() { amb = new(.56f, .50f, .64f), shadow = new(.90f, .82f, 1.10f), high = new(1.12f, 1.0f, .84f), lift = new(.034f, .006f, .026f), air = new(1, .52f, .18f), shaft = new(1, .6f, .3f, 0), haze = new(.66f, .26f, .13f, .3f), kind = 0 },
+            new() { amb = new(.56f, .50f, .64f), shadow = new(.90f, .82f, 1.10f), high = new(1.12f, 1.0f, .84f), lift = new(.034f, .006f, .026f), air = new(1, .52f, .18f), shaft = new(1, .6f, .3f, 0), haze = new(.66f, .26f, .13f, .3f), kind = 0, wx = 0, fall = new(.74f, .68f, .7f, .3f) },
             // 2 the cathedral: dark nave, candle gold, light falling from the rose window
-            new() { amb = new(.48f, .44f, .58f), shadow = new(.86f, .84f, 1.12f), high = new(1.14f, 1.02f, .82f), lift = new(.026f, .008f, .032f), air = new(1, .84f, .52f), shaft = new(1, .84f, .58f, .13f), haze = new(.44f, .34f, .3f, .26f), kind = 1 },
+            new() { amb = new(.48f, .44f, .58f), shadow = new(.86f, .84f, 1.12f), high = new(1.14f, 1.02f, .82f), lift = new(.026f, .008f, .032f), air = new(1, .84f, .52f), shaft = new(1, .84f, .58f, .13f), haze = new(.44f, .34f, .3f, .26f), kind = 1, wx = 1, fall = new(.9f, .76f, .6f, .07f) },
             // 3 the storm over the palace: violet, with a cold light from above
-            new() { amb = new(.52f, .47f, .70f), shadow = new(.90f, .80f, 1.16f), high = new(1.04f, 1.0f, 1.06f), lift = new(.022f, .002f, .044f), air = new(.82f, .72f, 1), shaft = new(.72f, .66f, 1, .08f), haze = new(.38f, .31f, .56f, .3f), kind = 2 },
+            new() { amb = new(.52f, .47f, .70f), shadow = new(.90f, .80f, 1.16f), high = new(1.04f, 1.0f, 1.06f), lift = new(.022f, .002f, .044f), air = new(.82f, .72f, 1), shaft = new(.72f, .66f, 1, .08f), haze = new(.38f, .31f, .56f, .3f), kind = 2, wx = 2, fall = new(1, .5f, .22f, .26f) },
         };
+        // home, the throne room: warm gold and rose instead of the palace's storm, an open vignette, still air, no weather
+        static readonly Mood HUB = new() { amb = new(.72f, .6f, .54f), shadow = new(.92f, .84f, 1.02f), high = new(1.14f, 1.04f, .88f), lift = new(.03f, .012f, .016f), air = new(1, .82f, .5f), shaft = new(1, .8f, .5f, .14f), haze = new(.5f, .3f, .22f, .2f), sat = 1.06f, vig = .3f, bloom = .95f, kind = 1 };
         // what a room is for tints its light (order of RoomType)
         static readonly Color[] ROOM =
         {
@@ -32,7 +34,7 @@ namespace Hell
         };
 
         static Material post, shade; static Camera eye, lamp; static RenderTexture buffer; static RenderTextureFormat hdr;
-        static Color amb, shadow, high, lift, air, shaft, haze; static float sat, vig, bloom, low; static int kind; static bool fresh = true;
+        static Color amb, shadow, high, lift, air, shaft, haze, fall; static float sat, vig, bloom, low, enter, clear; static int kind, wx = -1; static bool fresh = true;
         static float flashT, flashMax, hurt, iris = 9, time; static Color flashCol; static Vector2 irisAt = new(.5f, .5f);
 
         public static void Init(Camera c)
@@ -49,8 +51,8 @@ namespace Hell
             BuildFog(); BuildShaft(); BuildHaze();
             G.OnPlayerHurt += () => hurt = 1;
             G.OnKill += e => { if (e.boss) Flash(new Color(1, .96f, .86f, .8f), .6f); };
-            G.OnRoomClear += () => Flash(Pal.Gold.A(.28f), .4f);
-            G.OnRoomEnter += () => { fresh = true; seeded = false; };
+            G.OnRoomClear += () => { clear = 1; Flash(Pal.Gold.A(.14f), .3f); }; // the bloom pulse carries most of it
+            G.OnRoomEnter += () => { fresh = true; seeded = false; enter = 1; };
         }
 
         /// The whole screen turns to c (its alpha = how much) and clears in `life` seconds.
@@ -62,7 +64,7 @@ namespace Hell
             if (eye && G.room != null) { var v = eye.WorldToViewportPoint(G.PC); irisAt = new Vector2(v.x, v.y); }
         }
 
-        static Mood Now => MOODS[Mathf.Clamp(Rooms.Theme, 1, MOODS.Length) - 1];
+        static Mood Now => Hub.on ? HUB : MOODS[Mathf.Clamp(Rooms.Theme, 1, MOODS.Length) - 1];
 
         /// Once a frame, room or not: timers and the mood easing toward what the room asks for. dt = real seconds.
         public static void Frame(float dt)
@@ -71,17 +73,17 @@ namespace Hell
             time += dt;
             flashT = Mathf.Max(0, flashT - dt); if (flashT == 0) flashCol.a = 0;
             hurt = Mathf.Max(0, hurt - dt * 2.2f);
+            enter = Mathf.Max(0, enter - dt / .6f); clear = Mathf.Max(0, clear - dt / .9f);
             if (G.room == null) return;
             // one soul or less: the screen's edge beats like a heart (no aberration, so the fight stays sharp)
             low = !G.P.dead && !Hub.on && G.P.hp <= 2 ? .14f + .32f * Mathf.Pow(Mathf.Abs(Mathf.Sin(time * 3.4f)), 8) : 0;
             var m = Now; bool boss = G.room.type == RoomType.Boss; Color tint = ROOM[(int)G.room.type];
-            if (Hub.on) tint = new Color(1.3f, 1.2f, 1.12f); // home is the brightest room in hell
             float k = fresh ? 1 : 1 - Mathf.Exp(-4 * dt); fresh = false;
             amb = Color.Lerp(amb, m.amb * tint, k); shadow = Color.Lerp(shadow, boss ? m.shadow * new Color(1.12f, .86f, .86f) : m.shadow, k); high = Color.Lerp(high, m.high, k);
             lift = Color.Lerp(lift, boss ? m.lift + new Color(.022f, 0, 0, 0) : m.lift, k); // a boss's room sinks into blood-dark shadow
-            air = Color.Lerp(air, m.air, k); shaft = Color.Lerp(shaft, m.shaft, k); haze = Color.Lerp(haze, m.haze, k);
+            air = Color.Lerp(air, m.air, k); fall = Color.Lerp(fall, m.fall, k); shaft = Color.Lerp(shaft, m.shaft, k); haze = Color.Lerp(haze, m.haze, k);
             sat = Mathf.Lerp(sat, G.P.dead ? .35f : m.sat, k); vig = Mathf.Lerp(vig, boss ? m.vig + .12f : m.vig, k); bloom = Mathf.Lerp(bloom, m.bloom, k);
-            kind = m.kind;
+            kind = m.kind; wx = m.wx;
         }
 
         /// After the camera has moved: aim the light camera with it and lay the shade quad over its view.
@@ -96,7 +98,7 @@ namespace Hell
                 lamp.targetTexture = buffer; shade.SetTexture("_HellLight", buffer);
             }
             float hh = eye.orthographicSize, hw = hh * eye.aspect; Vector2 p = eye.transform.position;
-            lamp.orthographicSize = hh; lamp.aspect = eye.aspect; lamp.backgroundColor = new Color(amb.r, amb.g, amb.b, 1);
+            lamp.orthographicSize = hh; lamp.aspect = eye.aspect; lamp.backgroundColor = (amb * ((1 - .6f * enter * enter) * (1 + .4f * clear * clear))).A(1); // the room comes up out of the dark; a won room swells with light
             shade.SetFloat("_Steps", 22);
             Draw.Quad(Draw.Px, new Vector2(p.x - hw, p.y - hh), new Vector2(2 * hw, 2 * hh), SHADE, Color.white).sharedMaterial = shade;
         }
@@ -111,12 +113,13 @@ namespace Hell
             Graphics.Blit(b1, b2); Blur(b2);
             Graphics.Blit(b2, b3); Blur(b3);
             post.SetTexture("_B1", b1); post.SetTexture("_B2", b2); post.SetTexture("_B3", b3);
-            post.SetFloat("_Bloom", bloom); post.SetFloat("_Sat", sat); post.SetFloat("_Vig", vig);
+            post.SetFloat("_Bloom", bloom * (1 + 1.3f * clear * clear)); post.SetFloat("_Sat", sat); post.SetFloat("_Vig", vig);
             post.SetColor("_Shadow", shadow); post.SetColor("_High", high); post.SetColor("_Lift", lift);
             post.SetFloat("_Hurt", Mathf.Max(hurt * hurt, low)); post.SetFloat("_Aberr", .012f * hurt * hurt);
             post.SetColor("_Flash", flashCol.A(flashMax > 0 ? flashCol.a * Ease.In(flashT / flashMax) : 0));
             post.SetVector("_Iris", new Vector4(irisAt.x, irisAt.y, G.room == null ? 9 : iris, (float)src.width / src.height));
             post.SetFloat("_Px", eye.orthographicSize * 2);
+            post.SetVector("_Grain", new Vector4(.035f, Mathf.Repeat(Mathf.Floor(time * 12) * .6180339f, 1))); // a new grain 12 times a second, not every frame
             Graphics.Blit(src, dst, post, 2);
             RenderTexture.ReleaseTemporary(b1); RenderTexture.ReleaseTemporary(b2); RenderTexture.ReleaseTemporary(b3);
         }
@@ -130,7 +133,7 @@ namespace Hell
 
         // ---------- the air of a room ----------
         struct Mote { public Vector2 p, v; public float d, ph; public int size; }
-        static readonly Mote[] motes = new Mote[64]; static bool seeded; static int seededKind = -1;
+        static readonly Mote[] motes = new Mote[64], flakes = new Mote[40]; static bool seeded; static int seededKind = -1;
         static Sprite fog, beam, mist; static float floorY; static Room floorOf;
         const int FOG_W = 256, FOG_H = 56;
         const float LANE = 190, FAR = .5f, SLANT = .445f; // shafts: one every LANE px on a plane sliding at FAR of the camera's speed; tan 24 deg
@@ -145,7 +148,13 @@ namespace Hell
                 m.v = kind switch { 0 => new Vector2(R(-5, 9), R(7, 24)), 1 => new Vector2(R(-4, 4), R(-3, 3)), _ => new Vector2(R(-16, -5), R(-22, -8)) };
                 motes[i] = m;
             }
-            seeded = true; seededKind = kind;
+            for (int i = 0; i < flakes.Length; i++)
+            {
+                var f = new Mote { p = c + new Vector2(R(-hw, hw), R(-hh, hh)), d = R(1.05f, 1.35f), ph = R(0, 6.28f), size = R(0, 1) < .3f ? 2 : 1 };
+                f.v = wx switch { 0 => new Vector2(R(-14, -6), R(-26, -14)), _ => new Vector2(R(-24, -14), R(-130, -85)) };
+                flakes[i] = f;
+            }
+            seeded = true; seededKind = kind * 8 + wx;
         }
 
         /// Called every frame between Rooms.Draw and the props: the room's air, the player's own lamp, the shadows under feet.
@@ -153,15 +162,13 @@ namespace Hell
         {
             if (!on || G.room == null) return;
             var c = Cam.View; float hh = G.VH / 2f + 8, hw = Mathf.Max(G.VW / 2f, Cam.cam.aspect * G.VH / 2f) + 8;
-            if (!seeded || seededKind != kind) Reseed(c, hw, hh);
+            if (!seeded || seededKind != kind * 8 + wx) Reseed(c, hw, hh);
 
             // motes: wrapped around the view; d < 1 hangs back with the scenery, d > 1 slides past in front
             for (int i = 0; i < motes.Length; i++)
             {
                 var m = motes[i]; m.ph += dt;
-                m.p += (m.v + new Vector2(Mathf.Sin(m.ph * 1.7f) * 6, kind == 1 ? Mathf.Cos(m.ph * 1.1f) * 3 : 0)) * dt;
-                Vector2 at = m.p + c * (1 - m.d), rel = at - (c - new Vector2(hw, hh));
-                var wrapped = new Vector2(Mathf.Repeat(rel.x, 2 * hw), Mathf.Repeat(rel.y, 2 * hh)); m.p += wrapped - rel; at += wrapped - rel;
+                var at = Wrap(ref m, (m.v + new Vector2(Mathf.Sin(m.ph * 1.7f) * 6, kind == 1 ? Mathf.Cos(m.ph * 1.1f) * 3 : 0)) * dt, c, new Vector2(hw, hh));
                 motes[i] = m;
                 float tw = .55f + .45f * Mathf.Sin(m.ph * (kind == 0 ? 5 : 2) + i);
                 Color col = kind == 0 ? Color.Lerp(air, Pal.Gold, tw * .6f) : air;
@@ -173,6 +180,25 @@ namespace Hell
                 Draw.Quad(Draw.Px, px, new Vector2(m.size, m.size), near ? 58 : 17, col.A(a), add: true);
                 if (kind == 0 && m.size == 2) Draw.Glow(px + Vector2.one, 7, col.A(.11f * tw), near ? 57 : 16); // hot embers glow
             }
+
+            // weather: over the room (layer 18) but under the enemies (20), the player (30) and every shot (39-40), so it never hides a bullet
+            if (wx == 1) // incense hanging in the nave: two bands tiled across the view, drifting against each other
+                for (int band = 0; band < 2; band++)
+                {
+                    float off = Mathf.Repeat(time * (band == 0 ? 7 : -4) - c.x * (band == 0 ? .1f : .16f), FOG_W), y = Mathf.Round(c.y - 30 + band * 75 + 6 * Mathf.Sin(time * .3f + band * 2));
+                    for (float x = Mathf.Floor((c.x - hw - off) / FOG_W) * FOG_W + off; x < c.x + hw; x += FOG_W)
+                        Draw.Quad(fog, new Vector2(Mathf.Round(x), y), new Vector2(1, .8f), 18, fall.A(fall.a * (band == 0 ? 1 : .7f)), add: true);
+                }
+            else if (wx >= 0)
+                for (int i = 0, n = wx == 0 ? 40 : 28; i < n; i++)
+                {
+                    var f = flakes[i]; f.ph += dt;
+                    var at = Wrap(ref f, (f.v + new Vector2(wx == 0 ? Mathf.Sin(f.ph * 2.3f + i) * 10 : 0, 0)) * dt, c, new Vector2(hw, hh));
+                    flakes[i] = f;
+                    Vector2 px = new(Mathf.Round(at.x), Mathf.Round(at.y));
+                    if (wx == 0) Draw.Quad(Draw.Px, px, new Vector2(f.size, 1), 18, fall.A(fall.a * (.6f + .4f * Mathf.Sin(f.ph * 3 + i)))); // ash tumbling down
+                    else Draw.Quad(Draw.Px, px, new Vector2(1, f.size + 2), 18, fall.A(fall.a * (.6f + .4f * Mathf.Sin(f.ph * 9 + i))), add: true); // streaks, not dots: never mistaken for a shot
+                }
 
             // depth haze over the backdrop plate (layer -100), under the tiles: pushes the far art back so the room reads first
             Draw.Quad(mist, c - new Vector2(hw, hh), new Vector2(2 * hw, 2 * hh / 64), -90, haze);
@@ -202,12 +228,22 @@ namespace Hell
                 }
             }
 
+            if (enter > 0) Draw.Light(G.room.spawn + Vector2.up * 24, 70 + 240 * (1 - enter), Pal.Gold.A(.8f * enter)); // the reveal spreads from the door you came in by
+            if (clear > 0) Draw.Light(G.PC, 120 + 300 * (1 - clear), Pal.Gold.A(.6f * clear));
             if (!G.P.dead)
             {
                 Draw.Light(G.PC, 92, new Color(1, .92f, .86f, .36f));
                 Shadow(G.P.b);
             }
             foreach (var e in G.enemies) if (!e.dead) Shadow(e.b);
+        }
+
+        // moves m by `by` and wraps it around the view (half = half its size); returns where it draws: d < 1 hangs back, d > 1 slides past in front
+        static Vector2 Wrap(ref Mote m, Vector2 by, Vector2 c, Vector2 half)
+        {
+            m.p += by;
+            Vector2 at = m.p + c * (1 - m.d), rel = at - (c - half);
+            var w = new Vector2(Mathf.Repeat(rel.x, 2 * half.x), Mathf.Repeat(rel.y, 2 * half.y)) - rel; m.p += w; return at + w;
         }
 
         // a dark oval on the floor under a body, fading as it rises

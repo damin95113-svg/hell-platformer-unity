@@ -85,7 +85,7 @@ namespace Hell
             float height = G.VH;
             Vector2 framing = theme == 1 ? new Vector2(11, -10) : Vector2.down * 4;
             Vector2 center = camera - Shift(FarTravel) + framing, size = new(width + 2 * (FarTravel + 23), height + 66);
-            Draw.Bitmap(Plates[palette], center, size, -100, Color.white);
+            Draw.Bitmap(Plates[palette], center, size, -100, Hub.on ? new Color(1, .9f, .8f) : Color.white); // home: the palace plate in warm lamplight, not the storm
             Life(theme, center, size);
             return true;
         }
@@ -111,8 +111,9 @@ namespace Hell
                     Draw.Glow(At(428, 136), 12 * k, new Color(1, .45f, .18f, .28f * Flick(5)), -99);
                     break;
                 case 3: // embers in the hanging censers; now and then lightning behind the throne's stair (not at home)
-                    Draw.Glow(At(80, 138), 12 * k, new Color(.85f, .6f, 1, .22f * Flick(6)), -99);
-                    Draw.Glow(At(428, 138), 12 * k, new Color(.85f, .6f, 1, .22f * Flick(7)), -99);
+                    Color censer = Hub.on ? new Color(1, .62f, .28f) : new Color(.85f, .6f, 1); // home's censers burn gold, the storm's violet
+                    Draw.Glow(At(80, 138), 12 * k, censer.A(.22f * Flick(6)), -99);
+                    Draw.Glow(At(428, 138), 12 * k, censer.A(.22f * Flick(7)), -99);
                     if (Hub.on) break;
                     const float EVERY = 6.5f;
                     float slot = Mathf.Floor(t / EVERY), s = t - slot * EVERY - 3 * Mathf.Repeat(Mathf.Sin(slot * 12.9898f) * 43758.55f, 1);
