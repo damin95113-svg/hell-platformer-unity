@@ -14,7 +14,7 @@ FLOORS = "7,8,9,12,13,14,15,16,17,19,22,23,24"
 UNITY = os.environ.get("UNITY", r"C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe")
 BAD = re.compile(r"QA melee FAIL|TIMEOUT|Exception|error CS\d+|^Error|\bERROR\b|BUILD missing", re.M)
 HERE = os.path.dirname(os.path.abspath(__file__))
-PREFS = r"Software\DefaultCompany\Hell Coup"  # the player keeps its window size here; -screen-* flags would overwrite the user's own setting
+PREFS = None  # set from ProjectSettings in main(); the player keeps its window size here; -screen-* flags would overwrite the user's own setting
 results = []  # (name, status PASS/FAIL/SKIP, detail)
 
 
@@ -86,16 +86,21 @@ def main():
     if r.returncode: sys.exit("worktree failed: " + r.stderr)
     print(f"ref {a.ref} = {sha}, build checkout {ci}, output {out}", flush=True)
 
-    exe = os.path.join(ci, "Build", "HellCoup.exe"); web = os.path.join(out, "web")
+    global PREFS
+    ps = open(os.path.join(ci, "ProjectSettings", "ProjectSettings.asset"), encoding="utf-8").read()
+    PREFS = "Software\\" + re.search(r"companyName: (.*)", ps)[1].strip() + "\\" + re.search(r"productName: (.*)", ps)[1].strip()
+    build_dir = os.path.join(ci, "Build"); web = os.path.join(out, "web")
+    find_exe = lambda: next((os.path.join(build_dir, f) for f in (os.listdir(build_dir) if os.path.isdir(build_dir) else []) if f.endswith(".exe") and f != "UnityCrashHandler64.exe"), "")
     if "win" not in a.skip:
-        if os.path.exists(exe): os.remove(exe)  # a stale exe must not pass for a fresh build
+        shutil.rmtree(build_dir, ignore_errors=True)  # a stale exe must not pass for a fresh build; the exe name follows the product name
         build("win", ci, out, "BuildTools.BuildWin", "-buildTarget", "Win64")  # explicit: the checkout may still be on WebGL from the last run
     if "web" not in a.skip:
         shutil.rmtree(web, ignore_errors=True)
         build("web", ci, out, "BuildTools.BuildWeb", "-buildTarget", "WebGL", "-webOut", web)
 
+    exe = find_exe()
     if "qa" not in a.skip:
-        if not os.path.exists(exe): results.append(("qa", "SKIP", "no Windows build"))
+        if not exe: results.append(("qa", "SKIP", "no Windows build"))
         else:
             prefs = screen_prefs()
             for n in a.floors.split(","):
