@@ -82,7 +82,7 @@ namespace Hell
                     < 69 => RoomType.Dice, < 77 => RoomType.Altar, < 85 => RoomType.Shop,
                     < 90 => RoomType.Heal, _ => RoomType.Event };
                 if (type == RoomType.Event && node.Row == 8) continue; // right after the fixed one
-                // no three fights in a row on any route
+                // a rolled room never opens a run of three fights (fixed rows can still make one)
                 if (type == RoomType.Fight && node.Links.TrueForAll(a => a.Type == RoomType.Fight && a.Links.TrueForAll(b => b.Type == RoomType.Fight))) continue;
                 if (type == RoomType.Fight || !node.Links.Exists(next => next.Type == type)) return type;
             }
