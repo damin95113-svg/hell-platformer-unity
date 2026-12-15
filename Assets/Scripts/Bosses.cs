@@ -60,8 +60,8 @@ namespace Hell
             new() { id = "belial", name = "가짜 왕 벨리알", sub = "불 전차의 지옥 왕", hpMul = .6f, rest = 2.2f, tele = .9f, speed = 30,
                 pats = new Pat[] { (e, s) => Charge(e, s, 160, false, true), (e, s) => Fan(e, s, 5, 60, 80), (e, s) => Rain(e, s, 90) },
                 combo = (e, s) => Both(Charge(e, s, 170, false, true), Fan(e, s, 3, 40, 80)) },
-            // final 2: x3 HP, hardest
-            new() { id = "angel", name = "타락천사", fly = true, hpMul = 3, rest = .9f, tele = .7f,
+            // final 2: hardest; x2 HP (provisional, was x3 on the old curve)
+            new() { id = "angel", name = "타락천사", fly = true, hpMul = 2, rest = .9f, tele = .7f,
                 pats = new Pat[] { (e, s) => Pillars(e, s, 4), (e, s) => Fan(e, s, 7, 70, 150, 2, true), (e, s) => DashSlash(e, s) },
                 combo = (e, s) => G.Chance(.5f) ? Both(Pillars(e, s, 5), Fan(e, s, 9, 90, 130)) : Both(DashSlash(e, s), Pillars(e, s, 3)) },
         };
@@ -69,7 +69,9 @@ namespace Hell
         // ---------- state ----------
         static readonly string[] SOL = { "bael", "paimon", "asmodeus", "astaroth", "amon", "stolas", "barbatos", "gremory" };
         static readonly List<string> pool = new(SOL);
-        static readonly float[] BOSS_MUL = { 1, 5, 10, 15, 20 };
+        // provisional: was {1,5,10,15,20} with floor 5 x2 (about 39 s on floor 1, 106 s+ on floor 2). Aimed at about 60-75 s a boss
+        // for a player whose damage grows about like the minion HP curve (Enemies.HpScale); retune after playtests. Index 5 = floor 6.
+        static readonly float[] BOSS_MUL = { 1.5f, 3.5f, 5, 7, 9, 9 };
         const float BASE_HP = 255 * 2.5f * 6;  // source floor-1 boss: hp 255 x 2.5 x HP_UP 6
         static readonly List<Enemy> minions = new();
         static readonly List<Beam> beams = new();
@@ -125,7 +127,7 @@ namespace Hell
         static Enemy Make(string id, Vector2 feet)
         {
             var d = Array.Find(DEFS, x => x.id == id); bool big = id == "angel";
-            float hp = BASE_HP * BOSS_MUL[Mathf.Clamp(G.floor - 1, 0, BOSS_MUL.Length - 1)] * (G.floor == 5 ? 2 : 1) * d.hpMul;
+            float hp = BASE_HP * BOSS_MUL[Mathf.Clamp(G.floor - 1, 0, BOSS_MUL.Length - 1)] * d.hpMul;
             var e = new Enemy { kind = "boss_" + id, boss = true, noKnock = true, name = d.name, hp = hp, maxHp = hp, flying = d.fly, tick = Tick, draw = DrawBoss, data = new B { d = d } };
             e.b = new Body { p = feet, w = big ? 40 : 34, h = big ? 56 : 40, g = d.fly ? 0 : 1, drop = true }; // ground bosses never stand on one-way platforms
             if (d.fly) e.b.p.y = top - e.b.h - 4;  // flyers drift down into the arena
