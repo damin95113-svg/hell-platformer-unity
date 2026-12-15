@@ -84,7 +84,7 @@ namespace Hell
             switch (id)
             {
                 case "smith": // an anvil between two fires
-                    for (int s = -1; s <= 1; s += 2) Art.Sprite("brazier", Art.Anim("brazier", 8, t + s), p + Vector2.right * s * 46, layer: 5);
+                    for (int s = -1; s <= 1; s += 2) { Art.Sprite("brazier", Art.Anim("brazier", 8, t + s), p + Vector2.right * s * 46, layer: 5); Rooms.Fire(p + new Vector2(s * 46, 26), s); }
                     var a = p + Vector2.right * 26; bool own = Art.Has("npc_smith"); // own art carries its anvil; the drawn anvil and brute are the fallback
                     if (!own)
                     {
@@ -96,11 +96,13 @@ namespace Hell
                     else Art.Sprite("brute_move", Art.Anim("brute_move", 3, t), p, flip, 10, new Color(1, .86f, .7f)); break;
                 case "collector":
                     Art.Sprite("stall", 0, p, layer: 9, col: new Color(.72f, .7f, 1));
+                    Rooms.Fire(p + new Vector2(46, 62), 5, .95f);
                     if (Art.Has("npc_collector")) Art.Sprite("npc_collector", Art.Anim("npc_collector", 2, t), p, flip, 10);
                     else Art.Sprite("imp_move", Art.Anim("imp_move", 4, t), p, flip, 10, new Color(.8f, .85f, 1)); break;
                 case "priest":
                     Art.Sprite("circle", Art.Anim("circle", 4, t), p, layer: 9);
                     Art.Disc(p + Vector2.up * 14, 22, new Color(.65f, .35f, 1, .12f), 9);
+                    Art.Light(p + Vector2.up * 20, 120, new Color(.7f, .42f, 1, .85f));
                     if (G.Chance(.08f)) Fx.Spark(p + new Vector2(G.Range(-30, 30), 2), new Vector2(0, 26), new Color(.75f, .5f, 1), .9f, 1);
                     var hov = p + Vector2.up * Mathf.Round(2 + Mathf.Sin(t * 2) * 2);
                     if (Art.Has("npc_priest")) Art.Sprite("npc_priest", Art.Anim("npc_priest", 2, t), hov, flip, 10);

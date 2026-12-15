@@ -44,6 +44,16 @@ namespace Hell
         public static Color A(this Color c, float a) { c.a = a; return c; }
     }
 
+    /// Easing curves for staged motion: t runs 0-1.
+    public static class Ease
+    {
+        public static float T(float since, float dur) => Mathf.Clamp01(since / dur);
+        public static float Out(float t) { t = 1 - Mathf.Clamp01(t); return 1 - t * t * t; }
+        public static float In(float t) { t = Mathf.Clamp01(t); return t * t * t; }
+        /// Overshoots to about 1.1 before it settles.
+        public static float Back(float t) { t = Mathf.Clamp01(t) - 1; return 1 + 2.70158f * t * t * t + 1.70158f * t * t; }
+    }
+
     public class Room
     {
         public const int T = 16;
@@ -234,6 +244,7 @@ namespace Hell
             foreach (var s in all)
             {
                 float rot = s.rot ? Mathf.Atan2(s.v.y, s.v.x) * Mathf.Rad2Deg : 0;
+                Hell.Draw.Light(s.p, 22 + s.r * 4, s.col.A(.55f)); Hell.Draw.Glow(s.p, 5 + s.r * 2.2f, s.col.A(s.friendly ? .3f : .22f), 39);
                 if (s.sheet == null || !Hell.Draw.Has(s.sheet)) Hell.Draw.Disc(s.p, s.r * s.scale, s.col, 40);
                 else Hell.Draw.Sprite(s.sheet, Hell.Draw.Anim(s.sheet, s.fps, s.age), s.p, s.flip, 40, s.col, rot, s.scale);
             }
@@ -347,7 +358,9 @@ namespace Hell
     {
         class Sheet { public Sprite[] fr; public int cw, ch; }
         static readonly Dictionary<string, Sheet> sheets = new(); static readonly Dictionary<string, (int w, int h, bool centre, int density)> manifest = new();
-        static readonly List<SpriteRenderer> pool = new(); static int used; static Transform root; static Material matN, matW, matD, matB; static Sprite px, disc;
+        static readonly List<SpriteRenderer> pool = new(), lamps = new(); static int used, lit; static Transform root; static Material matN, matW, matD, matB, matA; static Sprite px, disc, soft;
+        public const int LIGHTS = 31; // Unity layer of the lamps: only Look's light camera sees it
+        internal static Sprite Px => px; internal static Sprite Disk => disc; internal static Sprite Soft => soft; internal static Material AddMat => matA;
         public struct Txt { public Vector2 p; public string s; public Color c; public int size; public bool bubble; }
         public static readonly List<Txt> texts = new();
         public static void Init()
@@ -358,6 +371,10 @@ namespace Hell
             var d = new Texture2D(32, 32) { filterMode = FilterMode.Point };
             for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) d.SetPixel(x, y, (x - 15.5f) * (x - 15.5f) + (y - 15.5f) * (y - 15.5f) <= 256 ? Color.white : Color.clear);
             d.Apply(); disc = UnityEngine.Sprite.Create(d, new Rect(0, 0, 32, 32), new Vector2(.5f, .5f), 1);
+            matA = new Material(Resources.Load<Shader>("Shaders/Add"));
+            var g = new Texture2D(64, 64, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; // a lamp's falloff: bright core, long soft skirt
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { float a = Mathf.Clamp01(1 - Mathf.Sqrt((x - 31.5f) * (x - 31.5f) + (y - 31.5f) * (y - 31.5f)) / 31.5f); g.SetPixel(x, y, new Color(1, 1, 1, a * a * (1.6f - .6f * a))); }
+            g.Apply(); soft = UnityEngine.Sprite.Create(g, new Rect(0, 0, 64, 64), new Vector2(.5f, .5f), 1);
             // manifests: "name cellW cellH [c] [x2]" per line; c = centre pivot (default pivot is bottom-centre),
             // x2 = the art has 2 texels per world unit (finer environment art), so it draws at half its texel size
             foreach (var ta in Resources.LoadAll<TextAsset>("Art"))
@@ -394,8 +411,25 @@ namespace Hell
             var sr = pool[used++]; sr.enabled = true; sr.sortingOrder = layer; sr.sharedMaterial = white ? matW : matN; sr.flipX = false; sr.color = Color.white;
             sr.transform.localRotation = Quaternion.identity; sr.transform.localScale = Vector3.one; return sr;
         }
-        public static void Begin() { used = 0; texts.Clear(); }
-        public static void End() { for (int i = used; i < pool.Count; i++) pool[i].enabled = false; }
+        public static void Begin() { used = lit = 0; texts.Clear(); }
+        public static void End() { for (int i = used; i < pool.Count; i++) pool[i].enabled = false; for (int i = lit; i < lamps.Count; i++) lamps[i].enabled = false; }
+        /// A lamp: lights the scenery within `radius` px (Look's light buffer). c.a = strength; the fighters are never shaded, so this is for mood, not for sight.
+        public static void Light(Vector2 p, float radius, Color c)
+        {
+            if (!Look.on) return;
+            if (lit == lamps.Count) { var g = new GameObject("l") { layer = LIGHTS }; g.transform.SetParent(root, false); var n = g.AddComponent<SpriteRenderer>(); n.sprite = soft; n.sharedMaterial = matA; lamps.Add(n); }
+            var sr = lamps[lit++]; sr.enabled = true; sr.color = c; sr.transform.localPosition = p; float k = radius / 32f; sr.transform.localScale = new Vector3(k, k, 1);
+        }
+        /// A soft halo that adds its colour to what is behind it (seen directly, and picked up by the bloom).
+        public static void Glow(Vector2 p, float radius, Color c, int layer = 45) { if (Look.on) Quad(soft, p, new Vector2(radius / 32f, radius / 32f), layer, c, add: true); }
+        /// Any sprite as a free quad: scale in sprite units, optional turn, optionally additive.
+        internal static SpriteRenderer Quad(Sprite s, Vector2 pos, Vector2 scale, int layer, Color c, float rot = 0, bool add = false)
+        {
+            var sr = Next(layer); sr.sprite = s; sr.color = c; if (add) sr.sharedMaterial = matA;
+            sr.transform.localPosition = pos; sr.transform.localScale = new Vector3(scale.x, scale.y, 1);
+            if (rot != 0) sr.transform.localRotation = Quaternion.Euler(0, 0, rot);
+            return sr;
+        }
         /// Draws frame `frame` of a strip. pos = the sheet's pivot (bottom-centre unless the manifest says centre). white = solid white silhouette (hit flash).
         /// If the sheet is missing it draws a coloured placeholder box and returns false.
         public static bool Sprite(string sheet, int frame, Vector2 pos, bool flipX = false, int layer = 0, Color? col = null, float rot = 0, float scale = 1, bool white = false, float scaleY = 0)
@@ -551,6 +585,15 @@ namespace Hell
             if (!Click(h) && !(key != KeyCode.None && e.type == EventType.KeyDown && e.keyCode == key)) return false;
             e.Use(); return true;
         }
+        /// Turns and scales what is drawn next around p (logical points). Put the returned matrix back into GUI.matrix when done.
+        public static Matrix4x4 Pose(Vector2 p, float deg, Vector2 scale)
+        {
+            var old = GUI.matrix;
+            GUI.matrix = old * Matrix4x4.TRS(p, Quaternion.Euler(0, 0, deg), new Vector3(scale.x, scale.y, 1)) * Matrix4x4.Translate(-p);
+            return old;
+        }
+        /// A soft round halo in the UI (alpha-blended: IMGUI has no additive blend).
+        public static void Halo(Vector2 c, float radius, Color col) { if (Draw.Soft == null) return; var o = GUI.color; GUI.color = col; GUI.DrawTexture(new Rect(c.x - radius, c.y - radius, 2 * radius, 2 * radius), Draw.Soft.texture); GUI.color = o; }
         public static Vector2 WorldToUi(Vector2 w) { var s = Cam.cam.WorldToScreenPoint(w); return new Vector2(s.x / K, (Screen.height - s.y) / K); }
     }
 
@@ -560,8 +603,11 @@ namespace Hell
         struct N { public Vector2 p; public float t; public string s; public Color c; public bool big; }
         struct H { public Vector2 p; public float t, turn; public bool big, flip; }
         const float HIT_FPS = 24, HIT_T = 5 / HIT_FPS;
-        static readonly List<P> ps = new(); static readonly List<N> ns = new(); static readonly List<H> hs = new();
-        public static void Clear() { ps.Clear(); ns.Clear(); hs.Clear(); }
+        struct L { public Vector2 p; public float r, t, max; public Color c; }
+        static readonly List<P> ps = new(); static readonly List<N> ns = new(); static readonly List<H> hs = new(); static readonly List<L> ls = new();
+        public static void Clear() { ps.Clear(); ns.Clear(); hs.Clear(); ls.Clear(); }
+        /// A burst of light on the scenery that dies away in `life` seconds.
+        public static void Flash(Vector2 p, float radius, Color c, float life = .25f) { if (ls.Count < 24) ls.Add(new L { p = p, r = radius, c = c, t = life, max = life }); }
         internal static int Hits => hs.Count;
         /// A blow that landed: one small white pop at the point of contact. Hits in the same moment and place share one.
         public static void Hit(Enemy e, Vector2 dir, Shot src, bool kill)
@@ -571,6 +617,7 @@ namespace Hell
             foreach (var h in hs) if (h.t < .07f && (h.p - p).sqrMagnitude < 100) return;
             bool big = kill || src != null && src.crit;
             hs.Add(new H { p = p, big = big, turn = 90 * Mathf.Floor(G.Range(0f, 3.99f)), flip = G.Chance(.5f) }); // quarter turns keep the pixels square
+            Flash(p, big ? 64 : 36, new Color(1, .92f, .8f, big ? .9f : .6f), big ? .22f : .12f);
         }
         static void DrawHit(H h)
         {
@@ -579,7 +626,7 @@ namespace Hell
         }
         /// n square particles flying out from p.
         public static void Burst(Vector2 p, Color c, int n = 6, float speed = 80, float life = .35f, float size = 2, float grav = 300)
-        { for (int i = 0; i < n; i++) { ps.Add(new P { p = p, v = V.Dir(G.Range(0, 6.283f)) * G.Range(speed * .4f, speed), life = life, max = life, size = size, grav = grav, c = c }); } }
+        { for (int i = 0; i < n; i++) { ps.Add(new P { p = p, v = V.Dir(G.Range(0, 6.283f)) * G.Range(speed * .4f, speed), life = life, max = life, size = size, grav = grav, c = c }); } if (n >= 8) Flash(p, 24 + speed * .3f, c.A(.7f), life * .8f); }
         public static void Spark(Vector2 p, Vector2 v, Color c, float life = .3f, float size = 2, float grav = 0) => ps.Add(new P { p = p, v = v, life = life, max = life, size = size, grav = grav, c = c });
         /// Small rising text in the world (damage numbers, pickup names). big = crit: starts large and settles.
         public static void Num(Vector2 p, string s, Color c, bool big = false) => ns.Add(new N { p = p + new Vector2(G.Range(-4, 4), 0), s = s, c = c, big = big });
@@ -587,11 +634,13 @@ namespace Hell
         {
             for (int i = ps.Count - 1; i >= 0; i--) { var q = ps[i]; q.life -= G.DT; if (q.life <= 0) { ps.RemoveAt(i); continue; } q.v.y -= q.grav * G.DT; q.p += q.v * G.DT; ps[i] = q; }
             for (int i = hs.Count - 1; i >= 0; i--) { var q = hs[i]; q.t += G.DT; if (q.t > HIT_T) hs.RemoveAt(i); else hs[i] = q; }
+            for (int i = ls.Count - 1; i >= 0; i--) { var q = ls[i]; q.t -= G.DT; if (q.t <= 0) ls.RemoveAt(i); else ls[i] = q; }
             for (int i = ns.Count - 1; i >= 0; i--) { var q = ns[i]; q.t += G.DT; if (q.t > .7f) { ns.RemoveAt(i); continue; } q.p.y += 24 * G.DT; ns[i] = q; }
         }
         public static void Draw()
         {
             foreach (var q in hs) DrawHit(q);
+            foreach (var q in ls) { float k = q.t / q.max; Hell.Draw.Light(q.p, q.r * (1.3f - .3f * k), q.c.A(q.c.a * k)); }
             foreach (var q in ps) { float s = q.life < q.max * .4f ? Mathf.Max(1, q.size - 1) : q.size; Hell.Draw.Rect(new Rect(q.p.x - s / 2, q.p.y - s / 2, s, s), q.c, 50); }
             foreach (var q in ns) Hell.Draw.Text(q.p, q.s, q.c.A(Mathf.Clamp01((.7f - q.t) * 4)), q.big ? 15 + Mathf.RoundToInt(9 * Mathf.Clamp01(1 - q.t / .12f)) : 11);
         }
@@ -607,19 +656,19 @@ namespace Hell
             var go = new GameObject("Game"); DontDestroyOnLoad(go);
             var cg = new GameObject("Cam"); DontDestroyOnLoad(cg); var c = cg.AddComponent<Camera>();
             c.orthographic = true; c.orthographicSize = G.VH / 2f; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.06f, .015f, .03f); c.allowMSAA = false; Cam.cam = c;
-            Draw.Init(); Items.Init(); Weapons.Init(); Player.Init(); Enemies.Init(); Bosses.Init(); Props.Init(); Events.Init(); Rooms.Init(); Hud.Init(); Hub.Init();
+            Draw.Init(); Look.Init(c); Items.Init(); Weapons.Init(); Player.Init(); Enemies.Init(); Bosses.Init(); Props.Init(); Events.Init(); Rooms.Init(); Hud.Init(); Hub.Init();
             go.AddComponent<Game>(); Qa.Init(); Hub.Load(); // after Qa: the bot uses its own save key
         }
         void Update()
         {
             Inp.Poll(); Hud.Update();
-            float elapsed = Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+            float elapsed = Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime, real = elapsed;
             if (G.modal == null && G.P.dead) elapsed *= Player.DEATH_SLOW; // the last moments play in slow motion
             acc = Mathf.Min(acc + elapsed, .1f);
             while (acc >= G.DT) { acc -= G.DT; if (G.modal == null && G.room != null) Tick(); Inp.Clear(); }
             Draw.Begin();
-            if (G.room != null) { Rooms.Draw(); Hub.Draw(); Props.Draw(); foreach (var e in G.enemies) e.draw?.Invoke(e); Bosses.DrawAfter(); Player.Draw(); Weapons.Draw(); Shots.Draw(); Fx.Draw(); Cam.Apply(); }
-            Draw.End();
+            if (G.room != null) { Rooms.Draw(); Look.Air(real); Hub.Draw(); Props.Draw(); foreach (var e in G.enemies) e.draw?.Invoke(e); Bosses.DrawAfter(); Player.Draw(); Weapons.Draw(); Shots.Draw(); Fx.Draw(); Cam.Apply(); Look.Compose(); }
+            Draw.End(); Look.Frame(real);
         }
         static void Tick()
         {

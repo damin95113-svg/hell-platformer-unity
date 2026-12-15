@@ -314,7 +314,7 @@ namespace Hell
                         if (h.u && HasHell(id)) { id = RandomHell(); h = HELL[HI[id]]; } // a second copy of a unique item turns into another one
                         hells.Add(id); Rebuild();
                         if (id == "leash") G.P.hp = Mathf.Min(G.P.maxHp, G.P.hp + 2);
-                        Hud.Toast(h.n + " · " + h.d); break;
+                        Hud.Get(Info("hell", id)); break;
                     }
                 case "tarot":
                     if (id == null) { var ok = TAROT.Where(t => Own(t.id) < Cap(t.id)).ToArray(); id = G.Pick(ok.Length > 0 ? ok : TAROT).id; }
@@ -353,7 +353,7 @@ namespace Hell
         {
             if (HasCurse(id)) return;
             if (curses.Count >= CURSE_MAX) curses.RemoveAt(0); // the oldest curse is pushed out
-            curses.Add(id); Rebuild(); var c = Curse(id); Hud.Toast(c.n + " · " + c.cost + " / " + c.gain);
+            curses.Add(id); Rebuild(); Hud.Get(Info("curse", id));
         }
         static void TakeTarot(string id, bool rev)
         {
@@ -365,7 +365,7 @@ namespace Hell
                     if (c.Count > 0) { var p = G.Pick(c); tarots.Add(p); Hud.Toast(Tarot(p).n + " 복제"); }
                 }
             if (id == "devil") BindCurse(RollCurse());
-            Rebuild(); if (!rev && id != "fool" && id != "devil") Hud.Toast(Tarot(id).n + " · " + TarotDesc(id));
+            Rebuild(); if (id != "fool" && id != "devil") Hud.Get(Info("tarot", id));
         }
         // a new relic fills the empty bench first; with both slots full it replaces the active one,
         // which stays on the floor (not the bare starting light) and pays shards once by its grade
@@ -375,7 +375,7 @@ namespace Hell
             int up, lv; var mods = new List<string>();
             if (saved.TryGetValue(id, out var sv)) { up = sv.up; lv = sv.lv; mods.AddRange(sv.mods); saved.Remove(id); }
             else { up = Mathf.Clamp(grade, 1, UP_MAX); lv = Mathf.Clamp(G.floor, 1, G.LAST); } // relics found deeper hit harder
-            Hud.Toast(Graded(up, Relic(id).n));
+            var got = Info("relic", id); got.grade = up; got.name = Graded(up, got.name); Hud.Get(got);
             if (benchId == null)
             {
                 benchId = equip ? relicId : id; benchUp = equip ? relicUp : up; benchLv = equip ? relicLv : lv;

@@ -113,15 +113,19 @@ namespace Hell
         static readonly Color SPENT = new(.4f, .36f, .42f);
         public static void DrawSpring(Vector2 p, float t, bool used)
         {
-            Art.Sprite("altar", 0, p, layer: 10, col: used ? SPENT : new Color(.62f, .82f, 1));
+            if (Art.Has("ev_spring")) Art.Sprite("ev_spring", used ? 1 : 0, p, layer: 10); // _art/GEMINI_EVENTS.md
+            else Art.Sprite("altar", 0, p, layer: 10, col: used ? SPENT : new Color(.62f, .82f, 1));
             if (used) return;
             var s = p + Vector2.up * (74 + Mathf.Round(Mathf.Sin(t * 2) * 3));
             Art.Disc(s, 20, Pal.Cyan.A(.18f), 11); Art.Sprite("pk_soul", 0, s, layer: 12, scale: 2);
+            Art.Light(s, 130, Pal.Cyan.A(.9f)); Art.Glow(s, 26, Pal.Cyan.A(.3f), 11);
         }
         public static void Draw(string id, Vector2 p, float t, bool used, bool near)
         {
             Color tint = used ? SPENT : Color.white;
             bool flip = G.P.b.p.x < p.x;
+            if (!used) // each stranger brings its own light
+                Art.Light(p + Vector2.up * 26, 110, (id switch { "devil" => new Color(1, .25f, .2f), "duel" => new Color(1, .45f, .3f), "mirror" => new Color(.7f, .45f, 1), "vault" => new Color(1, .83f, .42f), _ => Pal.Cyan }).A(.75f));
             switch (id)
             {
                 case "devil": if (!used) Art.Sprite("npc_orobas", Art.Anim("npc_orobas", 2, t), p, flip, 10, new Color(1, .5f, .5f)); break;
@@ -130,6 +134,7 @@ namespace Hell
                     if (Art.Has("npc_duelist")) Art.Sprite("npc_duelist", Art.Anim("npc_duelist", 2, t), p, flip, 10);
                     else Art.Sprite("brute_move", Art.Anim("brute_move", 3, t), p, flip, 10, new Color(1, .7f, .6f)); break;
                 case "mirror":
+                    if (Art.Has("ev_mirror")) { Art.Sprite("ev_mirror", used ? 1 : 0, p, layer: 10); break; }
                     Art.Rect(new Rect(p.x - 17, p.y, 34, 4), Pal.Wine, 9);
                     Art.Rect(new Rect(p.x - 14, p.y + 4, 28, 50), used ? SPENT : Pal.Gold, 9);
                     Art.Rect(new Rect(p.x - 11, p.y + 7, 22, 44), new Color(.16f, .07f, .25f), 10);

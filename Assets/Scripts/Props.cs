@@ -343,6 +343,11 @@ namespace Hell
                         "tarot" => q.id == "cursed" ? 1 : 0, _ => Art.Anim(sheet, 5, q.age) };
                     if (q.choice) Art.Disc(p, 12, Items.GradeCol(q.info.grade).A(.35f), 11);
                     Art.Sprite(sheet, frame, p, layer: 12);
+                    // every pickup is its own small lamp: gold, soul blue, the grade of an item, heaven light for a relic
+                    Color lamp = q.kind switch { "blood" => gold, "soul" => ice, "hell" => Items.GradeCol(q.info.grade), "tarot" => new Color(.8f, .6f, 1), _ => ice };
+                    float glow = q.kind == "blood" ? 26 : q.kind == "relic" ? 60 : 42;
+                    Art.Light(p, glow, lamp.A(q.kind == "blood" ? .5f : .8f));
+                    if (q.kind != "blood") Art.Glow(p, glow * .3f, lamp.A(.3f), 11);
                     if (q.kind == "hell" && (!q.choice || Near(q))) // five names side by side would overlap: a choice shows its own up close
                     {
                         Art.Text(p + Vector2.up * 23, q.info.name, Items.GradeCol(q.info.grade));
@@ -356,29 +361,41 @@ namespace Hell
                         case "chest":
                             int lid = q.opened < 0 ? 0 : q.age - q.opened < .3f ? 1 : 2;
                             Art.Sprite(q.id == "vault" ? "chest" : "coffer", lid, p, layer: 10); // vault = the dais reliquary
+                            float open = q.opened < 0 ? 0 : Mathf.Clamp01(1.4f - (q.age - q.opened)); // the light inside spills out and settles
+                            Art.Light(p + Vector2.up * (q.id == "vault" ? 44 : 14), 60 + 90 * open, gold.A(q.opened < 0 ? .35f : .55f + .45f * open));
+                            if (open > 0) Art.Glow(p + Vector2.up * (q.id == "vault" ? 46 : 14), 34 * open, gold.A(.5f * open), 11);
                             break;
                         case "altar":
                             Art.Sprite("altar", q.paid ? 1 : 0, p, layer: 10);
                             Art.Sprite("circle", Mathf.Min(3, (int)(q.fill * 4)), p, layer: 10);
+                            Art.Light(p + Vector2.up * 46, 120 + 50 * q.fill, new Color(1, .22f, .2f, .65f + .35f * q.fill));
+                            Rooms.Fire(p + new Vector2(-45, 88), 1, .5f); Rooms.Fire(p + new Vector2(45, 88), 2, .5f); // its two candles
                             break;
                         case "rift":
                             // one colossal fallen angel; its chest crack is the rift (frames 0-3 shimmer, frame 4 = sealed)
                             Art.Sprite("colossus", q.used ? 4 : Mathf.FloorToInt(q.age * 5) % 4, p, layer: 10);
                             if (q.used) Art.Text(p + Vector2.up * 14, "닫힌 하늘의 틈", ice);
+                            else
+                            {   // heaven leaks through the crack in its chest
+                                float beat = .8f + .2f * Mathf.Sin(q.age * 3);
+                                Art.Light(p + Vector2.up * 118, 170 * beat, new Color(.72f, .66f, 1, .95f));
+                                Art.Glow(p + Vector2.up * 118, 30 * beat, new Color(.8f, .75f, 1, .45f), 11);
+                            }
                             break;
-                        case "forge": Art.Sprite("statue", 0, p, layer: 9); break;
+                        case "forge": Art.Sprite("statue", 0, p, layer: 9); Art.Light(p + Vector2.up * 84, 76, ice.A(.4f)); break;
                         case "throne": break;
                         case "town": Town.Draw(q.id, p, q.age, G.modal == null && (G.P.b.p - p).sqrMagnitude < 60 * 60); break;
                         case "spring": Events.DrawSpring(p, q.age, q.used); break;
                         case "event": Events.Draw(q.id, p, q.age, q.used, G.modal == null && (G.P.b.p - p).sqrMagnitude < 90 * 90); break;
                         default:
                             string npc = q.kind == "shop" ? "npc_broker" : "npc_orobas";
-                            if (q.kind == "shop") Art.Sprite("stall", 0, p, layer: 9);
+                            if (q.kind == "shop") { Art.Sprite("stall", 0, p, layer: 9); Rooms.Fire(p + new Vector2(46, 62), 5, .95f); Art.Light(p + new Vector2(-30, 50), 90, new Color(1, .8f, .55f, .5f)); }
                             else
                             {
                                 Art.Sprite("dtable", 0, p, layer: 9); // behind Orobas so the dealer stays readable
                                 var lamp = p + Vector2.up * 112;
                                 Art.Sprite("chandelier", Art.Anim("chandelier", 6, q.age), lamp, layer: 9);
+                                Rooms.Fire(lamp + Vector2.up * 30, 7, 1.35f);
                                 Art.Rect(new Rect(lamp.x, lamp.y + 54, 1, Mathf.Max(0, G.room.PxH - lamp.y - 54)), new Color32(76, 70, 80, 255), 9);
                             }
                             Art.Sprite(npc, Art.Anim(npc, 2, q.age), p, G.P.b.p.x < p.x, 10);

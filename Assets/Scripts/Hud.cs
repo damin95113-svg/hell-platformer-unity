@@ -25,7 +25,51 @@ namespace Hell
         {
             atlas = LoadAtlas("tarot_atlas_1x");
             cursedAtlas = LoadAtlas("tarot_atlas_cursed_1x");
-            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; };
+            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; };
+            G.OnPlayerHurt += () => hurtAt = Now;
+            G.OnRoomClear += () => { if (G.room?.type == RoomType.Fight) Banner("정화 완료", "출구가 열렸다"); };
+        }
+
+        // ---------- what was just taken: a card slides in from the right edge, holds, slides back out
+        static readonly List<(Option o, float at)> gets = new();
+        const float GET_HOLD = 2.6f;
+        static float hurtAt = -9, goldShown;
+        static Color Tone(Option o) => o.kind == "curse" ? Red : o.grade > 0 ? Items.GradeCol(o.grade) : Pal.Cyan;
+        public static void Get(Option o)
+        {
+            if (o == null) return;
+            gets.RemoveAll(g => g.o.kind == o.kind && g.o.id == o.id);
+            if (gets.Count == 3) gets.RemoveAt(0);
+            gets.Add((o, Now));
+            Color c = Tone(o);
+            if (G.room != null && !G.P.dead) { Fx.Flash(G.PC, 90, c.A(.9f), .5f); Fx.Burst(G.PC, c, 14, 120, .5f); }
+            if (o.grade >= 4) Look.Flash(c.A(.3f), .4f);
+        }
+        static string Short(string s, int n) => string.IsNullOrEmpty(s) || s.Length <= n ? s : s.Substring(0, n - 1) + "…";
+        static void Gets()
+        {
+            const float W = 300, H = 62;
+            float y = 176; // under the banner plaque and its line
+            for (int i = 0; i < gets.Count; i++)
+            {
+                var (o, at) = gets[i]; float age = Now - at;
+                if (age > GET_HOLD + .3f) { gets.RemoveAt(i--); continue; }
+                float slide = Ease.Out(Ease.T(age, .28f)) * (1 - Ease.In(Ease.T(age - GET_HOLD, .3f)));
+                var r = new Rect(Mathf.Round(Ui.W - (W + 10) * slide), y, W, H); Color c = Tone(o);
+                Panel(r, Gold);
+                Ui.Box(new Rect(r.x + 5, r.y + 6, 3, H - 12), c);
+                var slot = new Rect(r.x + 14, r.y + 9, 44, 44);
+                if (o.grade >= 3 || o.kind == "relic") Ui.Halo(slot.center, 36 + 3 * Mathf.Sin(Now * 5), c.A(.4f));
+                var old = Ui.Pose(slot.center, 0, Vector2.one * (1 + .4f * (1 - Ease.Out(Ease.T(age - .12f, .25f))))); // the icon punches in
+                Slot(slot, o, 1, false); GUI.matrix = old;
+                string tag = o.kind switch { "hell" => "지옥 아이템", "relic" => "성물", "tarot" => o.reversed ? "역방향 타로" : "타로", "curse" => "네거티브", "active" => "액티브", _ => "" };
+                Label(new Rect(r.x + 66, r.y + 6, W - 74, 16), "획득 · " + tag, 11, c, Left);
+                Label(new Rect(r.x + 66, r.y + 21, W - 74, 20), Short(o.name, 18), 15, White, Left);
+                Label(new Rect(r.x + 66, r.y + 41, W - 74, 16), Short(o.desc, 26), 11, White.A(.7f), Left);
+                float sweep = Ease.T(age - .1f, .45f); // a glint runs across once
+                if (sweep > 0 && sweep < 1) Ui.Box(new Rect(r.x + 4 + (W - 22) * Ease.Out(sweep), r.y + 4, 14, H - 8), White.A(.2f * (1 - sweep)));
+                y += H + 6;
+            }
         }
 
         static Texture2D LoadAtlas(string name)
@@ -206,6 +250,7 @@ namespace Hell
             else Status();
             if (boss != null && !boss.dead) BossBar();
             Announcements();
+            Gets();
             if (tooltip != null)
             {
                 float w = Mathf.Min(280, Ui.W - 16);
@@ -246,10 +291,12 @@ namespace Hell
             int souls = (G.P.maxHp + 1) / 2;
             float step = Mathf.Min(22, (width - 130) / Mathf.Max(1, souls));
             Panel(new Rect(4, 4, width + 12, 132), Gold); // the frame's stone sits outside the old 10 px layout
+            float jolt = Mathf.Max(0, 1 - (Now - hurtAt) / .45f), sx = Mathf.Round(Mathf.Sin(Now * 70) * 3 * jolt); // the souls shake when one is lost
+            if (jolt > 0) Ui.Box(new Rect(14, 15, souls * step + 8, 24), Red.A(.3f * jolt));
             for (int i = 0; i < souls; i++)
             {
                 int halves = Mathf.Clamp(G.P.hp - i * 2, 0, 2);
-                Rect r = new Rect(18 + i * step, 17, step, 20);
+                Rect r = new Rect(18 + i * step + sx, 17, step, 20);
                 if (!Ui.Sprite(r, "ui_soul", 2 - halves))
                 {
                     Rect box = new Rect(r.x + 1, r.y + 3, r.width - 2, 14);
@@ -257,7 +304,9 @@ namespace Hell
                     Ui.Box(new Rect(box.x + 1, box.y + 1, (box.width - 2) * halves / 2, 12), Pink);
                 }
             }
-            Blood(new Rect(width - 104, 14, 54, 26), G.P.blood, White);
+            if (Event.current.type == EventType.Repaint) // gold counts up instead of jumping
+                goldShown = G.P.blood < goldShown ? G.P.blood : Mathf.MoveTowards(goldShown, G.P.blood, Mathf.Max(14, (G.P.blood - goldShown) * 7) * Time.unscaledDeltaTime);
+            Blood(new Rect(width - 104, 14, 54, 26), Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             Color shardCol = Items.GradeCol(3);
             Label(new Rect(width - 46, 14, 16, 26), "◆", 13, shardCol);
             Label(new Rect(width - 29, 14, 36, 26), Items.shards.ToString(), 15, shardCol, Left);
@@ -339,6 +388,8 @@ namespace Hell
         {
             float k = Bosses.IntroK, bar = 58 * k, slide = 60 * (1 - k);
             Ui.Box(new Rect(0, 0, Ui.W, bar), Color.black); Ui.Box(new Rect(0, Ui.H - bar, Ui.W, bar), Color.black);
+            Ui.Box(new Rect(0, 392, Ui.W * Ease.Out(k), 78), new Color(.32f, 0, .05f, .6f * k)); // a blood streak behind the name
+            Ui.Box(new Rect(0, 392, Ui.W * Ease.Out(k), 2), Red.A(.8f * k));
             Label(new Rect(48 - slide, 372, Ui.W - 96, 30), Bosses.IntroSub, 20, White.A(k), Left);
             Label(new Rect(48 - slide, 400, Ui.W - 96, 62), Bosses.IntroName, 46, Gold.A(k), Left);
             Ui.Box(new Rect(48, 464, 320 * k, 2), Gold.A(k));
@@ -363,12 +414,17 @@ namespace Hell
         static void Announcements()
         {
             float age = Now - bannerStart;
-            if (!string.IsNullOrEmpty(bannerTitle) && age < 2.2f)
-            {
-                float a = Mathf.Clamp01(Mathf.Min(age / .16f, (2.2f - age) / .25f));
-                Rect r = Ui.Mid(121 - 12 * (1 - a), Mathf.Min(460, Ui.W - 24), 46);
+            if (!string.IsNullOrEmpty(bannerTitle) && age < 2.4f)
+            {   // the plaque unfolds with an overshoot, a glint runs over it, the line under it follows; it rises away
+                float leave = Ease.In(Ease.T(age - 2f, .4f)), a = Mathf.Clamp01(age / .08f) * (1 - leave);
+                Rect r = Ui.Mid(121 - 16 * leave, Mathf.Min(460, Ui.W - 24), 46);
+                var old = Ui.Pose(r.center, 0, new Vector2(Mathf.Lerp(.3f, 1, Ease.Back(Ease.T(age, .34f))), Mathf.Lerp(.15f, 1, Ease.Out(Ease.T(age, .18f)))));
                 Plaque(r, bannerTitle, 24, White, a, true);
-                if (bannerSub != null) Label(new Rect(r.x, r.yMax + 2, r.width, 22), bannerSub, 14, Gold.A(a));
+                float sweep = Ease.T(age - .2f, .5f);
+                if (sweep > 0 && sweep < 1) Ui.Box(new Rect(r.x + 10 + (r.width - 34) * Ease.Out(sweep), r.y + 6, 14, r.height - 12), White.A(.25f * (1 - sweep) * a));
+                GUI.matrix = old;
+                float sa = a * Ease.Out(Ease.T(age - .14f, .25f));
+                if (bannerSub != null) Label(new Rect(r.x, r.yMax + 2 + 6 * (1 - sa), r.width, 22), bannerSub, 14, Gold.A(sa));
             }
             float bottom = boss == null ? 523 : 483;
             for (int i = notices.Count - 1; i >= 0; i--)
@@ -376,13 +432,14 @@ namespace Hell
                 var n = notices[i];
                 if (n.end <= Now) { notices.RemoveAt(i); continue; }
                 float width = Mathf.Clamp(32 + n.message.Length * 14, 100, Mathf.Min(560, Ui.W - 16));
-                Rect r = Ui.Mid(bottom - 28, width, 28);
-                if (!Ui.Skin(r, "ui_tooltip"))
+                float k = Ease.Out(Ease.T(Now - (n.end - 2), .18f)), a = k * Mathf.Clamp01((n.end - Now) / .3f); // rises in, fades out
+                Rect r = Ui.Mid(bottom - 28 + Mathf.Round(10 * (1 - k)), width, 28);
+                if (!Ui.Skin(r, "ui_tooltip", White.A(a)))
                 {
-                    GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Wine, 0, 14);
-                    GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Gold, 1, 14);
+                    GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Wine.A(Wine.a * a), 0, 14);
+                    GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Gold.A(a), 1, 14);
                 }
-                Label(r, n.message, 14, White);
+                Label(r, n.message, 14, White.A(a));
                 bottom -= 32;
             }
         }
@@ -395,11 +452,12 @@ namespace Hell
 
         static void Pick()
         {
-            Ui.Box(Ui.Full, Dim);
+            float age = Now - entered;
+            Ui.Box(Ui.Full, Dim.A(Dim.a * Ease.Out(Ease.T(age, .2f))));
             foreach (var opt in Items.pick)
-                if (opt.kind == "shop" || opt.price > 0) { shop = true; break; }
+                if (opt.kind == "shop" || opt.price > 0 && opt.kind != "event") { shop = true; break; } // an event's stake is not a sale
             shop |= Items.AtShop;
-            Plaque(Ui.Mid(14, Mathf.Min(560, Ui.W - 32), 46), Items.pickTitle, 21, White, 1, true);
+            Plaque(Ui.Mid(14 - Mathf.Round(56 * (1 - Ease.Back(Ease.T(age, .3f)))), Mathf.Min(560, Ui.W - 32), 46), Items.pickTitle, 21, White, Mathf.Clamp01(age / .1f), true);
 
             int pages = Mathf.Max(1, (Items.pick.Count + 2) / 3);
             page = Mathf.Clamp(page, 0, pages - 1);
@@ -412,10 +470,14 @@ namespace Hell
                 float offset = V.Mid(i, n);
                 Rect r = Ui.Mid(84 + Mathf.Abs(offset) * 8, width, 309);
                 r.x += spacing * offset;
-                float angle = offset * 3;
-                var old = GUI.matrix;
+                // dealt one after another from below, turning face up on the way
+                float deal = Ease.T(age - .04f - i * .07f, .32f), rest = Ease.Out(deal);
+                if (deal <= 0) continue;
+                float angle = offset * 3 + (1 - rest) * (offset * 12 - 6), turn = Mathf.Clamp01(deal * 1.7f);
                 Vector2 pivot = r.center;
-                GUIUtility.RotateAroundPivot(angle, pivot);
+                var old = GUI.matrix;
+                GUI.matrix = old * Matrix4x4.Translate(Vector2.up * Mathf.Round(230 * (1 - rest))); // still rising from below
+                Ui.Pose(pivot, angle, new Vector2(Mathf.Max(.03f, Mathf.Abs(Mathf.Cos(turn * Mathf.PI))), 1));
                 // Map the logical pointer into the tilted card before testing its raised and resting bounds.
                 Vector2 localMouse = (Vector2)(Quaternion.Euler(0, 0, -angle) * (Ui.Mouse - pivot)) + pivot;
                 Rect hit = new Rect(r.x, r.y - 10, r.width, r.height + 10);
@@ -423,6 +485,8 @@ namespace Hell
                 if (hover) r.y -= 10;
                 Option o = Items.pick[first + i];
                 if (hover) pickHover = o;
+                if (turn < .5f) { CardBack(r); GUI.matrix = old; continue; }
+                if (hover && G.P.blood >= o.price) Ui.Halo(r.center, r.width * .8f, (o.grade > 0 ? Items.GradeCol(o.grade) : Gold).A(.22f + .06f * Mathf.Sin(Now * 6)));
                 Card(r, o, i + 1, hover);
                 bool clicked = Ui.Click(hover);
                 GUI.matrix = old;
@@ -458,6 +522,14 @@ namespace Hell
                 : $"{pickHover.name}? 눈이 좋네. {pickHover.price}골드야.";
             Label(new Rect(r.x + 92, r.y + 34, r.width - 240, 48), line, 14, White, TextAnchor.UpperLeft);
             Blood(new Rect(r.xMax - 128, r.y + 12, 110, 24), G.P.blood, White);
+        }
+
+        /// The back of a card while it is turned over: dark stone, the crest, a question mark.
+        static void CardBack(Rect r)
+        {
+            if (!Ui.Skin(r, "ui_card", new Color(.55f, .42f, .52f), true)) Panel(r, Gold);
+            Ui.Halo(r.center, r.width * .45f, Gold.A(.25f));
+            Label(r, "?", 64, Gold.A(.75f));
         }
 
         static void Card(Rect r, Option o, int number, bool hover)
@@ -644,22 +716,29 @@ namespace Hell
 
         static void Pause()
         {
-            Ui.Box(Ui.Full, Dim);
+            Ui.Box(Ui.Full, Dim.A(Dim.a * Ease.Out(Ease.T(Now - entered, .15f))));
             float w = Mathf.Min(304, Ui.W - 24);
+            var pose = Ui.Pose(new Vector2(Ui.W / 2, 267), 0, Vector2.one * Mathf.Lerp(.8f, 1, Ease.Back(Ease.T(Now - entered, .22f))));
             Panel(Ui.Mid(124, w, 286), Gold, 1, true);
             Label(Ui.Mid(145, w, 48), "잠시 멈춤", 28, Gold);
             if (Button(Ui.Mid(211, w - 64, 44), "계속")) G.modal = null;
             else if (Button(Ui.Mid(267, w - 64, 44), "다시 시작")) NewRun(false);
             else if (Button(Ui.Mid(323, w - 64, 44), "종료")) Application.Quit();
+            GUI.matrix = pose;
         }
 
         static void Ending()
         {
             bool won = G.modal == Modal.Win;
-            Ui.Box(Ui.Full, Dim);
+            float age = Now - entered;
+            Ui.Box(Ui.Full, Dim.A(Dim.a * Ease.Out(Ease.T(age, .4f))));
             float w = Mathf.Min(420, Ui.W - 24);
+            if (won) Ui.Halo(new Vector2(Ui.W / 2, 92), 260 + 20 * Mathf.Sin(Now * 2), Gold.A(.25f));
+            var pose = Ui.Pose(new Vector2(Ui.W / 2, 270), 0, Vector2.one * Mathf.Lerp(.75f, 1, Ease.Back(Ease.T(age, .4f))));
             Panel(Ui.Mid(50, w, 440), Gold, 1, true);
-            Label(Ui.Mid(62, w, 60), won ? "지옥의 새 왕" : "영혼이 다했다", 36, won ? Gold : White);
+            var title = Ui.Pose(new Vector2(Ui.W / 2, 92), 0, Vector2.one * (1 + .5f * (1 - Ease.Out(Ease.T(age - .2f, .3f))))); // the verdict lands
+            Label(Ui.Mid(62, w, 60), won ? "지옥의 새 왕" : "영혼이 다했다", 36, (won ? Gold : White).A(Ease.T(age - .2f, .1f)));
+            GUI.matrix = title;
             int seconds = Mathf.FloorToInt(G.time);
             Label(Ui.Mid(126, w, 56), $"도달 층  {G.floor}층     처치  {Hub.kills}마리\n플레이 시간  {seconds / 60:00}:{seconds % 60:00}", 17, White);
             // what the run paid, counted up line by line, then the total
@@ -677,7 +756,8 @@ namespace Hell
                 Label(Ui.Mid(422, w, 24), "가진 왕관 조각 ★ " + Hub.M.crowns, 14, White);
             }
             if (Now - entered >= .8f)
-                Label(Ui.Mid(452, w, 30), "아무 키나 눌러 왕좌의 방으로", 16, Gold);
+                Label(Ui.Mid(452, w, 30), "아무 키나 눌러 왕좌의 방으로", 16, Gold.A(.7f + .3f * Mathf.Cos(Now * 4)));
+            GUI.matrix = pose;
         }
     }
 }

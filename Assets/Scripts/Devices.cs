@@ -92,6 +92,7 @@ namespace Hell
                     Hell.Draw.Sprite("dev_nozzle", glow ? 1 : 0, d.home, false, 8);
                     if (ph == 1 && glow) Hell.Draw.Rect(new Rect(d.home.x - 3, d.home.y + Room.T, 6, 3), new Color(1, .55f, .15f, .8f), 35); // ember lick
                     if (ph == 2) Hell.Draw.Sprite("dev_flame", Hell.Draw.Anim("dev_flame", 14, d.t), new Vector2(d.home.x, d.home.y + Room.T), false, 35);
+                    if (ph > 0) Hell.Draw.Light(new Vector2(d.home.x, d.home.y + Room.T + (ph == 2 ? 24 : 4)), ph == 2 ? 120 : 40, new Color(1, .55f, .2f, ph == 2 ? 1 : .6f));
                 }
             }
         }

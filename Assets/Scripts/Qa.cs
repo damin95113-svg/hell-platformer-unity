@@ -884,8 +884,77 @@ namespace Hell
             yield return null; Application.Quit();
         }
 
+        // -qafloor 20: stills of every theme and room type for judging the look (add -nolook for the same stills without Look.cs)
+        IEnumerator LookTour()
+        {
+            god = true;
+            G.NewRun(true); yield return Wait(1f); Shot("town"); yield return null;
+            // the staged screens: cards being dealt, then settled; an item popup; a banner unfolding
+            G.NewRun(); yield return Wait(.5f);
+            Items.OpenTarotPick(); yield return new WaitForSecondsRealtime(.16f); Shot("pick_deal"); yield return null;
+            yield return new WaitForSecondsRealtime(.8f); Shot("pick"); yield return null; Items.Choose(0);
+            Items.Give("hell", null); Items.Give("relic", null, 4); yield return new WaitForSecondsRealtime(.35f); Shot("get"); yield return null;
+            Hud.Banner("정화 완료", "출구가 열렸다"); yield return new WaitForSecondsRealtime(.12f); Shot("banner_in"); yield return null;
+            foreach (int f in new[] { 1, 3, 5 })
+            {
+                G.NewRun(); G.floor = f; Rooms.StartFloor(); G.P.blood = 200;
+                Inp.bot = Bot; yield return Wait(2.2f); Shot($"t{f}_fight"); yield return null; Inp.bot = null;
+                foreach (var type in new[] { RoomType.Shop, RoomType.Chest, RoomType.Altar, RoomType.Rift, RoomType.Dice, RoomType.Heal, RoomType.Event, RoomType.Start })
+                {
+                    if (f != 1 && type is RoomType.Dice or RoomType.Start or RoomType.Rift) continue;
+                    Rooms.DebugEnter(type); yield return Wait(.9f); Shot($"t{f}_{type}"); yield return null;
+                }
+                Rooms.DebugEnter(RoomType.Boss); yield return Wait(.5f); Shot($"t{f}_bossintro"); yield return null;
+                for (int i = 0; i < 400 && Bosses.Intro; i++) yield return null;
+                Inp.bot = Bot; yield return Wait(2.5f); Shot($"t{f}_boss"); yield return null; Inp.bot = null;
+            }
+            Application.Quit();
+        }
+
+        /// -qafloor 21: every calm room, arena and fight map: a still of each, and in fights a walk from P to X.
+        IEnumerator MapTour()
+        {
+            god = true; G.NewRun(); yield return Wait(.5f);
+            // every calm map with every prop that stands in it, plain and mirrored
+            var calmTypes = new[] { RoomType.Shop, RoomType.Chest, RoomType.Altar, RoomType.Rift, RoomType.Dice, RoomType.Heal, RoomType.Event };
+            for (int i = 0; i < Rooms.MapCount("calm"); i++)
+                foreach (var type in calmTypes)
+                {
+                    if (type == RoomType.Rift && i == 3) continue; // the crypt never hosts the colossus
+                    G.floor = 1 + i % 5; Rooms.DebugMap("calm", i, type, type == RoomType.Dice || type == RoomType.Event); yield return Wait(.4f);
+                    Shot($"c{i + 1}_{type}"); yield return null;
+                }
+            // every arena against the floor 1 boss: the bot fights a while, the player must stay inside the boss's reach
+            for (int i = 0; i < Rooms.MapCount("arena"); i++)
+            {
+                G.floor = 1; G.P.hp = G.P.maxHp; Rooms.DebugMap("arena", i); yield return Wait(.4f);
+                for (int k = 0; k < 400 && Bosses.Intro; k++) yield return null;
+                Inp.bot = Bot; yield return Wait(5f); Inp.bot = null;
+                var boss = G.enemies.Find(e => e.boss);
+                CheckMelee(boss != null && !boss.dead, $"arena {i + 1}: floor 1 boss is up after 5 s of fighting");
+                Shot($"furfur_arena{i + 1}"); yield return null;
+            }
+            foreach (var kind in new[] { "calm", "arena", "fight" })
+                for (int i = 0; i < Rooms.MapCount(kind); i++)
+                {
+                    G.floor = 1 + i % 5; Rooms.DebugMap(kind, i); yield return Wait(.6f);
+                    if (kind == "arena") for (int k = 0; k < 400 && Bosses.Intro; k++) yield return null;
+                    Shot($"{kind}{i + 1}"); yield return null;
+                    if (kind != "fight") continue;
+                    foreach (var e in G.enemies) e.dead = true; // only the ground is under test
+                    var r = G.room; float t0 = Time.time;
+                    Inp.bot = () => { float d = r.exit.x - G.P.b.p.x; Steer(Mathf.Abs(d) < 6 ? 0 : Mathf.Sign(d)); Inp.jumpHeld = true; if (G.P.b.wallL || G.P.b.wallR || G.P.b.ground && Time.frameCount % 40 == 0) Inp.jump = true; };
+                    while (Time.time - t0 < 25 && !(Mathf.Abs(r.exit.x - G.P.b.p.x) < 10 && Mathf.Abs(r.exit.y - G.P.b.p.y) < 20)) yield return null;
+                    Inp.bot = null;
+                    CheckMelee(Mathf.Abs(r.exit.x - G.P.b.p.x) < 10, $"fight map {i + 1}: P walks to X ({Time.time - t0:0.0}s)");
+                }
+            Application.Quit();
+        }
+
         IEnumerator Run()
         {
+            if (qfloor == 21) { yield return MapTour(); yield break; }
+            if (qfloor == 20) { yield return LookTour(); yield break; }
             if (qfloor == 11) { yield return DepthPrototype(); yield break; }
             if (qfloor == 10) { yield return MeleePrototype(); yield break; }
             if (qfloor == 19) { yield return FurfurFlow(); yield break; }
@@ -903,6 +972,7 @@ namespace Hell
             {
                 float delta = G.room.exit.x - G.P.b.p.x;
                 Steer(Mathf.Abs(delta) < 6 ? 0 : Mathf.Sign(delta));
+                Inp.jumpHeld = true; if (G.P.b.wallL || G.P.b.wallR) Inp.jump = true; // up the step to the door terrace
                 if (Mathf.Abs(delta) < 14) Inp.interact = true;
             };
             for (int i = 0; Hub.on && i < 600; i++) yield return null;

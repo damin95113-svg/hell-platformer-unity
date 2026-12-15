@@ -99,11 +99,13 @@ namespace Hell
             {
                 bool lit = st > i / 2;
                 Art.Sprite("brazier", lit ? Art.Anim("brazier", 8, t) : 0, c + Vector2.right * FIRE[i], layer: 5, col: lit ? Color.white : new Color(.28f, .26f, .34f));
+                if (lit) Rooms.Fire(c + new Vector2(FIRE[i], 26), i);
             }
             if (st >= 2)
                 foreach (float x in BANNER)
                 {
                     float top = G.room.PxH, bx = c.x + x - 11;
+                    if (Art.Has("hub_banner")) { Art.Sprite("hub_banner", 0, new Vector2(bx + 11, top - 96), layer: 4); continue; }
                     Art.Rect(new Rect(bx, top - 96, 22, 96), new Color32(122, 24, 48, 255), 4); Art.Rect(new Rect(bx, top - 96, 22, 3), Pal.Gold, 4);
                     Art.Rect(new Rect(bx, top - 6, 22, 6), Pal.Gold, 4); Art.Rect(new Rect(bx + 7, top - 60, 8, 8), Pal.Gold, 4); // rod, hem, crest
                 }
@@ -112,10 +114,12 @@ namespace Hell
                 {
                     var lamp = new Vector2(c.x + s * 150, c.y + 150);
                     Art.Sprite("chandelier", Art.Anim("chandelier", 6, t), lamp, layer: 8);
+                    Rooms.Fire(lamp + Vector2.up * 30, 11 + s, 1.4f);
                     Art.Rect(new Rect(lamp.x, lamp.y + 54, 1, Mathf.Max(0, G.room.PxH - lamp.y - 54)), new Color32(76, 70, 80, 255), 8);
                 }
             if (st >= 4)
                 foreach (var g in GUARD) { string sh = g.k + "_move"; Art.Sprite(sh, Art.Anim(sh, 3, t + g.x), c + Vector2.right * g.x, g.x > 0, 10); } // they face the throne
+            Art.Light(c + Vector2.up * 60, awake ? 230 : 120, Pal.Gold.A(awake ? .7f : Total > 0 ? .4f : .2f)); // the throne's own glow grows with the coup
             if (awake && G.Chance(.15f)) Fx.Spark(c + new Vector2(G.Range(-70, 70), G.Range(120, 200)), new Vector2(0, -20), Pal.Gold, .8f, 1);
             if (flash > 0) { flash -= Time.unscaledDeltaTime; Art.Rect(new Rect(Cam.pos.x - 400, Cam.pos.y - 200, 800, 400), Color.white.A(Mathf.Clamp01(flash * 2)), 89); }
         }

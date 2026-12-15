@@ -13,6 +13,9 @@ circle 288 32 x2
 dtable 256 56 x2
 coffer 64 48 x2
 brazier 32 64 x2
+ev_mirror 96 128 x2
+ev_spring 192 176 x2
+hub_banner 48 192 x2
 barrel 16 20
 sign 16 16
 pk_blood 8 8 c

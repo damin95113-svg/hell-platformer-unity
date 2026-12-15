@@ -35,7 +35,7 @@ namespace Hell
         {
             if (Index(a) < 0) return;
             id = a; cd = 0; // shortcut: the old active is simply replaced (Props has no "active" pickup to drop it), add a drop when Props gets one
-            Hud.Toast(Items.Graded(Get(a).grade, Get(a).n, " 액티브 · "));
+            Hud.Get(Items.Info("active", a));
         }
 
         public static void Tick()
