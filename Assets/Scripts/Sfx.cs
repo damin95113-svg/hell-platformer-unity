@@ -4,6 +4,7 @@
 // lazily the first time it is wanted, a few ms per frame, then crossfaded in. Music sits well under the effects.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 namespace Hell
 {
@@ -137,6 +138,7 @@ namespace Hell
             float lvl = MASTER * MUSIC * duck, step = MASTER * MUSIC * FADE * Time.unscaledDeltaTime;
             for (int k = 0; k < 2; k++) Fade(deck[k], k == live && playing >= 0 ? lvl * GAIN[playing] : 0, step);
             Fade(layer, playing == BOSS && p2 ? lvl * GAIN[LAYER] : 0, step);
+            if (inRun && fn == null && queue.Count == 0) { Want(BOSS); Want(LAYER); } // idle during a run: have the boss theme ready before the boss room
             Render();
         }
         static void Fade(AudioSource a, float to, float step) { a.volume = Mathf.MoveTowards(a.volume, to, step); if (to == 0 && a.volume == 0 && a.isPlaying) a.Stop(); }
@@ -206,7 +208,7 @@ namespace Hell
                     float[] vel = { 1, 0, 0, .5f, .8f, 0, .5f, .4f };
                     const float E8 = 1 / 3f, BAR = 8 / 3f;
                     Func<int, float, float> pluck = (i, a) => Pluck(a, arp[i], .3f), low8 = (i, a) => Chord(a, brass[i], BAR, .15f, .4f, Brass),
-                        drum = (i, a) => vel[i % 8] * Drum(a, 50, .3f), choir = (i, a) => Chord(a, cho[i], BAR, .5f, .8f, Choir);
+                        drum = (i, a) => vel[i % 8] * Drum(a, 50, .2f), choir = (i, a) => Chord(a, cho[i], BAR, .5f, .8f, Choir);
                     return t => .3f * Grid(t, E8, pluck) + .4f * Grid(t, BAR, low8) + .55f * Grid(t, E8, drum) + .25f * Grid(t, BAR, choir);
                 }
                 case BOSS: // A minor, 120 bpm, i-VI-VII-V: kick on every beat, snare on 2 and 4, a driving bass, organ stabs, a bell every 4 bars
@@ -234,7 +236,7 @@ namespace Hell
                 {
                     float[][] cho = { Hz(72, 76), Hz(72, 76), Hz(69, 77), Hz(69, 77), Hz(71, 74), Hz(71, 74), Hz(68, 76), Hz(68, 76) };
                     Func<int, float, float> hat = (i, a) => (i % 2 == 0 ? .6f : .35f) * Hat(a), choir = (i, a) => Chord(a, cho[i], 2, .3f, .5f, Choir),
-                        tom = (i, a) => i % 32 >= 28 ? Drum(a, 90 - i % 4 * 8, .12f) : 0;
+                        tom = (i, a) => i % 32 >= 28 ? Drum(a, 90 - i % 4 * 8, .08f) : 0;
                     return t => .3f * Grid(t, .125f, hat) + .4f * Grid(t, 2, choir) + .45f * Grid(t, .125f, tom);
                 }
             }
@@ -253,7 +255,9 @@ namespace Hell
 
         /// Cycles elapsed by a tone sliding from f0 towards f1 at rate k (analytic, so no phase state).
         static float Ph(float t, float f0, float f1, float k) => f1 * t + (f0 - f1) * (1 - Mathf.Exp(-k * t)) / k;
-        static float Sin(float ph) => Mathf.Sin(ph * 2 * Mathf.PI);
+        /// sin of ph cycles, from a table: the music renders a few hundred thousand samples of a dozen sines each
+        static float Sin(float ph) { float x = (ph - Mathf.Floor(ph)) * 4096; int i = (int)x; return SINE[i] + (SINE[i + 1] - SINE[i]) * (x - i); }
+        static readonly float[] SINE = new float[4097].Select((_, i) => Mathf.Sin(i * 2 * Mathf.PI / 4096)).ToArray();
         static float Sq(float ph) => ph - Mathf.Floor(ph) < .5f ? .6f : -.6f;
         static float Tri(float ph) => 4 * Mathf.Abs(ph - Mathf.Floor(ph) - .5f) - 1;
         static float Env(float t, float atk, float dec) => t < 0 ? 0 : Mathf.Min(1, t / atk) * Mathf.Exp(-t / dec);
