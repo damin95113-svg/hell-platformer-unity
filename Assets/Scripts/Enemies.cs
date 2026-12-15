@@ -137,13 +137,7 @@ namespace Hell
                 3 => new[] { "hound", "blade", "imp" },
                 _ => null
             };
-            if (elite && inner) // the elite room's elite: the rider or the skull goblin on the floor, or the skull in the air, one of the three
-            {
-                float pick = G.Range(0f, 3f);
-                if (pick < 1) SpawnElite(Rider.Kind, Rider.Roomiest(points), 1);
-                else if (pick < 2) SpawnElite(FireSkull.Kind, FireSkull.Lift(points[points.Length - 1]), 1); // the point farthest from the door: it opens from range
-                else SpawnElite(SkullGoblin.Kind, points[points.Length - 1], 1); // the point farthest from the door: it comes running
-            }
+            if (elite && inner) SpawnElite(Rider.Kind, Rider.Roomiest(points), 1);
             if (fixedKinds != null)
             {
                 for (int i = 0; i < Mathf.Min(fixedKinds.Length, points.Length); i++) SpawnAt(fixedKinds[i], points[i]);
