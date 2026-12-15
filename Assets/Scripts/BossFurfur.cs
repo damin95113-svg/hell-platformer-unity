@@ -48,7 +48,7 @@ namespace Hell
         /// n bolts; march = they walk from the boss toward the player's side, otherwise they fall around the player.
         static Act Thunder(Enemy e, B s, int n, float gap, bool march = false)
         {
-            var a = new Act { tele = Mathf.Max(.8f, THUNDER_TELE - (s.p2 ? .12f : 0)), kind = 1, hold = .42f + (n - 1) * gap };
+            var a = new Act { tele = Mathf.Max(.8f, THUNDER_TELE - (s.p2 ? .12f : 0)), kind = 1, hold = .42f + (n - 1) * gap, punish = march ? .7f : 0 }; // the storm spends it
             var mine = new List<Bolt>(); int dir = e.face; float from = e.b.p.x, aim = G.PC.x;
             float At(int i) => march ? from + dir * (34 + i * 46) : aim + (i == 0 ? 0 : (i % 2 == 1 ? 1 : -1) * 52 * ((i + 1) / 2));
             for (int i = 0; i < n; i++)
@@ -219,6 +219,7 @@ namespace Hell
         /// One tick of what outlives a boss, called by the core after the enemies.
         public static void After()
         {
+            TickFall();
             var c = corpse; if (c == null) return; float dt = G.DT; c.t += dt; c.blend = Mathf.Max(0, c.blend - dt);
             if (circle != null && (circle.age += dt) > 0 && circle.K <= 0) circle = null;
             void Pose(int f) { if (f == c.frame) return; c.old = "boss_furfur_death"; c.oldFrame = c.frame; c.frame = f; c.blend = BLEND; }
@@ -261,6 +262,7 @@ namespace Hell
 
         public static void DrawAfter()
         {
+            DrawFall();
             var c = corpse; if (c == null) return;
             if (circle != null) Draw.Dissolve("fx_circle", Draw.Anim("fx_circle", 11, circle.age), circle.at, 18, Mathf.Clamp01(circle.K));
             bool jolt = c.t < DIE_JOLT, white = jolt && c.t % .15f < .045f; float left = c.Left;
