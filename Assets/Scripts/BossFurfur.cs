@@ -32,7 +32,7 @@ namespace Hell
         internal static int BoltsWarned => bolts.FindAll(b => b.warn > 0).Count;
         internal static float CircleK => circle == null ? 0 : Mathf.Clamp01(circle.K);
         /// QA: start attack i (0 thunder, 1 hex, 2 storm) on the next tick.
-        internal static void Force(Enemy e, int i) { var s = (B)e.data; e.state = 0; e.st = 0; s.force = i; FurClear(); }
+        internal static void Force(Enemy e, int i) { var s = (B)e.data; e.state = 0; e.st = 0; s.force = i; s.rage = s.daze = 0; FurClear(); }
 
         static void FurClear() { bolts.Clear(); circle = null; }
 

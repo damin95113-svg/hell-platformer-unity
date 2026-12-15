@@ -61,8 +61,8 @@ namespace Hell
             new() { id = "belial", name = "가짜 왕 벨리알", sub = "불 전차의 지옥 왕", hpMul = .6f, rest = 2.2f, tele = .9f, speed = 30,
                 pats = new Pat[] { (e, s) => Charge(e, s, 160, false, true), (e, s) => Fan(e, s, 5, 60, 80), (e, s) => Rain(e, s, 90) },
                 combo = (e, s) => Both(Charge(e, s, 170, false, true), Fan(e, s, 3, 40, 80)) },
-            // final 2: hardest; x2 HP (provisional, was x3 on the old curve)
-            new() { id = "angel", name = "타락천사", fly = true, hpMul = 2, rest = .9f, tele = .7f,
+            // final 2: hardest; x1.5 HP (provisional, was x3 on the old curve)
+            new() { id = "angel", name = "타락천사", fly = true, hpMul = 1.5f, rest = .9f, tele = .7f,
                 pats = new Pat[] { (e, s) => Pillars(e, s, 4), (e, s) => Fan(e, s, 7, 70, 150, 2, true), (e, s) => DashSlash(e, s) },
                 combo = (e, s) => G.Chance(.5f) ? Both(Pillars(e, s, 5), Fan(e, s, 9, 90, 130)) : Both(DashSlash(e, s), Pillars(e, s, 3)) },
         };
@@ -297,12 +297,12 @@ namespace Hell
             if (id == FURFUR) { ShowFurfur(e, s); return; }
             float prep = e.state == 1 && s.act != null && s.act.tele > 0 ? 1 - e.st / s.act.tele : 0;
             // the marks grow bolder as the strike nears and flash hot in its last instant, so the timing reads as well as the place
-            float k = (e.state == 1 ? .2f + .35f * prep : .35f) + .1f * Mathf.Sin(G.time * 30);
+            float k = (e.state == 1 ? .3f + .25f * prep : .35f) + .1f * Mathf.Sin(G.time * 30);
             bool now = e.state == 1 && e.st < .12f;
             var wl = now ? HOT : WARN.A(k); var wd = now ? HOT.A(.3f) : WARN.A(k * .5f);
             if (s.act != null && (e.state == 1 || s.act.warnRun))
             {
-                foreach (var (a, b) in s.act.lines) Draw.Line(a, b, 1.5f + 1.5f * prep, wl, 15);
+                foreach (var (a, b) in s.act.lines) Draw.Line(a, b, 2 + prep, wl, 15);
                 foreach (var (c, r) in s.act.discs) Draw.Disc(c, r, wd, 15);
             }
             foreach (var bm in beams)
