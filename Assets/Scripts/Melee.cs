@@ -9,7 +9,7 @@ namespace Hell
         static readonly float[] GAP = { .14f, .14f, .22f }; // recovery after each hit of the combo
         static readonly float[] MUL = { .9f, .9f, 1.6f };
         static readonly Color GOLD = new(1, .85f, .35f);
-        struct Arc { public Vector2 p, aim; public int dir, step; public float t; }
+        struct Arc { public Vector2 p, aim; public int dir, step; public float t; } // p: offset from the player's centre, so the slash travels with a running player
         static readonly List<Arc> arcs = new();
         static int step; static Vector2 aim = Vector2.right; static float cd, idle, lungeT, buf;
         /// Enemies hit by swings since the last Reset (QA reads it).
@@ -60,7 +60,7 @@ namespace Hell
                 Cam.Kick(cut * (big ? 6 : 4));
             });
             if (big) Shots.Erase(s => (V.Closest(from + cut * (inset + h / 2), from + cut * (inset + w - h / 2), s.p) - s.p).magnitude <= h / 2 + s.r, GOLD);
-            arcs.Add(new Arc { p = from + cut * (inset + w / 2), aim = cut, dir = dir, step = step, t = 0 });
+            arcs.Add(new Arc { p = cut * (inset + w / 2), aim = cut, dir = dir, step = step, t = 0 });
             step = (step + 1) % 3;
             return true;
         }
@@ -77,7 +77,7 @@ namespace Hell
                 {
                     float sweep = Mathf.Lerp(70, -70, Mathf.Clamp01(k * 1.6f - j * .18f)); // degrees, top to bottom; the sweep is done at 60% and the blade holds
                     float ang = heading + sweep * a.dir;
-                    var pos = a.p + V.Dir(ang * Mathf.Deg2Rad) * 6 - a.aim * 6;
+                    var pos = G.P.b.C + a.p + V.Dir(ang * Mathf.Deg2Rad) * 6 - a.aim * 6;
                     Hell.Draw.Sprite("shot_moon", 0, pos, false, 41, j == 0 ? Color.white.A(Mathf.Clamp01((1 - k) * 2.5f)) : GOLD.A((1 - k) * (1 - j * .25f)), ang, scale); // white leading blade, gold trail // long side along the arc's tangent
                 }
             }

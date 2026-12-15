@@ -90,7 +90,7 @@ namespace Hell
                 Melee.Cancel(); // dash cancels the swing; a swing pressed during the dash is buffered by Melee
             }
 
-            if (Melee.Tick()) { throwT = THROW_T; fireFace = .3f; }
+            if (Melee.Tick()) { throwT = THROW_T; fireFace = .3f; squash = -.12f; } // the body leans into the swing
 
             if (P.dashing)
             {
