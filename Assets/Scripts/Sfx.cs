@@ -137,11 +137,11 @@ namespace Hell
             float duck = m == Modal.Pause ? .45f : m != null && m != Modal.Title ? .75f : inRun && G.P.hp <= 2 ? .5f : 1; // low souls: the music sinks under the heartbeat
             float lvl = MASTER * MUSIC * duck, step = MASTER * MUSIC * FADE * Time.unscaledDeltaTime;
             for (int k = 0; k < 2; k++) Fade(deck[k], k == live && playing >= 0 ? lvl * GAIN[playing] : 0, step);
-            Fade(layer, playing == BOSS && p2 ? lvl * GAIN[LAYER] : 0, step);
-            if (inRun && fn == null && queue.Count == 0) { Want(BOSS); Want(LAYER); } // idle during a run: have the boss theme ready before the boss room
+            Fade(layer, playing == BOSS && p2 ? lvl * GAIN[LAYER] : 0, step, playing == BOSS); // silent but running through the boss fight, so it stays in step
+            if (fn == null && queue.Count == 0) { if (inRun) { Want(BOSS); Want(LAYER); } else Want(0); } // idle: render what comes next (boss in a run, floor 1 from the hub)
             Render();
         }
-        static void Fade(AudioSource a, float to, float step) { a.volume = Mathf.MoveTowards(a.volume, to, step); if (to == 0 && a.volume == 0 && a.isPlaying) a.Stop(); }
+        static void Fade(AudioSource a, float to, float step, bool keep = false) { a.volume = Mathf.MoveTowards(a.volume, to, step); if (!keep && to == 0 && a.volume == 0 && a.isPlaying) a.Stop(); }
         static void Want(int th) { if (mclip[th] == null && jobTh != th && !queue.Contains(th)) queue.Add(th); }
         static AudioSource LoopSource(GameObject go) { var a = go.AddComponent<AudioSource>(); a.loop = true; a.volume = 0; a.playOnAwake = false; return a; }
 
