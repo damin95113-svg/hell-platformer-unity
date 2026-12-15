@@ -616,10 +616,35 @@ namespace Hell
             "##########################################################################",
         };
 
+        // Foundry: layered fight. Crumbling stones over the left spike pit, a vent tower in the middle with a moving slab up to
+        // the high bridges, a second pit crossed on a slab, floor vents in both lanes. The upper road skips the floor but not the shooters.
+        static readonly string[] Foundry =
+        {
+            "################################################################",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#..............................................................#",
+            "#........................e......................e..............#",
+            "#.....................=======...............=========..........#",
+            "#.....................................m..................e.....#",
+            "#.......e.............................................=======..#",
+            "#....=======..................et.e.............................#",
+            "#...............c.c..........######...........m................#",
+            "#............................######............................#",
+            "#..P.....e.....^^^^^....e.s..######.e.t..s..^^^^^..e...t..e.sX.#",
+            "################################################################",
+        };
+
         const int VerticalLayoutCount = 3;
         static readonly string[][] Fights = {
             AshStair, BrokenStair, Sluice, Gallery, Kiln, Terraces, Aqueduct, BellTower, Procession, Cistern, Watchtower,
-            Furnace, Colonnade, Ziggurat, Undercroft
+            Furnace, Colonnade, Ziggurat, Undercroft, Foundry
         };
         static readonly string[][] Calms = { Calm, Dais, Court, Crypt }, Arenas = { Arena, Pulpit, Stair };
         static readonly string[] FloorNames = { "로비", "블랙잭 라운지", "금고", "하이롤러 룸", "펜트하우스", "타락천사의 옥좌" };
@@ -830,7 +855,11 @@ namespace Hell
             if (!r.cleared && FightComplete(r))
             {
                 r.cleared = true;
-                if (r.type == RoomType.Fight) G.OnRoomClear?.Invoke();
+                if (r.type == RoomType.Fight)
+                {
+                    G.OnRoomClear?.Invoke();
+                    if (Elite) { Props.Spawn("hell", r.slots[0], Items.RandomHell()); Hud.Banner("정예 처치", "현상금으로 아이템이 떨어졌다"); }
+                }
                 else if (r.type == RoomType.Boss && G.floor == G.LAST) { G.modal = Modal.Win; return; }
             }
             if (JetLive)
