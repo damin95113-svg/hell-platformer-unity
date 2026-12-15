@@ -1,6 +1,7 @@
 // FireSkull: the fire-wing skull, the second elite of the elite rooms. It never lands: it hangs in the air above and beside the player,
 // gathers fire in its hands and throws one homing fireball that drags a burning tail.
-// States as in Enemies: 0 hover, 1 gather, 2 throw, 3 recover. f0 cooldown, f1 1 once the ball is out, f2 hover side (-1 left of the player, 1 right).
+// States as in Enemies: 0 hover, 1 gather, 2 throw, 3 recover. f0 cooldown, f1 1 once the ball is out, f2 hover side (-1 left of the player, 1 right),
+// f3 throws so far: every FAN_EVERY-th throw is a fan of three straight, faster balls instead of the homing one (a doubled glow warns of it).
 // Sheets (92x87, facing right, bottom-centre pivot; made by _art/fire_skull/build.py from the supplied drawings):
 // skull_move x6 = one wing beat (loops), skull_atk x6 = gather, gather close, thrust, hold, release (empty hands), wings up.
 // shot_fireball (31x31, centre) = the ball cut out of the release frame, pointing right.
@@ -16,6 +17,21 @@ namespace Hell
         const float FLY = 46, SIDE = 120, ABOVE = 64, RANGE = 300, FLAP_FPS = 9, DROP = 6, BLEND = .1f;
         static readonly Vector2 HAND = new(31, 34); // where the ball leaves the hands, from the feet, facing right
         static readonly Color EMBER = new(1, .55f, .15f), CORE = new(1, .9f, .55f), TAILC = new(1, .36f, .08f);
+        const int FAN_EVERY = 3; const float FAN_ANGLE = 20, FAN_SPEED = 1.5f;
+        static bool Fan(Enemy e) => ((int)e.f[3] + 1) % FAN_EVERY == 0; // the coming throw
+
+        /// A blow lands: embers spray off the bones and it is knocked back a little in the air.
+        internal static void Hit(Enemy e, Shot s)
+        {
+            var away = s != null && s.v.sqrMagnitude > 0 ? s.v.normalized : new Vector2(-e.ToPlayer, 0);
+            e.b.v += away * 40; Fx.Burst(e.C, EMBER, 5, 80, .3f, 2, -40);
+        }
+        /// The skull goes out: its fire bursts, then the bones' last embers fall.
+        internal static void Die(Enemy e)
+        {
+            Cam.Shake(3); Fx.Burst(e.C, EMBER, 26, 170, .5f, 3, 0); Fx.Burst(e.C, CORE, 12, 110, .35f, 2, 0); Fx.Flash(e.C, 90, EMBER, .4f);
+            for (int i = 0; i < 10; i++) Fx.Spark(e.C + new Vector2(G.Range(-20, 20), G.Range(-10, 20)), new Vector2(G.Range(-30, 30), G.Range(0, 40)), EMBER, G.Range(.6f, 1.1f), 2, 300);
+        }
 
         class Pose { public string sheet = "skull_move", old; public int frame, oldFrame; public float blend; }
         static Pose Of(Enemy e) => (Pose)(e.data ??= new Pose());
@@ -69,6 +85,16 @@ namespace Hell
         {
             var from = Hand(e); var dir = (G.PC - from).normalized;
             float spd = BALL_SPEED * (1 + .04f * (G.floor - 1));
+            if (++e.f[3] % FAN_EVERY == 0) // the fan: three straight balls, no tail, no turning: step out of the lanes the guides showed
+            {
+                for (int i = -1; i <= 1; i++)
+                {
+                    var f = Enemies.Bullet(from, V.Rot(dir, i * FAN_ANGLE) * spd * FAN_SPEED, 1, BALL_R);
+                    f.sheet = "shot_fireball"; f.col = Color.white; f.life = 3;
+                    f.onDie = q => Fx.Burst(q.p, EMBER, 8, 80, .3f, 2);
+                }
+                Fx.Burst(from, EMBER, 12, 90, .3f, 2, 0); Cam.Shake(2); return;
+            }
             var s = Enemies.Bullet(from, dir * spd, 1, BALL_R);
             s.sheet = "shot_fireball"; s.col = Color.white; s.homing = BALL_TURN; s.life = BALL_LIFE; s.tail = TAIL; s.tailCol = TAILC;
             s.onTick = q =>
@@ -112,6 +138,13 @@ namespace Hell
                 float k = Mathf.Clamp01(e.st / GATHER);
                 Draw.Disc(Hand(e) + new Vector2(-e.face * 14, 0), 3 + 5 * k, EMBER.A(.25f + .2f * k), 19);
                 Enemies.DrawWindupMark(e, k);
+                bool fan = Fan(e); if (fan) Draw.Disc(Hand(e) + new Vector2(-e.face * 14, 0), 6 + 7 * k, CORE.A(.2f * k), 18); // the fan gathers a bigger fire
+                var h = Hand(e); var dir = (G.PC - h).normalized; // short guides where the ball(s) will leave
+                for (int i = fan ? -1 : 0; i <= (fan ? 1 : 0); i++)
+                {
+                    var a = V.Rot(dir, i * FAN_ANGLE);
+                    Draw.Line(h + a * 10, h + a * (20 + 50 * k), 1, new Color(1, .4f, .15f, .2f + .6f * k), 45);
+                }
             }
             Enemies.DrawEliteBar(e, e.b.p.y + 86, 40);
         }

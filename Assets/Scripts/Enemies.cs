@@ -51,7 +51,11 @@ namespace Hell
         {
             if (inited) return; inited = true;
             G.OnKill += OnKill;
-            G.OnHit += (e, _, _) => { if (e.kind == SmallImp.Kind && !e.dead) e.f[5] = e.t + SmallImp.FLINCH; };
+            G.OnHit += (e, _, s) =>
+            {
+                if (e.kind == SmallImp.Kind && !e.dead) e.f[5] = e.t + SmallImp.FLINCH;
+                if (e.kind == Rider.Kind) Rider.Hit(e); else if (e.kind == FireSkull.Kind) FireSkull.Hit(e, s); else if (e.kind == SkullGoblin.Kind) SkullGoblin.Hit(e);
+            };
         }
 
         public static Enemy Spawn(string kind, Vector2 feet)
@@ -129,7 +133,7 @@ namespace Hell
 
         public static bool BlocksProjectile(Enemy e, Shot shot)
         {
-            if (!(e.kind == "guard" || Affix(e) == SHIELD) || e.state != 0 || (shot.p.x - e.C.x) * e.face < 0 ||
+            if (!(e.kind == "guard" || Affix(e) == SHIELD) || e.state != 0 || shot.tag == (object)BLAST || (shot.p.x - e.C.x) * e.face < 0 ||
                 shot.v.x * e.face >= 0 || shot.p.y > e.R.yMax - 2) return false;
             Fx.Burst(shot.p, Pal.Gold, 6, 60);
             return true;
@@ -510,7 +514,7 @@ namespace Hell
         static void Fuse(Vector2 at)
         {
             var s = Bullet(at, Vector2.zero, 1, 3); s.ghost = true; s.rot = false; s.life = FUSE + 1;
-            s.friendly = true; s.dmg = 0; s.pierce = 9999; // inert until it bursts: harmless to touch, never swallowed by a dash
+            s.friendly = true; s.dmg = 0; s.pierce = 9999; s.tag = BLAST; // inert until it bursts: harmless to touch, never swallowed by a dash or a shield
             s.onTick = q => // spawns from onTick, not onDie: onDie may run inside Shots.Erase's foreach
             {
                 q.scale = 1 + q.age / FUSE;
@@ -773,6 +777,7 @@ namespace Hell
         {
             Fx.Burst(e.C, BLOOD, 14, 130, .45f, 3); Cam.Kick((e.C - G.PC).normalized * 4);
             if (e.boss) return;
+            if (e.kind == Rider.Kind) Rider.Die(e); else if (e.kind == FireSkull.Kind) FireSkull.Die(e); else if (e.kind == SkullGoblin.Kind) SkullGoblin.Die(e);
             for (int i = 0; i < 4; i++) // the soul leaves: a few pale motes drift up and away
                 Fx.Spark(e.C + new Vector2(G.Range(-4, 4), G.Range(-2, 4)), new Vector2(G.Range(-10, 10), G.Range(25, 50)), SOUL, G.Range(.6f, 1f), i == 0 ? 3 : 2, -30);
             // shortcut: adding to G.enemies here is safe for index loops; any foreach over G.enemies that hurts enemies would throw
