@@ -89,7 +89,7 @@ namespace Hell
             if (Blessing == "tarot") Props.Spawn("tarot", G.P.b.p + Vector2.right * 24);
             if (Blessing == "purse") G.P.blood += 40;
             if (Blessing == "shard") Items.shards += 20;
-            if (Blessing == "gift") Items.Give("hell", null);
+            if (Blessing == "gift") { Items.Give("hell", null); Hud.Toast("지옥의 선물 · " + Items.HellName(Items.hells[^1])); } // Hud clears its get popup on OnNewRun, which runs after this
         }
 
         /// Puts the people in the town room and lays out three blessings.

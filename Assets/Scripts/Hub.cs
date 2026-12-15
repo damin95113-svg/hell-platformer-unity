@@ -224,7 +224,9 @@ namespace Hell
             Ui.Label(new Rect(gr.x + 12, gr.y + 4, 200, 24), "다음 목표", 17, Pal.Gold, TextAnchor.MiddleLeft);
             Ui.Label(new Rect(gr.xMax - 212, gr.y + 4, 200, 24), $"달성한 업적 {M.done.Count}", 13, Color.gray, TextAnchor.MiddleRight);
             float gy = gr.y + 30;
-            foreach (string g in NextGoals(2)) { Ui.Label(new Rect(gr.x + 16, gy, 544, 20), "· " + g, 14, Color.white, TextAnchor.MiddleLeft); gy += 20; }
+            foreach (string g in NextGoals(1)) Ui.Label(new Rect(gr.x + 16, gy, 544, 20), "· " + g, 14, Color.white, TextAnchor.MiddleLeft);
+            int Got(string pre) => M.done.Count(d => d.StartsWith(pre));
+            Ui.Label(new Rect(gr.x + 16, gy + 20, 544, 20), $"· 언제나 · 새 보스 ★ {BOSS_V} ({Got("boss:")})   성물마다 정복 ★ {RELIC_V} ({Got("win:")}/{Items.RELICS.Length})   5세트 ★ {SET_V} ({Got("set:")})", 13, Color.white.A(.8f), TextAnchor.MiddleLeft);
             Ui.Label(new Rect(gr.x + 16, gr.yMax - 24, 544, 20), NextBuy(), 13, Pal.Gold, TextAnchor.MiddleLeft);
             // payoff of the last purchase: gold burst from the button, white flash, the name called out
             for (int k = sparks.Count - 1; k >= 0; k--)
