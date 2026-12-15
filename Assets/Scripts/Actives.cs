@@ -40,7 +40,7 @@ namespace Hell
 
         public static void Tick()
         {
-            if (cd > 0) cd -= G.DT;
+            if (cd > 0 && (cd -= G.DT) <= 0 && id != null && !G.P.dead) { Fx.Burst(G.P.b.C, Pal.Gold, 8, 80, .3f, 2, 0); Weapons.Ring(G.P.b.C, 20, Pal.Gold, .25f); } // ready again: a small gold ping
             if (buff != null && (buffT -= G.DT) <= 0) { buff = null; Items.Rebuild(); }
             if (!Inp.active || G.P.dead) return;
             if (id == null) { Hud.Toast("액티브 스킬이 없다"); return; }
@@ -55,11 +55,12 @@ namespace Hell
             var P = G.P; var c = P.b.C;
             switch (a)
             {
-                case "hellfire": Weapons.Blast(c, 80, 3, FIRE); Cam.Shake(3); return true;
+                case "hellfire": Weapons.Blast(c, 80, 3, FIRE); Cam.Shake(3); Weapons.Ring(c, 100, FIRE, .45f); Fx.Burst(c, FIRE, 24, 180, .5f, 3, 200); return true;
                 case "warp":
                     {
                         int n = Shots.Erase(null, CYAN);
                         Shots.Clear(true); // off the screen at once; safe: Items.Tick runs after Shots.Tick, nothing is iterating the list
+                        Weapons.Ring(c, 220, CYAN, .5f); Weapons.Ring(c, 120, Color.white, .35f); Fx.Burst(c, CYAN, 12, 120, .4f, 2, 0);
                         Hud.Toast("시간이 멈췄다 · 탄 " + n + "개 소멸"); return true;
                     }
                 case "shadow":
@@ -67,16 +68,17 @@ namespace Hell
                         var dir = P.aim.sqrMagnitude > .01f ? P.aim.normalized : new Vector2(P.face, 0);
                         float d = Mathf.Max(0, Phys.Ray(c, dir, 80) - 12); // stop short of a wall (half the body height)
                         Fx.Burst(c, SHADE, 10, 70);
+                        for (int i = 1; i < 8; i++) Fx.Spark(c + dir * d * i / 8, new Vector2(0, G.Range(10, 30)), SHADE.A(.8f), .35f, 3); // afterimage trail
                         P.b.p += dir * d; P.b.v = Vector2.zero; Player.Inv(.4f);
-                        Fx.Burst(P.b.C, SHADE, 10, 70); return true;
+                        Fx.Burst(P.b.C, SHADE, 10, 70); Weapons.Ring(P.b.C, 26, SHADE, .25f); return true;
                     }
                 case "thirst": case "frenzy":
                     buff = a; buffT = a == "thirst" ? 5 : 10;
                     if (a == "frenzy" && P.hp > 1) P.hp--; // the price: half a soul, never the last one
-                    Items.Rebuild(); Fx.Burst(c, BLOOD, 12, 90); Hud.Toast(Get(a).n + " · " + Get(a).d); return true;
+                    Items.Rebuild(); Fx.Burst(c, BLOOD, 12, 90); Weapons.Ring(c, 34, BLOOD, .35f); Hud.Toast(Get(a).n + " · " + Get(a).d); return true;
                 case "reap":
                     if (P.hp >= P.maxHp) { Hud.Toast("영혼이 가득하다"); return false; }
-                    Player.Heal(1); Fx.Burst(c, CYAN, 10, 60); return true;
+                    Player.Heal(1); Fx.Burst(c, CYAN, 10, 60); for (int i = 0; i < 8; i++) Fx.Spark(c + new Vector2(G.Range(-10, 10), -10), new Vector2(0, G.Range(40, 80)), CYAN, .6f, 2); return true;
                 case "chain":
                     {
                         var near = G.Near(c, 160).Take(3).ToList();
@@ -84,7 +86,7 @@ namespace Hell
                         foreach (var e in near)
                         {
                             e.Stun(2); e.Hurt(Weapons.Power * (e.boss ? 3 : 1), e.C - c); // bosses ignore stun (Enemy.Stun): a heavy hit instead
-                            Fx.Burst(e.C, SHADE, 6, 50);
+                            Fx.Burst(e.C, SHADE, 6, 50); Weapons.Link(c, e.C);
                         }
                         return true;
                     }
@@ -92,8 +94,10 @@ namespace Hell
                     {
                         var live = G.enemies.Where(e => !e.dead).ToList();
                         if (live.Count == 0) { Hud.Toast("벼락 맞을 적이 없다"); return false; }
-                        for (int i = 0; i < 5; i++) { live.RemoveAll(e => e.dead); if (live.Count == 0) break; Weapons.Blast(G.Pick(live).C, 30, 2, CYAN, true); }
-                        Cam.Shake(3); return true;
+                        Weapons.Blast(G.Pick(live).C, 30, 2, CYAN, true); Cam.Shake(3);
+                        for (int i = 1; i < 5; i++) // the rest fall one by one, a beat apart: a storm, not one flash
+                            Weapons.After(.12f * i, () => { var l = G.enemies.Where(e => !e.dead).ToList(); if (l.Count == 0) return; Weapons.Blast(G.Pick(l).C, 30, 2, CYAN, true); Cam.Shake(2); });
+                        return true;
                     }
             }
             return false;
