@@ -177,6 +177,82 @@ namespace Hell
             Art.Disc(s, 20, Pal.Cyan.A(.18f), 11); Art.Sprite("pk_soul", 0, s, layer: 12, scale: 2);
             Art.Light(s, 130, Pal.Cyan.A(.9f)); Art.Glow(s, 26, Pal.Cyan.A(.3f), 11);
         }
+        static readonly Color BONE = new(.92f, .88f, .78f), SOOT = new(.07f, .04f, .06f);
+        /// A small grinning skull centred at c (slot reels and crest).
+        static void Skull(Vector2 c, int layer, Color bone)
+        {
+            Art.Disc(c + Vector2.up, 3.5f, bone, layer); Art.Rect(new Rect(c.x - 2, c.y - 3, 4, 2), bone, layer);
+            Art.Rect(new Rect(c.x - 2, c.y, 1.5f, 1.5f), SOOT, layer + 1); Art.Rect(new Rect(c.x + .5f, c.y, 1.5f, 1.5f), SOOT, layer + 1);
+        }
+
+        /// The skull slot machine: a gilded cabinet on a plinth, a skull crest, three spinning reels (coin, soul, skull), a lever and spilt coins.
+        static void DrawSlot(Vector2 p, float t, bool used)
+        {
+            Color body = used ? SPENT : new Color(.45f, .1f, .14f), trim = used ? SPENT : Pal.Gold;
+            Art.Rect(new Rect(p.x - 19, p.y, 38, 5), SOOT, 9);                                   // plinth
+            Art.Rect(new Rect(p.x - 16, p.y + 5, 32, 40), body, 9);                               // cabinet
+            Art.Rect(new Rect(p.x - 16, p.y + 5, 32, 2), trim, 10); Art.Rect(new Rect(p.x - 16, p.y + 43, 32, 2), trim, 10);
+            Art.Rect(new Rect(p.x - 16, p.y + 5, 2, 40), trim, 10); Art.Rect(new Rect(p.x + 14, p.y + 5, 2, 40), trim, 10);
+            Art.Rect(new Rect(p.x - 12, p.y + 10, 24, 6), SOOT, 10); Art.Rect(new Rect(p.x - 3, p.y + 12, 6, 1), trim, 11); // coin tray and slot
+            Art.Rect(new Rect(p.x - 12, p.y + 21, 24, 14), SOOT, 10);                              // reel window
+            for (int i = 0; i < 3; i++)
+            {
+                Vector2 c = p + new Vector2(-8 + i * 8, 28);
+                int face = used ? 2 : Mathf.FloorToInt(t * (5 + i) + i * 1.7f) % 3; // the reels run at different speeds
+                if (face == 0) Art.Disc(c, 3, Pal.Gold, 11);
+                else if (face == 1) Art.Disc(c, 3, Pal.Cyan, 11);
+                else Skull(c, 11, used ? SPENT : BONE);
+            }
+            Skull(p + new Vector2(0, 51), 11, used ? SPENT : BONE);                               // the crest
+            Art.Rect(new Rect(p.x - 8, p.y + 45, 16, 2), trim, 10);
+            Vector2 knob = p + (used ? new Vector2(22, 22) : new Vector2(21, 42 + Mathf.Round(Mathf.Sin(t * 3)))); // pulled down once spent
+            Art.Line(p + new Vector2(16, 24), knob, 2, trim, 9); Art.Disc(knob, 3, used ? SPENT : Pal.Ember, 10);
+            if (used) return;
+            for (int i = 0; i < 3; i++) Art.Disc(p + new Vector2(-24 + i * 4, 2 + (i == 1 ? 2 : 0)), 2, Pal.Gold, 10); // coins spilt at its foot
+            Art.Glow(p + Vector2.up * 28, 20, Pal.Gold.A(.25f), 11);
+        }
+
+        /// The sealed coffin on trestles: chains and a gold cross while it is shut, the lid knocking from inside; once opened the lid leans on the floor.
+        static void DrawCoffin(Vector2 p, float t, bool used)
+        {
+            Color wood = used ? SPENT : new Color(.3f, .19f, .17f), dark = new Color(.15f, .08f, .09f), chain = new Color(.55f, .55f, .6f);
+            Art.Rect(new Rect(p.x - 20, p.y, 4, 9), dark, 9); Art.Rect(new Rect(p.x + 16, p.y, 4, 9), dark, 9); // trestles
+            Art.Rect(new Rect(p.x - 26, p.y + 9, 52, 12), dark, 9); Art.Rect(new Rect(p.x - 25, p.y + 10, 50, 10), wood, 9);
+            for (int s = -1; s <= 1; s += 2) // a candle at each end
+            {
+                Art.Rect(new Rect(p.x + s * 34 - 1, p.y, 3, 9), BONE, 9);
+                if (!used) { Art.Disc(p + new Vector2(s * 34 + .5f, 11), 1.5f, Pal.Gold, 10); Rooms.Fire(p + new Vector2(s * 34, 12), 3 + s, .35f); }
+            }
+            if (used)
+            {
+                Art.Rect(new Rect(p.x - 23, p.y + 19, 46, 2), SOOT, 10);                         // the empty box
+                Art.Line(p + new Vector2(28, 0), p + new Vector2(44, 26), 5, wood, 8);             // the lid leant against the wall
+                return;
+            }
+            float knock = G.Blink(t, .6f) && G.Blink(t, 9) ? 1 : 0;                               // bursts of knocking
+            var lid = new Rect(p.x - 27, p.y + 21 + knock, 54, 5);
+            Art.Rect(lid, new Color(.4f, .26f, .22f), 10);
+            Art.Rect(new Rect(p.x - 1, lid.y - 9, 2, 13), Pal.Gold, 11); Art.Rect(new Rect(p.x - 4, lid.y - 2, 8, 2), Pal.Gold, 11); // cross
+            for (int s = -1; s <= 1; s += 2) Art.Line(p + new Vector2(s * 14, 9), p + new Vector2(s * 10, lid.yMax - p.y), 1, chain, 11);
+        }
+
+        /// The underworld pawnshop: the hooded broker (tinted green) behind a counter with a soul in a jar, a coin stack, a tarot card and a barrel.
+        static void DrawPawn(Vector2 p, float t, bool used, bool flip)
+        {
+            if (!used) Art.Sprite("npc_broker", Art.Anim("npc_broker", 2, t), p + Vector2.up * 4, flip, 9, new Color(.55f, .95f, .65f));
+            Art.Sprite("barrel", 0, p + new Vector2(32, 0), false, 9);
+            Art.Rect(new Rect(p.x - 26, p.y, 52, 15), new Color(.22f, .13f, .11f), 10);          // counter
+            Art.Rect(new Rect(p.x - 28, p.y + 15, 56, 3), new Color(.4f, .26f, .18f), 10);
+            Art.Rect(new Rect(p.x - 22, p.y + 4, 44, 1), new Color(.32f, .2f, .15f), 11);
+            for (int i = 0; i < 3; i++) Art.Rect(new Rect(p.x - 20, p.y + 18 + i * 2, 7, 2), i % 2 == 0 ? Pal.Gold : new Color(.8f, .6f, .25f), 11); // coin stack
+            Art.Rect(new Rect(p.x - 8, p.y + 18, 7, 10), new Color(.35f, .2f, .45f), 11); Art.Rect(new Rect(p.x - 7, p.y + 19, 5, 8), new Color(.75f, .6f, .95f), 11); // a tarot card
+            var jar = new Rect(p.x + 8, p.y + 18, 11, 13);
+            Art.Rect(jar, new Color(.6f, .85f, 1, .22f), 11); Art.Rect(new Rect(jar.x - 1, jar.yMax, 13, 2), new Color(.4f, .3f, .25f), 11);
+            if (used) return;
+            var soul = jar.center + Vector2.up * Mathf.Round(Mathf.Sin(t * 3));
+            Art.Disc(soul, 3, Pal.Cyan, 12); Art.Glow(soul, 14, Pal.Cyan.A(.35f), 12);
+        }
+
         public static void Draw(string id, Vector2 p, float t, bool used, bool near)
         {
             Color tint = used ? SPENT : Color.white;
@@ -202,23 +278,9 @@ namespace Hell
                     if (used) break;
                     var s = p + Vector2.up * (22 + Mathf.Round(Mathf.Sin(t * 2) * 3));
                     Art.Disc(s, 18, Pal.Cyan.A(.18f), 9); Art.Sprite("pk_soul", 0, s, flip, 10, tint, scale: 2); break;
-                case "slot": // a cabinet with three reels and a lever; the reels spin while it can be played
-                    Art.Rect(new Rect(p.x - 16, p.y, 32, 46), used ? SPENT : Pal.Wine, 9);
-                    Art.Rect(new Rect(p.x - 13, p.y + 24, 26, 12), new Color(.1f, .05f, .08f), 10);
-                    for (int i = 0; i < 3; i++)
-                        Art.Rect(new Rect(p.x - 11 + i * 8, p.y + 26 + (used ? 0 : Mathf.Repeat(t * 40 + i * 3, 6)), 6, 4), used ? SPENT : i == 1 ? Pal.Gold : Pal.Ember, 11);
-                    Art.Rect(new Rect(p.x + 16, p.y + 22, 2, 20), Pal.Gold, 9);
-                    Art.Disc(p + new Vector2(17, used ? 24 : 43), 3, used ? SPENT : Pal.Ember, 10);
-                    break;
-                case "coffin":
-                    Art.Rect(new Rect(p.x - 24, p.y, 48, 14), used ? SPENT : new Color(.32f, .22f, .2f), 9);
-                    Art.Rect(new Rect(p.x - 22, p.y + 14, 44, used ? 3 : 4), used ? SPENT : new Color(.45f, .32f, .27f), 10);
-                    if (!used) Art.Rect(new Rect(p.x - 1, p.y + 2, 2, 10), Pal.Gold, 10);
-                    if (!used && G.Blink(t, 1.5f)) Art.Rect(new Rect(p.x - 22 + Mathf.Repeat(t * 23, 40), p.y + 14, 3, 2), new Color(0, 0, 0, .8f), 11); // the lid twitches
-                    break;
-                case "pawn":
-                    if (!used) Art.Sprite("npc_broker", Art.Anim("npc_broker", 2, t), p, flip, 10, new Color(.55f, .95f, .65f));
-                    break;
+                case "slot": DrawSlot(p, t, used); break;
+                case "coffin": DrawCoffin(p, t, used); break;
+                case "pawn": DrawPawn(p, t, used, flip); break;
             }
             if (!used && near) Art.Text(p + Vector2.up * 84, Row(id).line, Color.white, 12, true);
         }
