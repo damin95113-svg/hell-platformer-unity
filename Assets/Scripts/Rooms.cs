@@ -830,7 +830,11 @@ namespace Hell
             if (!r.cleared && FightComplete(r))
             {
                 r.cleared = true;
-                if (r.type == RoomType.Fight) G.OnRoomClear?.Invoke();
+                if (r.type == RoomType.Fight)
+                {
+                    G.OnRoomClear?.Invoke();
+                    if (Elite) { Props.Spawn("hell", r.slots[0] + Vector2.left * 28, Items.RandomHell()); Hud.Banner("정예 처치", "현상금으로 아이템이 떨어졌다"); }
+                }
                 else if (r.type == RoomType.Boss && G.floor == G.LAST) { G.modal = Modal.Win; return; }
             }
             if (JetLive)

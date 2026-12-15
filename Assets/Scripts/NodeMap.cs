@@ -11,7 +11,7 @@ namespace Hell
         {
             public readonly int Row, Column;
             public RoomType Type { get; internal set; }
-            public bool Elite => Row is 3 or 9;
+            public bool Elite { get; internal set; } // rows 3 and 9: some fights there are elite, so a route can seek or dodge them
             public IReadOnlyList<Node> Next => Links;
             internal readonly List<Node> Links = new(2);
             internal Node(int row, int column) { Row = row; Column = column; }
@@ -58,6 +58,14 @@ namespace Hell
                         7 => RoomType.Event, Last - 1 => RoomType.Heal, // a "?" halfway and a spring before the boss on every path
                         Last - 2 => G.rng.Next(2) == 0 ? RoomType.Shop : RoomType.Altar,
                         _ => RollType(node) };
+                    node.Elite = r is 3 or 9;
+                }
+                // An elite pays a bounty (Rooms), so a row of them with one plain fight beside makes a real choice. Floor 1 row 3 stays the scripted rider.
+                if (r is 3 or 9 && count > 1 && !(r == 3 && G.floor == 1))
+                {
+                    int plain = G.rng.Next(count);
+                    foreach (var n in row) n.Elite = n.Column != plain && G.Chance(.6f);
+                    if (!System.Array.Exists(row, n => n.Elite)) row[(plain + 1) % count].Elite = true;
                 }
             }
             path.Clear();
@@ -74,9 +82,18 @@ namespace Hell
                     < 69 => RoomType.Dice, < 77 => RoomType.Altar, < 85 => RoomType.Shop,
                     < 90 => RoomType.Heal, _ => RoomType.Event };
                 if (type == RoomType.Event && node.Row == 8) continue; // right after the fixed one
+                // no three fights in a row on any route
+                if (type == RoomType.Fight && node.Links.TrueForAll(a => a.Type == RoomType.Fight && a.Links.TrueForAll(b => b.Type == RoomType.Fight))) continue;
                 if (type == RoomType.Fight || !node.Links.Exists(next => next.Type == type)) return type;
             }
         }
+
+        static string Hint(Node n) => n.Elite ? "강적이 섞인 전투 · 이기면 아이템 현상금" : n.Type switch {
+            RoomType.Start => "숨 돌리는 방 · 대장간이 있다", RoomType.Fight => "적을 모두 쓰러뜨리면 상자가 열린다",
+            RoomType.Chest => "금고 · 아이템과 타로, 골드", RoomType.Shop => "상인 · 골드로 물건을 산다",
+            RoomType.Altar => "제단 · 대가를 치르고 힘을 얻는다", RoomType.Rift => "균열 · 성물을 강화한다",
+            RoomType.Dice => "오로바스의 주사위 내기", RoomType.Heal => "영혼의 샘 · 회복하거나 골드를 건진다",
+            RoomType.Event => "무슨 일이 기다리는지 모른다", RoomType.Boss => "이 층의 주인", _ => "" };
 
         public static void Advance(int choice) => path.Add(Current.Links[choice]);
 
@@ -240,6 +257,12 @@ namespace Hell
                 var label = new Rect(p.x - 26, icon.yMax, 52, 18);
                 Ui.Label(label, node.Elite ? "정예" : RoomInfo.Label(node.Type), 14, gold.A(seen), TextAnchor.MiddleCenter);
                 if (!readOnly && pending < 0 && Ui.Click(Ui.Hover(icon) || Ui.Hover(label))) selected = link;
+            }
+            if (!readOnly && selected < Current.Links.Count) // what the highlighted room holds, one line above the keys
+            {
+                var pick = Current.Links[selected];
+                Ui.Box(new Rect(0, Ui.H - 58, Ui.W, 26), new Color(0, 0, 0, .55f)); // reads over the row below the player
+                Ui.Label(new Rect(0, Ui.H - 56, Ui.W, 24), (pick.Elite ? "정예" : RoomInfo.Label(pick.Type)) + " · " + Hint(pick), 15, gold, TextAnchor.MiddleCenter);
             }
             Vector2 here = Center(Current);
             if (Edge(here.y) > 0) Ui.Sprite(new Rect(here.x + 4, here.y - 47, 40, 40), "player_idle", 0, Color.white.A(Edge(here.y)));
