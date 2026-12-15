@@ -28,7 +28,7 @@ namespace Hell
         const int SLOT_PULLS = 3, PAWN_TAROT = 20;
         static int PawnGold => 20 + 6 * G.floor;
         static int RedeemCost => 40 + 10 * G.floor;
-        static int CoffinGold => 8 + 2 * G.floor;
+        static int CoffinGold => 15 + 3 * G.floor;
         static (string id, string n, string verb, string line) Row(string id) => ALL.First(e => e.id == id);
         public static string Verb(string id) => Row(id).verb;
 
@@ -100,9 +100,9 @@ namespace Hell
                     opts.Add(Offer("못을 뽑는다", "안에 든 것이 보물이길 빈다", "icon_hell", 0, () =>
                     {
                         done(); Cam.Shake(3); Fx.Burst(p + Vector2.up * 16, new Color(.5f, .45f, .55f), 26, 150);
-                        if (G.Chance(.5f)) { Props.Spawn("hell", p, Items.RandomHell(2, min: 3)); Hud.Banner("관 속의 보물", "주인은 이미 떠난 뒤였다"); }
-                        else { Wake(new[] { "ghoul", "ram", "blade" }, p, "관 주인을 다시 눕혔다"); Hud.Banner("관 주인이 깨어났다!", "한 대도 맞지 않으면 보물을 내놓는다"); }
-                    }, "반반 · 체력 3배 정예가 깨어난다", "반반 · 영웅급 아이템"));
+                        if (G.Chance(.35f)) { Props.Spawn("hell", p, Items.RandomHell(2, min: 3)); Hud.Banner("관 속의 보물", "주인은 이미 떠난 뒤였다"); }
+                        else { Wake(new[] { "hound", "imp", "brute" }, p, "관 주인을 다시 눕혔다"); Hud.Banner("관 주인이 깨어났다!", "한 대도 맞지 않으면 보물을 내놓는다"); }
+                    }, "65% · 체력 3배 정예가 깨어난다", "35% · 영웅급 아이템"));
                     opts.Add(Offer("뚜껑의 동전만 줍는다", "골드 " + CoffinGold + "개 · 관은 그대로 둔다", "ui_gold", 0, () =>
                     { done(); G.P.blood += CoffinGold; Fx.Burst(p + Vector2.up * 20, Pal.Gold, 12, 100); Hud.Toast("골드 +" + CoffinGold + " · 긁는 소리가 멎었다"); }));
                     break;

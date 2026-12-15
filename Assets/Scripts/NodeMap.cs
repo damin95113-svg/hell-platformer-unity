@@ -89,10 +89,10 @@ namespace Hell
         }
 
         static string Hint(Node n) => n.Elite ? "강적이 섞인 전투 · 이기면 아이템 현상금" : n.Type switch {
-            RoomType.Start => "숨 돌리는 방 · 대장간이 있다", RoomType.Fight => "적을 모두 쓰러뜨리면 상자가 열린다",
-            RoomType.Chest => "금고 · 아이템과 타로, 골드", RoomType.Shop => "상인 · 골드로 물건을 산다",
-            RoomType.Altar => "제단 · 대가를 치르고 힘을 얻는다", RoomType.Rift => "균열 · 성물을 강화한다",
-            RoomType.Dice => "오로바스의 주사위 내기", RoomType.Heal => "영혼의 샘 · 회복하거나 골드를 건진다",
+            RoomType.Start => "숨 돌리는 방 · 천사상에 조각을 바친다", RoomType.Fight => "적을 모두 쓰러뜨리면 상자가 열린다",
+            RoomType.Chest => "아이템과 타로, 골드가 든 금고", RoomType.Shop => "골드로 물건을 산다",
+            RoomType.Altar => "대가를 치르고 힘을 얻는다", RoomType.Rift => "성물을 강화한다",
+            RoomType.Dice => "오로바스의 주사위 내기", RoomType.Heal => "영혼의 샘에서 회복하거나 골드를 건진다",
             RoomType.Event => "무슨 일이 기다리는지 모른다", RoomType.Boss => "이 층의 주인", _ => "" };
 
         public static void Advance(int choice) => path.Add(Current.Links[choice]);
