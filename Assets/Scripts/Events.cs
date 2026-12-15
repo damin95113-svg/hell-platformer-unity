@@ -1,4 +1,4 @@
-// Events: the five "?" rooms and the soul spring of the heal rooms. Props owns the prop (reach, E, used flag);
+// Events: the eight "?" rooms and the soul spring of the heal rooms. Props owns the prop (reach, E, used flag);
 // this file owns what it looks like, what it offers and what the choice does. Every offer names its price before it is taken.
 using System;
 using System.Collections.Generic;
@@ -21,24 +21,31 @@ namespace Hell
             ("mirror", "저주의 거울", "거울 들여다보기", "거울 속 카드가 뒤집혀 있다"),
             ("vault", "낡은 금고", "금고 열기", "안에서 금화 소리와 딸깍 소리가 난다"),
             ("soul", "길 잃은 영혼", "말 걸기", "...나가는 길을 아시나요?"),
+            ("slot", "해골 슬롯머신", "레버 당기기", "덜컹, 덜컹... 레버가 손짓한다"),
+            ("coffin", "봉인된 관", "관 살피기", "관 속에서 긁는 소리가 난다"),
+            ("pawn", "저승 전당포", "흥정하기", "영혼도, 카드도, 값만 맞으면 받지."),
         };
+        const int SLOT_PULLS = 3, PAWN_TAROT = 20;
+        static int PawnGold => 20 + 6 * G.floor;
+        static int RedeemCost => 40 + 10 * G.floor;
+        static int CoffinGold => 8 + 2 * G.floor;
         static (string id, string n, string verb, string line) Row(string id) => ALL.First(e => e.id == id);
         public static string Verb(string id) => Row(id).verb;
 
         static readonly List<string> left = new(); static string last; // events not met yet this run, and the latest one
-        static bool duel, hurt; static Vector2 ring;
+        static bool duel, hurt; static Vector2 ring; static int pulls; // pulls: slot levers used in this room
 
         public static void Init()
         {
             G.OnNewRun += left.Clear;
-            G.OnRoomEnter += () => duel = false;
+            G.OnRoomEnter += () => { duel = false; pulls = 0; };
             G.OnPlayerHurt += () => hurt = true;
         }
 
-        /// The next event of the run: none repeats until all five were met, and none shows up that could not be used.
+        /// The next event of the run: none repeats until all were met, and none shows up that could not be used.
         public static string Next()
         {
-            bool Fits(string id) => id switch { "mirror" => Items.MirrorCards.Any(), "devil" => G.P.maxHp > 2 && Items.HellLeft(3), "duel" => Items.HellLeft(3), _ => true };
+            bool Fits(string id) => id switch { "mirror" => Items.MirrorCards.Any(), "devil" => G.P.maxHp > 2 && Items.HellLeft(3), "duel" or "coffin" => Items.HellLeft(3), _ => true };
             if (!left.Any(Fits)) { left.Clear(); left.AddRange(ALL.Select(e => e.id).Where(id => id != last)); } // never twice in a row
             string pick = G.Pick(left.Where(Fits).ToArray()); left.Remove(pick); return last = pick;
         }
@@ -62,9 +69,7 @@ namespace Hell
                 case "duel":
                     opts.Add(Offer("받아들인다", "이길 때까지 문이 잠긴다", "sign", 0, () =>
                     {
-                        done(); duel = true; hurt = false; ring = p; G.room.cleared = false;
-                        float side = G.PC.x > G.room.PxW / 2 ? -1 : 1; // the far side of the room from the player
-                        Enemies.SpawnElite(G.Pick(new[] { "blade", "brute", "guard" }), new Vector2(Mathf.Clamp(G.PC.x + side * DUEL_GAP, 40, G.room.PxW - 40), p.y), DUEL_HP);
+                        done(); Wake(new[] { "blade", "brute", "guard" }, p);
                         Hud.Banner("피의 결투", "한 대도 맞지 않으면 보상이 커진다");
                     }, "체력 3배 정예와 1대1", "맞지 않고 이기면 영웅급 아이템"));
                     break;
@@ -85,8 +90,60 @@ namespace Hell
                     opts.Add(Offer("길을 알려 준다", "고마움의 표시로 영혼을 나눠 준다", "pk_soul", 0, () => { done(); Player.Heal(G.P.maxHp); Fx.Burst(G.PC, Pal.Cyan, 24, 120); Hud.Banner("영혼이 가득 찼다"); }, null, null));
                     opts.Add(Offer("팔아넘긴다", "골드 " + RESCUE_GOLD + "개를 받는다", "ui_gold", 0, () => { done(); G.P.blood += RESCUE_GOLD; Fx.Burst(p + Vector2.up * 20, Pal.Gold, 20, 120); Hud.Banner("골드 +" + RESCUE_GOLD); }));
                     break;
+                case "slot":
+                    foreach (var (stake, luck) in new[] { (10, 0), (25, 1) })
+                        opts.Add(Offer("골드 " + stake + " 넣고 당기기", luck == 0 ? "꽝이 잦다" : "판돈이 크면 왕관도 잘 뜬다", "ui_gold", 0,
+                            () => Pull(stake, luck, p, done), "해골 셋이면 영혼 반 칸", luck == 0 ? "왕관 셋 8% · 아이템" : "왕관 셋 20% · 아이템", stake));
+                    Items.OpenChoice($"{Row(id).n} · 레버 {SLOT_PULLS - pulls}번 남음", opts);
+                    return;
+                case "coffin":
+                    opts.Add(Offer("못을 뽑는다", "안에 든 것이 보물이길 빈다", "icon_hell", 0, () =>
+                    {
+                        done(); Cam.Shake(3); Fx.Burst(p + Vector2.up * 16, new Color(.5f, .45f, .55f), 26, 150);
+                        if (G.Chance(.5f)) { Props.Spawn("hell", p, Items.RandomHell(2, min: 3)); Hud.Banner("관 속의 보물", "주인은 이미 떠난 뒤였다"); }
+                        else { Wake(new[] { "ghoul", "ram", "blade" }, p); Hud.Banner("관 주인이 깨어났다!", "한 대도 맞지 않으면 보물을 내놓는다"); }
+                    }, "반반 · 체력 3배 정예가 깨어난다", "반반 · 영웅급 아이템"));
+                    opts.Add(Offer("뚜껑의 동전만 줍는다", "골드 " + CoffinGold + "개 · 관은 그대로 둔다", "ui_gold", 0, () =>
+                    { done(); G.P.blood += CoffinGold; Fx.Burst(p + Vector2.up * 20, Pal.Gold, 12, 100); Hud.Toast("골드 +" + CoffinGold + " · 긁는 소리가 멎었다"); }));
+                    break;
+                case "pawn":
+                    if (Items.soulDebt > 0) // the devil's buyer: a sold soul can be bought back here
+                        opts.Add(Offer("팔린 영혼을 되찾는다", "악마에게 판 영혼 한 칸이 돌아온다", "pk_soul", 0, () =>
+                        { done(); Items.soulDebt--; Items.Rebuild(); Player.Heal(2); Fx.Burst(G.PC, Pal.Cyan, 28, 140); Hud.Banner("영혼을 되찾았다", "최대 영혼 +1칸"); }, null, "최대 영혼 +1칸", RedeemCost));
+                    if (G.P.hp > 2)
+                        opts.Add(Offer("영혼 한 칸을 맡긴다", "골드 " + PawnGold + "개 · 지금 영혼에서 한 칸을 뗀다", "ui_gold", 0, () =>
+                        { done(); G.P.hp -= 2; G.P.blood += PawnGold; Cam.Shake(2); Fx.Burst(G.PC, Pal.Gold, 20, 120); Hud.Banner("거래 완료", "골드 +" + PawnGold); }, "영혼 -1칸", "골드 " + PawnGold));
+                    opts.Add(Offer("먼지 쌓인 타로를 산다", "무슨 카드인지는 사 봐야 안다", "pk_tarot", 0, () =>
+                    { done(); Items.Give("tarot", null); Fx.Burst(G.PC, new Color(.7f, .45f, 1), 18, 120); }, null, "무작위 타로 한 장", PAWN_TAROT));
+                    break;
             }
             Items.OpenChoice(Row(id).n, opts);
+        }
+
+        /// The far side of the room from the player: an elite with DUEL_HP times its life; the door stays shut until it falls.
+        static void Wake(string[] kinds, Vector2 p)
+        {
+            duel = true; hurt = false; ring = p; G.room.cleared = false;
+            float side = G.PC.x > G.room.PxW / 2 ? -1 : 1;
+            Enemies.SpawnElite(G.Pick(kinds), new Vector2(Mathf.Clamp(G.PC.x + side * DUEL_GAP, 40, G.room.PxW - 40), p.y), DUEL_HP);
+        }
+
+        /// One slot pull (the stake is already paid): three reels, read left to right. A crown line ends the machine, so does the last lever.
+        static void Pull(int stake, int luck, Vector2 p, Action done)
+        {
+            pulls++;
+            Vector2 top = p + Vector2.up * 40;
+            float r = G.Rand, crown = luck == 0 ? .08f : .2f;
+            if (r < crown)
+            {
+                done(); Props.Spawn("hell", p, Items.RandomHell(2, min: 2)); Cam.Shake(4);
+                Fx.Burst(top, Pal.Gold, 40, 200, .8f, 3); Hud.Banner("잭팟!", "왕관 · 왕관 · 왕관"); return;
+            }
+            if (r < crown + .3f) { G.P.blood += 2 * stake; Fx.Burst(top, Pal.Gold, 24, 160); Hud.Banner("동전 · 동전 · 동전", "골드 +" + 2 * stake); }
+            else if (r < crown + .45f) { Player.Heal(2 + 2 * luck); Fx.Burst(G.PC, Pal.Cyan, 20, 120); Hud.Banner("영혼 · 영혼 · 영혼", "영혼 " + (1 + luck) + "칸 회복"); }
+            else if (r < crown + .6f) { Fx.Burst(top, Pal.Ember, 24, 160); Hud.Banner("해골 · 해골 · 해골", "기계가 이를 드러냈다"); Player.Hurt(1, top); }
+            else Hud.Toast(G.Pick(new[] { "왕관 · 동전 · 해골 ... 꽝", "영혼 · 해골 · 동전 ... 꽝", "동전 · 동전 · 해골 ... 아깝다" }));
+            if (pulls >= SLOT_PULLS) { done(); Hud.Toast("슬롯머신이 연기를 뿜으며 멈췄다"); }
         }
 
         /// The heal room: souls or gold, once.
@@ -125,7 +182,7 @@ namespace Hell
             Color tint = used ? SPENT : Color.white;
             bool flip = G.P.b.p.x < p.x;
             if (!used) // each stranger brings its own light
-                Art.Light(p + Vector2.up * 26, 110, (id switch { "devil" => new Color(1, .25f, .2f), "duel" => new Color(1, .45f, .3f), "mirror" => new Color(.7f, .45f, 1), "vault" => new Color(1, .83f, .42f), _ => Pal.Cyan }).A(.75f));
+                Art.Light(p + Vector2.up * 26, 110, (id switch { "devil" => new Color(1, .25f, .2f), "duel" => new Color(1, .45f, .3f), "mirror" => new Color(.7f, .45f, 1), "vault" or "slot" => new Color(1, .83f, .42f), "coffin" => new Color(.6f, .5f, .75f), "pawn" => new Color(.45f, 1, .6f), _ => Pal.Cyan }).A(.75f));
             switch (id)
             {
                 case "devil": if (!used) Art.Sprite("npc_orobas", Art.Anim("npc_orobas", 2, t), p, flip, 10, new Color(1, .5f, .5f)); break;
@@ -145,6 +202,23 @@ namespace Hell
                     if (used) break;
                     var s = p + Vector2.up * (22 + Mathf.Round(Mathf.Sin(t * 2) * 3));
                     Art.Disc(s, 18, Pal.Cyan.A(.18f), 9); Art.Sprite("pk_soul", 0, s, flip, 10, tint, scale: 2); break;
+                case "slot": // a cabinet with three reels and a lever; the reels spin while it can be played
+                    Art.Rect(new Rect(p.x - 16, p.y, 32, 46), used ? SPENT : Pal.Wine, 9);
+                    Art.Rect(new Rect(p.x - 13, p.y + 24, 26, 12), new Color(.1f, .05f, .08f), 10);
+                    for (int i = 0; i < 3; i++)
+                        Art.Rect(new Rect(p.x - 11 + i * 8, p.y + 26 + (used ? 0 : Mathf.Repeat(t * 40 + i * 3, 6)), 6, 4), used ? SPENT : i == 1 ? Pal.Gold : Pal.Ember, 11);
+                    Art.Rect(new Rect(p.x + 16, p.y + 22, 2, 20), Pal.Gold, 9);
+                    Art.Disc(p + new Vector2(17, used ? 24 : 43), 3, used ? SPENT : Pal.Ember, 10);
+                    break;
+                case "coffin":
+                    Art.Rect(new Rect(p.x - 24, p.y, 48, 14), used ? SPENT : new Color(.32f, .22f, .2f), 9);
+                    Art.Rect(new Rect(p.x - 22, p.y + 14, 44, used ? 3 : 4), used ? SPENT : new Color(.45f, .32f, .27f), 10);
+                    if (!used) Art.Rect(new Rect(p.x - 1, p.y + 2, 2, 10), Pal.Gold, 10);
+                    if (!used && G.Blink(t, 1.5f)) Art.Rect(new Rect(p.x - 22 + Mathf.Repeat(t * 23, 40), p.y + 14, 3, 2), new Color(0, 0, 0, .8f), 11); // the lid twitches
+                    break;
+                case "pawn":
+                    if (!used) Art.Sprite("npc_broker", Art.Anim("npc_broker", 2, t), p, flip, 10, new Color(.55f, .95f, .65f));
+                    break;
             }
             if (!used && near) Art.Text(p + Vector2.up * 84, Row(id).line, Color.white, 12, true);
         }
