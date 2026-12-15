@@ -6,7 +6,10 @@ namespace Hell
     public static class NodeMap
     {
         public const int RowCount = 15;
-        const int Last = RowCount - 1, Step = 55, MaxScroll = (RowCount - 8) * Step; // UI points between rows; eight rows fit the screen
+        const int Last = RowCount - 1, Step = 55, MaxScroll = (RowCount - 8) * Step + 30; // UI points between rows; eight rows fit the screen, +30 lifts the boss clear of the title fade
+        // Row 0 is drawn at Base and scrolling only lifts rows, so no label (icon half 16 + label 18 + bob 1) ends below Base + 35;
+        // the hint line sits under that (HintY..HintY+22) and ends above the key help at Ui.H - 32 = 508.
+        const int Base = 448, HintY = Base + 36;
         public sealed class Node
         {
             public readonly int Row, Column;
@@ -142,13 +145,13 @@ namespace Hell
         static float Home => Mathf.Clamp((Current.Row - 1) * Step, 0, MaxScroll);
         internal static void ScrollTo(float v) => scrollTo = Mathf.Clamp(v, 0, MaxScroll);
         /// Rows fade out under the title and the key help.
-        static float Edge(float y) => Mathf.Clamp01(Mathf.Min(y - 44, 504 - y) / 22);
+        static float Edge(float y) => Mathf.Clamp01(Mathf.Min(y - 44, Base + 26 - y) / 22);
 
         static Vector2 Center(Node n)
         {
             float width = Mathf.Min(Ui.W - 48, 720);
             return new Vector2(Mathf.Round(Ui.W / 2 + width * ((n.Column + .5f) / rows[n.Row].Length - .5f)),
-                478 - n.Row * Step + Mathf.Round(scroll));
+                Base - n.Row * Step + Mathf.Round(scroll));
         }
 
         static void Keys()
@@ -261,8 +264,7 @@ namespace Hell
             if (!readOnly && selected < Current.Links.Count) // what the highlighted room holds, one line above the keys
             {
                 var pick = Current.Links[selected];
-                Ui.Box(new Rect(0, Ui.H - 58, Ui.W, 26), new Color(0, 0, 0, .55f)); // reads over the row below the player
-                Ui.Label(new Rect(0, Ui.H - 56, Ui.W, 24), (pick.Elite ? "정예" : RoomInfo.Label(pick.Type)) + " · " + Hint(pick), 15, gold, TextAnchor.MiddleCenter);
+                Ui.Label(new Rect(0, HintY, Ui.W, 22), (pick.Elite ? "정예" : RoomInfo.Label(pick.Type)) + " · " + Hint(pick), 15, gold, TextAnchor.MiddleCenter);
             }
             Vector2 here = Center(Current);
             if (Edge(here.y) > 0) Ui.Sprite(new Rect(here.x + 4, here.y - 47, 40, 40), "player_idle", 0, Color.white.A(Edge(here.y)));
