@@ -7,8 +7,8 @@
 # src/troll_idle.png one still on grey paper, sparkle watermark bottom right       -> troll_idle
 # src/troll_walk.png 6 frames walk loop                                            -> troll_walk
 # src/troll_atk.png  6 frames: crouch, leap, fists up, dive, impact, stand         -> troll_atk
-# Each frame keeps where the artist put it in its sixth of the sheet (so the walk does not jitter); per sheet, the body's
-# centre goes to the cell centre and the lowest foot to the cell bottom. Drawings face RIGHT.
+# Each frame keeps its sideways place from the artist's sixth of the sheet (so the walk does not jitter); per sheet, the body's
+# centre goes to the cell centre, and every frame's lowest foot sits on the cell's bottom row (the game's feet), none floating. Drawings face RIGHT.
 # Run: python build_troll.py   (pillow, numpy, scipy). Prints the cell sizes for sheets_minions.txt; writes contact_troll.png here.
 import os, sys
 import numpy as np
@@ -98,6 +98,12 @@ def main():
             m = body(fg[:, x0:x1])
             frames.append(grid(rgb, m, pitches[i], x0))
         # one cell for the sheet: frames placed by their position in the slice; body centre (median of mass centres) in the middle
+        # every frame stands on the cell bottom: its lowest drawn pixel (the planted foot) on the last row, empty rows trimmed
+        trimmed = []
+        for (f, (ox, oy)) in frames:
+            rows = np.nonzero(f[..., 3].any(1))[0]
+            trimmed.append((f[rows.min():rows.max() + 1], (ox, oy + rows.min())))
+        frames = trimmed
         boxes = []
         for (f, (ox, oy)) in frames:
             X, Y = int(round(ox)), int(round(oy)); boxes.append((X, Y, X + f.shape[1], Y + f.shape[0]))
@@ -109,11 +115,11 @@ def main():
         cx = float(np.median(cxs)); bottom = max(b[3] for b in boxes)
         half = max(max(cx - b[0], b[2] - cx) if not own else max(c - b[0], b[2] - c) for b, c in zip(boxes, cxs))
         cw = int(np.ceil(half)) * 2 + 2
-        ch = max((bottom - b[1]) if not own else (b[3] - b[1]) for b in boxes) + 1
+        ch = max(b[3] - b[1] for b in boxes)
         cells = []
         for (f, _), (X, Y, X1, Y1), c in zip(frames, boxes, cxs):
             out = np.zeros((ch, cw, 4), np.uint8)
-            left = int(round(cw / 2 - ((c if own else cx) - X))); top = ch - 1 - ((Y1 - Y) if own else (bottom - Y))
+            left = int(round(cw / 2 - ((c if own else cx) - X))); top = ch - (Y1 - Y)
             out[top:top + f.shape[0], left:left + f.shape[1]] = f
             cells.append(out)
         strips[name] = cells

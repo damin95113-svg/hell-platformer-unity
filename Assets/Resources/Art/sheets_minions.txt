@@ -46,7 +46,7 @@ goblin_idle 40 40
 goblin_run 40 40
 goblin_slam 40 40
 # its evolution into Meganar the troll (x6), and the troll: idle x1, walk x6, atk x6 = crouch, leap, fists up, dive, impact, stand; built by _art/skull_goblin/build_troll.py
-goblin_evolve 64 79
-troll_idle 74 80
-troll_walk 72 80
-troll_atk 86 118
+goblin_evolve 64 77
+troll_idle 74 78
+troll_walk 72 77
+troll_atk 86 106

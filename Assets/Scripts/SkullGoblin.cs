@@ -6,10 +6,10 @@
 // States: 0 move, 1 wind-up, 2 strike (phase 2: the leap), 3 recover, 4 evolving. f0 cooldown, f1 the strike has landed (2 = it hit).
 // Sheets (bottom-centre pivot; made by _art/skull_goblin/build.py and build_troll.py from the supplied drawings, colours as drawn):
 // phase 1 (40x40, facing LEFT): goblin_idle x1, goblin_run x6, goblin_slam x4 = claws up, swing down, impact, rise.
-// The troll stands 79 px tall (an 80x80 cell), read on the drawings' grid at about 1.5 drawn pixels per game pixel.
-// evolve (64x79, facing RIGHT): goblin_evolve x6 = goblin, green muscle, ... armoured troll.
-// phase 2 (facing RIGHT): troll_idle x1 (74x80), troll_walk x6 (72x80; played last to first, one frame per STEP px walked),
-// troll_atk x6 (86x118, the leap frames are taller) = crouch, leap, fists up, dive, impact, stand.
+// The troll stands 79 px tall (an 80x80 cell, every frame's lowest foot on the bottom row), read on the drawings' grid at about 1.5 drawn pixels per game pixel.
+// evolve (64x77, facing RIGHT): goblin_evolve x6 = goblin, green muscle, ... armoured troll.
+// phase 2 (facing RIGHT): troll_idle x1 (74x78), troll_walk x6 (72x77; played last to first, one frame per STEP px walked),
+// troll_atk x6 (86x106, the leap frames are taller) = crouch, leap, fists up, dive, impact, stand.
 using UnityEngine;
 namespace Hell
 {
