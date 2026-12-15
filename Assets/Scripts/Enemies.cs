@@ -1,4 +1,4 @@
-// Enemies: the 8 minion kinds (side view with gravity), waves by floor, enemy bullets, kill drops.
+// Enemies: the minion kinds (side view with gravity), waves by floor, enemy bullets, kill drops.
 // Numbers ported from card-dungeon-unity Enemies.cs: ET hp, HP_UP 6, HARD per floor, shot speed +4% per floor,
 // per-kill heart chance 1% (25% a full soul), hell item 12% (source rolls it on fight-room clear: here on the room's last kill).
 // State ids for every kind: 0 move, 1 wind-up (_atk frame 0), 2 strike (frame 1), 3 recover (frame 2).
@@ -27,9 +27,21 @@ namespace Hell
             ["spitter"] = (11, 20, 14, .6f, false, false, 1), ["cultist"] = (12, 12, 28, .9f, false, false, 2),
             ["behemoth"] = (45, 40, 52, 1.1f, false, true, 2), // the large melee: slow, a long two-fist slam
             [SmallImp.Kind] = (10, 12, 24, SmallImp.WIND, false, false, 1), // fast and relentless, a short pitchfork jab; see the SmallImp block
+            // reworked kinds on existing sheets (LOOK): a lobbed bomb that sits and bursts, a pack of tiny bats that dart in turn,
+            // a digger that travels under the floor and erupts beneath the player, a caster that blinks in beside the player and bursts a ring
+            ["bomber"] = (11, 10, 18, .6f, false, false, 2), ["swarm"] = (2, 8, 6, .45f, true, false, 2),
+            ["burrower"] = (16, 18, 14, .6f, false, false, 3), ["blinker"] = (12, 10, 20, .6f, true, false, 4),
         };
+        /// Sheet, tint and size for kinds drawn with another kind's sheet.
+        static readonly Dictionary<string, (string sheet, Color tint, float scale)> LOOK = new()
+        {
+            ["guard"] = ("brute", Color.white, 1), ["blade"] = ("imp", Color.white, 1),
+            ["bomber"] = ("imp", new Color(1, .72f, .45f), 1.1f), ["swarm"] = ("bat", new Color(.95f, .3f, .32f), .5f),
+            ["burrower"] = ("hound", new Color(.82f, .64f, .46f), 1), ["blinker"] = ("mage", new Color(.8f, .62f, 1), 1.1f),
+        };
+        static readonly Dictionary<string, string> NAME = new() { ["bomber"] = "폭탄 임프", ["swarm"] = "핏빛 박쥐 떼", ["burrower"] = "굴착 사냥개", ["blinker"] = "점멸 주술사" };
         /// Kinds that fight from range; a wave keeps them near RANGED_SHARE and never has more than RANGED_ALIVE alive.
-        static readonly HashSet<string> RANGED = new() { "archer", "mage", "eye", "spitter", "cultist" };
+        static readonly HashSet<string> RANGED = new() { "archer", "mage", "eye", "spitter", "cultist", "bomber", "blinker" };
         const float RANGED_SHARE = .3f, TRICKLE_GAP = .35f;
         const int WAVE_BASE = 11, ALIVE_MAX = 7, RANGED_ALIVE = 3, BIG_ALIVE = 1, THEME_MELEE = 3, THEME_RANGED = 2;
         const float SIGIL = .8f; // a trickled-in enemy's spawn-in: the floor mark shows this long before it can act
@@ -61,23 +73,30 @@ namespace Hell
         public static Enemy Spawn(string kind, Vector2 feet)
         {
             var k = K[kind];
-            var e = new Enemy { kind = kind, name = kind, b = new Body { p = feet, w = k.w, h = k.h, g = k.fly ? 0 : 1 }, tick = Tick, draw = DrawE };
+            var e = new Enemy { kind = kind, name = NAME.TryGetValue(kind, out var n) ? n : kind, b = new Body { p = feet, w = k.w, h = k.h, g = k.fly ? 0 : 1 }, tick = Tick, draw = DrawE };
             e.flying = k.fly; e.noKnock = k.noKnock;
             e.hp = e.maxHp = k.hp * HpScale; e.face = G.Chance(.5f) ? 1 : -1;
             e.f[0] = G.Range(.3f, 1f); e.f[7] = .5f;
             if (kind == "bat") { e.f[0] = feet.x; e.f[1] = feet.y; e.f[2] = G.Range(1f, 1.8f); }
             if (kind == "eye") e.f[1] = e.face;
+            if (kind == "swarm") { e.f[0] = G.Range(0, 6.283f); e.f[1] = G.Range(1.2f, 2.6f); }
             Puff(e, .45f);
             G.enemies.Add(e); return e;
         }
-        static string Silhouette(string kind) => kind == "guard" ? "brute" : kind == "blade" ? "imp" : kind;
+        static string Silhouette(string kind) => LOOK.TryGetValue(kind, out var l) ? l.sheet : kind;
         // shortcut: a kind whose sheet is missing is left out of waves instead of drawn as a placeholder box; drop once all art is in
         static bool HasArt(string kind) => Draw.Has(Silhouette(kind) + "_move");
         static void Puff(Enemy e, float life) => Fx.Burst(e.C, SMOKE, 10, 60, life, 3, -40);
         /// A spawn point lifted to hover height when it sits on the floor (flyers).
         static Vector2 Hover(Vector2 p) => Phys.FloorAt(p.x, p.y) ? p + Vector2.up * 28 : p;
         /// Spawn at a room spawn point: bats and mages hover (the eye stands on its stalk).
-        public static Enemy SpawnAt(string kind, Vector2 p) => Spawn(kind, kind is "bat" or "mage" ? Hover(p) : p);
+        public static Enemy SpawnAt(string kind, Vector2 p)
+        {
+            if (kind == "swarm") // one wave slot is a pack of three, spread around the ring they circle on
+                for (int i = 1; i < SWARM; i++) { var m = Spawn(kind, Hover(p) + new Vector2(G.Range(-12, 12), G.Range(0, 14))); m.f[0] = i * 6.283f / SWARM; }
+            return Spawn(kind, kind is "bat" or "mage" or "swarm" or "blinker" ? Hover(p) : p);
+        }
+        const int SWARM = 3;
         /// A crowned enemy: hp times the health, a purse of gold on death. Crowned minions also carry one affix (see AFFIX).
         public static Enemy SpawnElite(string kind, Vector2 p, float hp = 5)
         {
@@ -85,7 +104,7 @@ namespace Hell
             if (System.Array.IndexOf(KINDS, kind) >= 0 && G.room?.type != RoomType.Event) // duels stay a plain 1대1
             {
                 var a = G.Pick(AFFIX); // the plate only on walkers that turn away now and then; on a shooter or flyer it would never come down
-                e.data = a == SHIELD && (kind == "guard" || K[kind].fly || RANGED.Contains(kind)) ? SPLIT : a;
+                e.data = a == SHIELD && (kind is "guard" or "burrower" || K[kind].fly || RANGED.Contains(kind)) ? SPLIT : a;
             }
             return e;
         }
@@ -164,8 +183,9 @@ namespace Hell
             }
             var pool = KINDS.Where(k => K[k].floor <= G.floor && HasArt(k)).ToArray();
             // each wave draws from a few kinds only, so one room is ghouls and rams and the next slimes and spitters
-            var ranged = pool.Where(RANGED.Contains).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_RANGED).ToArray();
-            var melee = pool.Where(k => !RANGED.Contains(k)).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_MELEE).ToArray();
+            // deeper floors mix more kinds per wave: 3 melee + 2 ranged on floor 1, 5 + 3 by floor 5
+            var ranged = pool.Where(RANGED.Contains).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_RANGED + (G.floor - 1) / 3).ToArray();
+            var melee = pool.Where(k => !RANGED.Contains(k)).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_MELEE + (G.floor - 1) / 2).ToArray();
             int total = WAVE_BASE + G.floor - 1, shooters = ranged.Length == 0 ? 0 : Mathf.RoundToInt(total * RANGED_SHARE);
             queue.Clear(); queueRoom = room; queueInner = inner; trickle = 0;
             var small = melee.Where(k => k != "behemoth").ToArray(); bool big = false;
@@ -454,8 +474,9 @@ namespace Hell
 
                 case "spitter": // f0 cooldown; keeps 120-200 px away and lobs bile
                 case "cultist": // f0 cooldown; f1,f2 the marked floor spot of the fire pillar
+                case "bomber": // f0 cooldown; keeps its distance like the spitter, lobs a bomb that sits on the floor and bursts (see Lob)
                     e.f[0] -= G.DT;
-                    bool cult = e.kind == "cultist";
+                    bool cult = e.kind == "cultist", bomb = e.kind == "bomber";
                     if (e.state == 0)
                     {
                         float ax = Mathf.Abs(d.x);
@@ -468,7 +489,7 @@ namespace Hell
                     {
                         Steer(e, 0); e.face = e.ToPlayer;
                         if (cult && e.st < W - .3f) Mark(e); // the mark follows the player, then holds for the last .3 s
-                        if (e.st >= W) { if (cult) { Cam.Shake(1.5f); Fx.Burst(new Vector2(e.f[1], e.f[2] + 6), FIRE, 16, 140, .45f, 3, -120); } else Spit(e); Go(e, 2); }
+                        if (e.st >= W) { if (cult) { Cam.Shake(1.5f); Fx.Burst(new Vector2(e.f[1], e.f[2] + 6), FIRE, 16, 140, .45f, 3, -120); } else if (bomb) Lob(e); else Spit(e); Go(e, 2); }
                     }
                     else if (e.state == 2)
                     {
@@ -476,7 +497,74 @@ namespace Hell
                         if (cult && e.st < .25f) Player.HurtIn(PillarRect(e), 1, new Vector2(e.f[1], e.f[2]));
                         if (e.st > (cult ? .3f : .15f)) Go(e, 3);
                     }
-                    else Recover(e, .4f, cult ? 1.8f : 1.6f, cult ? 2.6f : 2.3f);
+                    else Recover(e, .4f, cult ? 1.8f : bomb ? 2.4f : 1.6f, cult ? 2.6f : bomb ? 3.2f : 2.3f);
+                    break;
+
+                case "swarm": // f0 angle on the ring it circles the player on; f1 cooldown; f2,f3 dart velocity
+                    if (e.state == 0)
+                    {
+                        e.f[0] += 1.7f * G.DT; e.f[1] -= G.DT;
+                        var tgt = G.PC + new Vector2(Mathf.Cos(e.f[0]) * 74, 34 + Mathf.Sin(e.f[0]) * 26);
+                        b.v = Vector2.ClampMagnitude((tgt - b.p) * 3, 130); e.face = e.ToPlayer;
+                        // one dart at a time: the pack waits while a sibling is already winding up or darting
+                        if (e.f[1] <= 0 && Sees(e, 190) && !G.enemies.Exists(q => q != e && !q.dead && q.kind == "swarm" && q.state is 1 or 2)) Go(e, 1);
+                    }
+                    else if (e.state == 1) // backs off and shivers, its lane drawn (DrawE)
+                    {
+                        b.v = -d.normalized * 18; e.face = e.ToPlayer;
+                        if (e.st >= W) { var v = d.normalized * 250 * Spd; e.f[2] = v.x; e.f[3] = v.y; Go(e, 2); }
+                    }
+                    else if (e.state == 2)
+                    {
+                        b.v = new Vector2(e.f[2], e.f[3]); Touch(e, e.R);
+                        if (e.st > .45f || (e.st > .05f && (b.wallL || b.wallR || b.ceil || b.ground))) Go(e, 3);
+                    }
+                    else { b.v *= .9f; if (e.st > .3f) { e.f[1] = G.Range(1.4f, 2.8f); Go(e, 0); } }
+                    break;
+
+                case "burrower": // f0 cooldown. Under the floor while moving (a low mound), it stops under the player, rumbles, then erupts
+                    e.f[0] -= G.DT;
+                    b.h = e.state == 0 || e.state == 1 ? 6 : K["burrower"].h;
+                    if (e.state == 0)
+                    {
+                        e.face = d.x > 0 ? 1 : -1; // it feels the steps through the ground: no sight needed
+                        Walk(e, Mathf.Abs(d.x) > 6 ? 82 * Spd : 0, false);
+                        if (G.Chance(.35f)) Fx.Spark(b.p + new Vector2(-e.face * 7, 2), new Vector2(-e.face * G.Range(10, 40), G.Range(30, 70)), DUST, .3f, 2, 300);
+                        if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.x) < 14 && Mathf.Abs(d.y) < 48) Go(e, 1);
+                    }
+                    else if (e.state == 1)
+                    {
+                        Steer(e, 0);
+                        if (G.Chance(.5f)) Fx.Spark(b.p + new Vector2(G.Range(-12, 12), 1), new Vector2(0, G.Range(40, 90)), DUST, .25f, 2, 400);
+                        if (e.st >= W) { Go(e, 2); b.v = new Vector2(0, 300); b.ground = false; Cam.Shake(2); Fx.Burst(b.p + Vector2.up * 2, DUST, 14, 120, .4f, 3); }
+                    }
+                    else if (e.state == 2) { Steer(e, 0); if (e.st < .2f) Touch(e, EruptRect(e)); if (e.st > .1f && b.ground) Go(e, 3); }
+                    else Recover(e, 1.1f, .5f, .9f); // surfaced and open: the time to hit it
+                    break;
+
+                case "blinker": // f0 cooldown; f1,f2 where it will reappear (beside the player, behind them if there is room)
+                    if (e.state == 0)
+                    {
+                        float side = b.p.x >= G.PC.x ? 1 : -1; var tgt = G.PC + new Vector2(side * 150, 40 + Mathf.Sin(e.t * 2) * 8);
+                        b.v = Vector2.ClampMagnitude(tgt - b.p, 35); e.face = e.ToPlayer;
+                        e.f[0] -= G.DT;
+                        if (e.f[0] <= 0 && Sees(e, 300)) { if (BlinkSpot(e)) Go(e, 1); else e.f[0] = .5f; }
+                    }
+                    else if (e.state == 1) // fades out while the spot it will come back at glows
+                    {
+                        b.v *= .8f;
+                        if (e.st >= W) { Puff(e, .3f); b.p = new Vector2(e.f[1], e.f[2]); b.v = Vector2.zero; e.face = e.ToPlayer; Puff(e, .3f); Go(e, 2); }
+                    }
+                    else if (e.state == 2) // arrived: a ring swells for BLINK_CAST s (a hit now cancels it), then bursts into bullets
+                    {
+                        b.v = Vector2.zero; e.face = e.ToPlayer;
+                        if (e.st >= BLINK_CAST)
+                        {
+                            for (int i = 0; i < BLINK_N; i++) Bullet(e.C, V.Dir(i * 6.283f / BLINK_N) * 95 * Spd); // the lanes DrawE showed
+                            Fx.Burst(e.C, FIRE, 10, 90, .3f, 2, 0); Go(e, 3);
+                        }
+                    }
+                    else { b.v *= .9f; if (e.st > .6f) { Go(e, 0); e.f[0] = G.Range(2.2f, 3f); } }
                     break;
 
                 case "behemoth": // f0 cooldown
@@ -535,6 +623,45 @@ namespace Hell
             s.grav = g; s.rot = false; s.col = BILE; s.life = 3;
             s.onDie = q => Fx.Burst(q.p, BILE, 8, 70, .35f, 2); // effects only: onDie may run inside Shots.Erase's foreach
         }
+        const float BOMB_FUSE = .9f, BOMB_R = 34, BLINK_CAST = .45f; const int BLINK_N = 8;
+        /// The bomber's throw: a bomb on a fixed-time arc to the floor under the player (it hurts if it hits on the way),
+        /// then it sits there inert for BOMB_FUSE s, a ring of sparks marking its reach, and bursts: one half soul inside BOMB_R.
+        static void Lob(Enemy e)
+        {
+            Mark(e);
+            Vector2 from = e.C + new Vector2(e.face * 3, 10), to = new(e.f[1], e.f[2] + 4), dd = to - from;
+            float t = Mathf.Clamp(Mathf.Abs(dd.x) / 160, .6f, 1.1f) / Spd, g = 600;
+            var s = Bullet(from, new Vector2(dd.x / t, dd.y / t + .5f * g * t), 1, 4);
+            s.grav = g; s.ghost = true; s.rot = false; s.scale = 1.5f; s.life = t + BOMB_FUSE + .2f;
+            s.onTick = q => // spawns nothing from onDie: onDie may run inside Shots.Erase's foreach
+            {
+                if (!q.friendly)
+                {
+                    if (q.age < t) return;
+                    q.p = to; q.v = Vector2.zero; q.grav = 0; Fx.Burst(to, DUST, 6, 60, .3f, 2);
+                    q.friendly = true; q.dmg = 0; q.pierce = 9999; q.tag = BLAST; // landed: inert like the 폭발 fuse, never blocked or swallowed
+                }
+                float k = (q.age - t) / BOMB_FUSE;
+                q.scale = 1.5f + .35f * Mathf.Abs(Mathf.Sin(k * k * 30));
+                for (int i = 0; i < 3; i++) Fx.Spark(q.p + V.Dir(G.Range(0, 3.1416f)) * BOMB_R, Vector2.zero, MARK.A(.5f + .5f * k), .1f, 2);
+                if (k < 1) return;
+                q.dead = true; Cam.Shake(2.5f); Fx.Burst(q.p, FIRE, 18, 150, .4f, 3); Fx.Flash(q.p, BOMB_R * 1.6f, FIRE, .25f);
+                if (G.room != null && !G.room.cleared && Phys.CircleRect(q.p, BOMB_R, G.P.b.R)) Player.Hurt(1, q.p);
+            };
+        }
+        /// Picks where the blinker comes back: beside the player at their height, behind them if free, else in front. False if neither is free.
+        static bool BlinkSpot(Enemy e)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var p = new Vector2(G.PC.x + s * G.P.face * 56, G.P.b.p.y + 8);
+                bool free = Phys.Sight(G.PC, p + Vector2.up * 10);
+                for (float y = 0; y <= e.b.h && free; y += 5) for (float x = -6; x <= 6 && free; x += 6) if (G.room.Solid(p + new Vector2(x, y))) free = false;
+                if (free) { e.f[1] = p.x; e.f[2] = p.y; return true; }
+            }
+            return false;
+        }
+        static Rect EruptRect(Enemy e) => new(e.b.p.x - 13, e.b.p.y, 26, 30);
         /// The floor under the player (up to 12 tiles down), where the cultist's pillar will rise.
         static void Mark(Enemy e)
         {
@@ -665,12 +792,41 @@ namespace Hell
             float sc = e.f[6] > 0 ? .7f : 1, k = Mathf.Clamp01(e.flash / .1f); // hit squash: wide and short for the 0.1 s of the flash
             float prep = e.state == 1 ? e.st / (e.kind == "ram" ? e.f[3] : K[e.kind].wind) : 0;
             float pull = WindupWeight(prep);
-            var col = e.f[7] > 0 ? Color.white.A(Mathf.Clamp01(1 - e.f[7] / .5f)) : Color.Lerp(Color.white, WIND_TINT, pull * pull); // reddens as the blow nears
+            var look = LOOK.TryGetValue(e.kind, out var lk) ? lk : (sh, Color.white, 1f); sc *= look.Item3;
+            var col = e.f[7] > 0 ? look.Item2.A(Mathf.Clamp01(1 - e.f[7] / .5f)) : Color.Lerp(look.Item2, WIND_TINT, pull * pull); // reddens as the blow nears
+            if (e.kind == "blinker" && e.state == 1) col.a *= 1 - .8f * pull; // it fades out of where it stands
             if (pull > .6f) Draw.Light(e.C, 20 + e.b.h * .6f, MARK.A((pull - .6f) * 1.4f));
             Vector2 pose = e.b.p + new Vector2(-e.face * 3 * pull, e.flying ? 3 * pull : 0);
-            Draw.Sprite(sh, fr, pose, e.face < 0, 20, col, -e.face * 5 * pull,
+            if (e.kind == "burrower" && e.state <= 1) DrawMound(e, prep);
+            else Draw.Sprite(sh, fr, pose, e.face < 0, 20, col, -e.face * 5 * pull,
                 sc * (1 + .3f * k + .08f * pull), e.flash > 0, sc * (1 - .25f * k - .16f * pull));
             if (e.state == 1) DrawWindupMark(e, prep);
+            if (e.kind == "swarm" && e.state == 1) // the lane of the coming dart
+                Draw.Line(e.C, e.C + (G.PC - e.C).normalized * (24 + 40 * pull), 1, new Color(1, .3f, .2f, .25f + .6f * pull), 45);
+            if (e.kind == "bomber" && e.state == 1) // the bomb held up, its fuse spitting
+            {
+                var bomb = e.C + new Vector2(-e.face * 2, e.b.h * .5f + 5);
+                Draw.Disc(bomb, 4 + pull, new Color(.18f, .06f, .06f), 21); Draw.Disc(bomb + new Vector2(1, 3), 1.5f, FIRE, 22);
+                if (G.modal == null && G.Chance(.4f)) Fx.Spark(bomb + new Vector2(1, 4), new Vector2(G.Range(-20, 20), G.Range(20, 50)), FIRE, .2f, 1);
+            }
+            if (e.kind == "blinker" && e.state == 1) // where it will come back: a mark that fills in
+            {
+                var at = new Vector2(e.f[1], e.f[2]) + Vector2.up * 10;
+                Draw.Disc(at, 3 + 7 * pull, MARK.A(.2f + .4f * pull), 44); Draw.Glow(at, 18 + 10 * pull, MARK.A(.3f * pull));
+                Draw.Line(at + new Vector2(-10, -10), at + new Vector2(10, -10), 1, MARK.A(.5f + .5f * pull), 45);
+            }
+            if (e.kind == "blinker" && e.state == 2) // arrived: the lanes of the ring it is about to burst into
+            {
+                float c = Mathf.Clamp01(e.st / BLINK_CAST);
+                Draw.Glow(e.C, 14 + 12 * c, MARK.A(.3f + .3f * c));
+                for (int i = 0; i < BLINK_N; i++) { var a = V.Dir(i * 6.283f / BLINK_N); Draw.Line(e.C + a * 8, e.C + a * (10 + 22 * c), 1, new Color(1, .4f, .15f, .2f + .6f * c), 45); }
+            }
+            if (e.kind == "burrower" && e.state == 1) // the ground cracks where it will break out
+            {
+                var r = EruptRect(e); bool blink = prep > .7f && (int)(e.st * 30) % 2 == 0;
+                Draw.Rect(r, new Color(1, .2f, .1f, .05f + .12f * pull), 44);
+                Draw.Rect(new Rect(r.x - 2, r.y, r.width + 4, 2), blink ? Color.white : MARK.A(.5f + .5f * pull), 45);
+            }
             if (e.elite) // a small gold crown
             {
                 var top = new Vector2(e.C.x, e.R.yMax + 5);
@@ -706,6 +862,15 @@ namespace Hell
             if (e.kind == "cultist" && e.state is 1 or 2) DrawPillar(e);
             if (e.kind == "eye" && e.state == 1)
                 Draw.Line(e.C, e.C + new Vector2(e.f[1], e.f[2]) * 320, 1, new Color(1, .3f, .2f, .25f + .6f * e.st / K["eye"].wind), 45);
+        }
+
+        /// The burrower under the floor: a heap of loose earth that shakes harder as it gets ready to break out.
+        static void DrawMound(Enemy e, float prep)
+        {
+            float j = prep > 0 ? Mathf.Sin(e.t * 70) * (1 + prep) : 0, x = Mathf.Round(e.b.p.x + j), y = e.b.p.y;
+            var dirt = Color.Lerp(new Color(.36f, .24f, .2f), WIND_TINT, prep * prep).A(e.f[7] > 0 ? Mathf.Clamp01(1 - e.f[7] / .5f) : 1);
+            Draw.Rect(new Rect(x - 10, y, 20, 3), dirt, 20); Draw.Rect(new Rect(x - 6, y + 3, 12, 2), dirt, 20); Draw.Rect(new Rect(x - 2, y + 5, 4, 1), dirt, 20);
+            if (e.flash > 0) Draw.Rect(new Rect(x - 10, y, 20, 5), Color.white.A(.8f), 21);
         }
 
         /// The cultist's mark: a red floor line and a faint column while it aims, then the pillar of fire.
