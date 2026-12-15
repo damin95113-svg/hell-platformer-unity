@@ -158,7 +158,7 @@ namespace Hell
             if (dead || dmg <= 0) return;
             if (mark > 0) dmg *= 1.2f;
             hp -= dmg; flash = .1f;
-            if (hp > 0 && !boss && kind != Rider.Kind && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
+            if (hp > 0 && !boss && kind is not (Rider.Kind or FireSkull.Kind) && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
             Fx.Hit(this, dir, src, hp <= 0);
             if (knock > 0) Push(dir.normalized * knock);
             Fx.Num(C + Vector2.up * (b.h / 2 + 4), Mathf.CeilToInt(dmg).ToString(), src != null && src.crit ? new Color(1, .85f, .3f) : Color.white, src != null && src.crit);
@@ -176,6 +176,7 @@ namespace Hell
         public string sheet; public float fps = 10, scale = 1; public Color col = Color.white;
         public Action<Shot, Enemy> onHit; public Action<Shot> onDie, onTick; public object tag;
         public HashSet<Enemy> seen = new();
+        public int tail; public Color tailCol = Color.white; public List<Vector2> past; // tail = how many recent positions it drags behind it as a tapering streak
     }
 
     public static class Shots
@@ -216,6 +217,7 @@ namespace Hell
                     continue;
                 }
                 s.p = np;
+                if (s.tail > 0) { s.past ??= new(); s.past.Insert(0, s.p); if (s.past.Count > s.tail) s.past.RemoveAt(s.past.Count - 1); }
                 if (s.friendly)
                 {
                     for (int j = 0; j < G.enemies.Count; j++)
@@ -231,6 +233,17 @@ namespace Hell
             }
             all.RemoveAll(s => s.dead);
         }
+        /// The streak behind a shot: segments through its recent positions, wide and bright at the head, thin and faded at the end.
+        static void DrawTail(Shot s)
+        {
+            int n = s.past.Count;
+            for (int i = 0; i < n - 1; i++)
+            {
+                float k = 1 - (float)i / n, w = Mathf.Max(1, s.r * 1.8f * s.scale * k);
+                Hell.Draw.Line(s.past[i], s.past[i + 1], w, s.tailCol.A(.75f * k * s.col.a), 38);
+                if (k > .45f) Hell.Draw.Line(s.past[i], s.past[i + 1], Mathf.Max(1, w * .45f), Color.Lerp(s.tailCol, new Color(1, .9f, .6f), .7f).A(k * s.col.a), 39);
+            }
+        }
         static void Kill(Shot s) { if (s.dead) return; s.dead = true; s.onDie?.Invoke(s); }
         /// Kills the live enemy shots that `hit` accepts (null = all), with a small burst in `fx`. Returns how many.
         public static int Erase(Func<Shot, bool> hit = null, Color? fx = null)
@@ -243,6 +256,7 @@ namespace Hell
         {
             foreach (var s in all)
             {
+                if (s.past != null) DrawTail(s);
                 float rot = s.rot ? Mathf.Atan2(s.v.y, s.v.x) * Mathf.Rad2Deg : 0;
                 Hell.Draw.Light(s.p, 22 + s.r * 4, s.col.A(.55f)); Hell.Draw.Glow(s.p, 5 + s.r * 2.2f, s.col.A(s.friendly ? .3f : .22f), 39);
                 if (s.sheet == null || !Hell.Draw.Has(s.sheet)) Hell.Draw.Disc(s.p, s.r * s.scale, s.col, 40);

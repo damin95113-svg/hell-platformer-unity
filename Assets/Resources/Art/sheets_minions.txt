@@ -27,6 +27,10 @@ rider_idle_aura 96 94
 rider_axe_aura 96 94
 rider_charge_aura 96 94
 shot_arrow 18 7 c
+# elite fire-wing skull (FireSkull.cs): move x6 wing beat, atk x6 gather to release; its homing ball; built by _art/fire_skull/build.py
+skull_move 92 87
+skull_atk 92 87
+shot_fireball 31 31 c
 # a blow that landed (Fx.Hit): small, and big for crits and kills
 fx_burst 32 32 c
 fx_burst_big 44 44 c
