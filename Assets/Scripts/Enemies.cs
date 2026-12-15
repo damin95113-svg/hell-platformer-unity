@@ -31,7 +31,8 @@ namespace Hell
         /// Kinds that fight from range; a wave keeps them near RANGED_SHARE and never has more than RANGED_ALIVE alive.
         static readonly HashSet<string> RANGED = new() { "archer", "mage", "eye", "spitter", "cultist" };
         const float RANGED_SHARE = .3f, TRICKLE_GAP = .35f;
-        const int WAVE_BASE = 11, ALIVE_MAX = 7, RANGED_ALIVE = 3, BIG_ALIVE = 1;
+        const int WAVE_BASE = 11, ALIVE_MAX = 7, RANGED_ALIVE = 3, BIG_ALIVE = 1, THEME_MELEE = 3, THEME_RANGED = 2;
+        const float SIGIL = .8f; // a trickled-in enemy's spawn-in: the floor mark shows this long before it can act
         static readonly Queue<string> queue = new(); // the rest of the current wave, sent in as the field thins
         static Room queueRoom; static bool queueInner; static float trickle;
         static readonly Color BILE = new(1, .62f, .12f), FIRE = new(1, .42f, .12f);
@@ -41,7 +42,8 @@ namespace Hell
         const float HP_UP = 6;
         static float HpScale => 2.5f * HP_UP * (1 + .5f * (G.floor - 1)) * HARD[Mathf.Clamp(G.floor - 1, 0, 4)];
         static float Spd => 1 + .04f * (G.floor - 1);
-        static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.35f, .1f, .2f), BLOOD = new(.8f, .12f, .22f);
+        static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.35f, .1f, .2f), BLOOD = new(.8f, .12f, .22f),
+            MARK = new(1, .22f, .12f), SOUL = new(.75f, .95f, 1), WIND_TINT = new(1, .5f, .42f);
         const int ELITE_GOLD = 10;
         static bool inited; static Room preyRoom;
 
@@ -72,11 +74,24 @@ namespace Hell
         static Vector2 Hover(Vector2 p) => Phys.FloorAt(p.x, p.y) ? p + Vector2.up * 28 : p;
         /// Spawn at a room spawn point: bats and mages hover (the eye stands on its stalk).
         public static Enemy SpawnAt(string kind, Vector2 p) => Spawn(kind, kind is "bat" or "mage" ? Hover(p) : p);
-        /// A crowned enemy: hp times the health, a purse of gold on death.
+        /// A crowned enemy: hp times the health, a purse of gold on death. Crowned minions also carry one affix (see AFFIX).
         public static Enemy SpawnElite(string kind, Vector2 p, float hp = 5)
         {
-            var e = Spawn(kind, p); e.elite = true; e.hp = e.maxHp = e.maxHp * hp; return e;
+            var e = Spawn(kind, p); e.elite = true; e.hp = e.maxHp = e.maxHp * hp;
+            if (System.Array.IndexOf(KINDS, kind) >= 0 && G.room?.type != RoomType.Event) // duels stay a plain 1대1
+            {
+                var a = G.Pick(AFFIX); // the plate only on walkers that turn away now and then; on a shooter or flyer it would never come down
+                e.data = a == SHIELD && (kind == "guard" || K[kind].fly || RANGED.Contains(kind)) ? SPLIT : a;
+            }
+            return e;
         }
+        // Minion elite affixes, named in Korean over the crown: 분열 splits in two on death, 방패 turns shots from the front
+        // unless it is attacking (hit it mid-swing, from behind or up close), 폭발 leaves a fused bomb that bursts into a ring of bullets.
+        const string SPLIT = "분열", SHIELD = "방패", BLAST = "폭발";
+        static readonly string[] AFFIX = { SPLIT, SHIELD, BLAST };
+        const float FUSE = .75f; const int BLAST_N = 8;
+        static string Affix(Enemy e) => e.data as string;
+        static Color AffixCol(string a) => a == SPLIT ? new Color(.55f, 1, .4f) : a == SHIELD ? Pal.Gold : FIRE;
         /// Curse prey: one more elite in every fight room; it carries a purse. Called every tick by the main loop.
         public static void Prey()
         {
@@ -114,7 +129,7 @@ namespace Hell
 
         public static bool BlocksProjectile(Enemy e, Shot shot)
         {
-            if (e.kind != "guard" || e.state != 0 || (shot.p.x - e.C.x) * e.face < 0 ||
+            if (!(e.kind == "guard" || Affix(e) == SHIELD) || e.state != 0 || (shot.p.x - e.C.x) * e.face < 0 ||
                 shot.v.x * e.face >= 0 || shot.p.y > e.R.yMax - 2) return false;
             Fx.Burst(shot.p, Pal.Gold, 6, 60);
             return true;
@@ -144,11 +159,18 @@ namespace Hell
                 return;
             }
             var pool = KINDS.Where(k => K[k].floor <= G.floor && HasArt(k)).ToArray();
-            var ranged = pool.Where(RANGED.Contains).ToArray(); var melee = pool.Where(k => !RANGED.Contains(k)).ToArray();
+            // each wave draws from a few kinds only, so one room is ghouls and rams and the next slimes and spitters
+            var ranged = pool.Where(RANGED.Contains).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_RANGED).ToArray();
+            var melee = pool.Where(k => !RANGED.Contains(k)).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_MELEE).ToArray();
             int total = WAVE_BASE + G.floor - 1, shooters = ranged.Length == 0 ? 0 : Mathf.RoundToInt(total * RANGED_SHARE);
             queue.Clear(); queueRoom = room; queueInner = inner; trickle = 0;
-            for (int i = 0; i < total; i++) // the shooters spread evenly through the wave
-                queue.Enqueue((i + 1) * shooters / total > i * shooters / total ? G.Pick(ranged) : G.Pick(melee));
+            var small = melee.Where(k => k != "behemoth").ToArray(); bool big = false;
+            for (int i = 0; i < total; i++) // the shooters spread evenly through the wave; at most one behemoth
+            {
+                string k = (i + 1) * shooters / total > i * shooters / total ? G.Pick(ranged) : G.Pick(melee);
+                if (k == "behemoth") { if (big && small.Length > 0) k = G.Pick(small); big = true; }
+                queue.Enqueue(k);
+            }
             // the opening group: up to ALIVE_MAX, two to a spawn point, nudged apart and fading in one after another
             for (int i = 0; i < ALIVE_MAX && NextKind() is string kind; i++)
             {
@@ -156,6 +178,8 @@ namespace Hell
                 var e = SpawnAt(kind, kind == "behemoth" ? Rider.Roomiest(points) : points[i % points.Length] + Vector2.right * (lap % 2 == 0 ? 1 : -1) * 14 * lap);
                 e.f[7] = .5f + .2f * lap;
             }
+            // elite rooms: the outer wave brings one crowned minion with an affix (the rider waits in the inner wave)
+            if (elite && !inner && small.Length > 0) SpawnElite(G.Pick(small), G.Pick(points), 3).f[7] = SIGIL + .4f;
         }
 
         /// Takes the next queued kind that may come in now (shooters and the behemoth have alive caps), or null if none may.
@@ -183,7 +207,7 @@ namespace Hell
             if (trickle > 0 || G.enemies.Count(e => !e.dead) >= ALIVE_MAX) return true;
             var far = BattlePoints(room, queueInner).Where(p => (p - G.P.b.p).sqrMagnitude > 90 * 90).ToArray();
             if (far.Length == 0 || NextKind() is not string kind) return true;
-            SpawnAt(kind, kind == "behemoth" ? Rider.Roomiest(far) : G.Pick(far)); // the big body needs floor room, like the rider
+            SpawnAt(kind, kind == "behemoth" ? Rider.Roomiest(far) : G.Pick(far)).f[7] = SIGIL; // the big body needs floor room, like the rider
             trickle = TRICKLE_GAP;
             return true;
         }
@@ -236,7 +260,12 @@ namespace Hell
 
         static void Tick(Enemy e)
         {
-            if (e.f[7] > 0) { e.f[7] -= G.DT; if (!e.flying) Phys.Move(e.b); return; }
+            if (e.f[7] > 0)
+            {
+                e.f[7] -= G.DT; if (!e.flying) Phys.Move(e.b);
+                if (e.f[7] <= 0) Fx.Burst(e.b.p + Vector2.up * 4, MARK, 8, 70, .3f, 2, -60); // it has arrived
+                return;
+            }
             e.st += G.DT; float W = K[e.kind].wind; var b = e.b; var d = G.PC - e.C;
             switch (e.kind)
             {
@@ -477,6 +506,21 @@ namespace Hell
             Phys.Move(b);
         }
 
+        /// The 폭발 elite's last act: a swelling bomb where it fell, sparks rushing in, then a ring of BLAST_N bullets.
+        static void Fuse(Vector2 at)
+        {
+            var s = Bullet(at, Vector2.zero, 1, 3); s.ghost = true; s.rot = false; s.life = FUSE + 1;
+            s.friendly = true; s.dmg = 0; s.pierce = 9999; // inert until it bursts: harmless to touch, never swallowed by a dash
+            s.onTick = q => // spawns from onTick, not onDie: onDie may run inside Shots.Erase's foreach
+            {
+                q.scale = 1 + q.age / FUSE;
+                if (G.Chance(.6f)) { var from = q.p + V.Dir(G.Range(0, 6.283f)) * 28; Fx.Spark(from, (q.p - from) * 3, FIRE, .3f, 2); }
+                if (q.age < FUSE) return;
+                q.dead = true; Cam.Shake(2); Fx.Burst(q.p, FIRE, 14, 120, .4f, 3);
+                for (int i = 0; i < BLAST_N; i++) Bullet(q.p, V.Dir((i + .5f) * 6.283f / BLAST_N) * 105 * Spd);
+            };
+        }
+
         /// A glob on a fixed-time arc that comes down on the player's feet.
         static void Spit(Enemy e)
         {
@@ -592,8 +636,20 @@ namespace Hell
             Draw.Line(tip, tip + new Vector2(size, size), 1, color, 24);
         }
 
+        /// The spawn-in mark: a red line opening under the feet and a faint column the body fades into.
+        static void DrawSigil(Enemy e)
+        {
+            float k = Mathf.Clamp01(1 - e.f[7] / SIGIL), w = e.b.w * .5f + 6 + 6 * k; var p = e.b.p;
+            var c = MARK.A(.35f + .55f * k);
+            Draw.Line(p + new Vector2(-w, 0), p + new Vector2(w, 0), 2, c, 19);
+            Draw.Line(p + new Vector2(-w * .55f, 2), p + new Vector2(w * .55f, 2), 1, new Color(1, .75f, .45f, c.a), 19);
+            Draw.Rect(new Rect(p.x - w * .4f, p.y, w * .8f, e.b.h * (.3f + .9f * k)), MARK.A(.14f * k), 18);
+            Draw.Light(p + Vector2.up * 6, 24 + 20 * k, MARK.A(.5f * k));
+        }
+
         static void DrawE(Enemy e)
         {
+            if (e.f[7] > 0 && !e.flying && e.f[6] == 0) DrawSigil(e);
             if (e.kind == Rider.Kind) { Rider.Show(e); return; }
             if (e.kind == FireSkull.Kind) { FireSkull.Show(e); return; }
             if (e.kind == SkullGoblin.Kind) { SkullGoblin.Show(e); return; }
@@ -604,7 +660,8 @@ namespace Hell
             float sc = e.f[6] > 0 ? .7f : 1, k = Mathf.Clamp01(e.flash / .1f); // hit squash: wide and short for the 0.1 s of the flash
             float prep = e.state == 1 ? e.st / (e.kind == "ram" ? e.f[3] : K[e.kind].wind) : 0;
             float pull = WindupWeight(prep);
-            var col = e.f[7] > 0 ? Color.white.A(Mathf.Clamp01(1 - e.f[7] / .5f)) : Color.white;
+            var col = e.f[7] > 0 ? Color.white.A(Mathf.Clamp01(1 - e.f[7] / .5f)) : Color.Lerp(Color.white, WIND_TINT, pull * pull); // reddens as the blow nears
+            if (pull > .6f) Draw.Light(e.C, 20 + e.b.h * .6f, MARK.A((pull - .6f) * 1.4f));
             Vector2 pose = e.b.p + new Vector2(-e.face * 3 * pull, e.flying ? 3 * pull : 0);
             Draw.Sprite(sh, fr, pose, e.face < 0, 20, col, -e.face * 5 * pull,
                 sc * (1 + .3f * k + .08f * pull), e.flash > 0, sc * (1 - .25f * k - .16f * pull));
@@ -615,6 +672,19 @@ namespace Hell
                 Draw.Rect(new Rect(top.x - 5, top.y, 10, 2), Pal.Gold, 23);
                 for (int i = -1; i <= 1; i++) Draw.Rect(new Rect(top.x - 1 + i * 4, top.y + 2, 2, i == 0 ? 4 : 3), Pal.Gold, 23);
                 DrawEliteBar(e, top.y + 15, 30);
+                if (Affix(e) is string a)
+                {
+                    var c = AffixCol(a);
+                    Draw.Text(new Vector2(top.x, top.y + 27), a, c, 12);
+                    Draw.Glow(e.C, 14 + e.b.h * .5f, c.A(.18f + .06f * Mathf.Sin(e.t * 4)), 19);
+                    if (a == SHIELD && e.state == 0) // the plate it carries in front: shots from this side bounce off
+                    {
+                        float x = e.C.x + e.face * (e.b.w / 2 + 3), h = Mathf.Min(e.b.h, 20);
+                        Draw.Rect(new Rect(x - 2, e.b.p.y + 2, 4, h), Pal.Gold, 22);
+                        Draw.Rect(new Rect(x - 1, e.b.p.y + 4, 2, h - 4), new Color(1, .95f, .7f), 23);
+                    }
+                    if (a == BLAST && G.Chance(.25f)) Fx.Spark(e.C + new Vector2(G.Range(-4, 4), e.b.h * .3f), new Vector2(G.Range(-10, 10), G.Range(20, 40)), FIRE, .3f, 1); // it smoulders
+                }
             }
             if (e.kind is "blade" or "guard")
             {
@@ -703,13 +773,22 @@ namespace Hell
         {
             Fx.Burst(e.C, BLOOD, 14, 130, .45f, 3); Cam.Kick((e.C - G.PC).normalized * 4);
             if (e.boss) return;
+            for (int i = 0; i < 4; i++) // the soul leaves: a few pale motes drift up and away
+                Fx.Spark(e.C + new Vector2(G.Range(-4, 4), G.Range(-2, 4)), new Vector2(G.Range(-10, 10), G.Range(25, 50)), SOUL, G.Range(.6f, 1f), i == 0 ? 3 : 2, -30);
             // shortcut: adding to G.enemies here is safe for index loops; any foreach over G.enemies that hurts enemies would throw
-            if (e.kind == "slime" && e.f[6] == 0 && G.floor >= 3)
+            if (e.kind == "slime" && e.f[6] == 0 && G.floor >= 3 && Affix(e) != SPLIT)
                 for (int s = -1; s <= 1; s += 2)
                 {
                     var c = Spawn("slime", e.b.p); c.f[6] = 1; c.b.w = 10; c.b.h = 7; c.hp = c.maxHp = e.maxHp * .45f;
                     c.f[7] = .15f; c.b.v = new Vector2(s * 70, 150); c.face = s;
                 }
+            if (Affix(e) == SPLIT)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var c = Spawn(e.kind, e.b.p + Vector2.up * 2); c.f[6] = 1; c.b.w = e.b.w * .75f; c.b.h = e.b.h * .75f; c.hp = c.maxHp = e.maxHp * .2f;
+                    c.f[7] = .15f; c.b.v = new Vector2(s * 80, e.flying ? 0 : 160); c.face = s;
+                }
+            if (Affix(e) == BLAST) Fuse(e.C);
             Props.DropBlood(e.C, e.elite ? ELITE_GOLD : 1); // gold on every kill; items never drop from minions
             if (G.Chance(.01f * Items.S.soulDropMul)) Props.Spawn("soul", e.b.p, null, G.Chance(.25f) ? 2 : 1); // lamp doubles it (source: heartP)
         }
