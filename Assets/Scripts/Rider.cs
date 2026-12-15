@@ -1,5 +1,6 @@
 // Rider: the elite of the elite rooms, an axe warrior on a boar. Two attacks: the axe up close, the charge from afar.
-// States as in Enemies: 0 move, 1 wind-up, 2 strike, 3 recover. f0 cooldown, f1 the strike has landed, f2 attack (0 axe, 1 charge), f3 recover kind.
+// States as in Enemies: 0 move, 1 wind-up, 2 strike, 3 recover. f0 cooldown, f1 the strike has landed, f2 attack (0 axe, 1 charge), f3 recover kind,
+// f4 1 once enraged (below RAGE_AT hp: its cooldowns run RAGE_FAST times as fast; the wind-ups stay as long, so it stays readable).
 // Sheets (96x80, facing right): rider_move x6 (one trot cycle = STRIDE px), rider_idle x2,
 // each has an _aura twin (96x94, AURA frames per pose): the lights around the axe. rider_axe x6 = raise, draw back, swing, land, hold, lift; rider_charge x5 = lower head, dash, gore, stand, brake.
 using UnityEngine;
@@ -11,7 +12,16 @@ namespace Hell
         internal const float AXE_WIND = .70f, AXE_SWING = .07f, AXE_STRIKE = .30f, AXE_REST = .85f, AXE_REACH = 44;
         internal const float CHARGE_WIND = .65f, CHARGE_SPEED = 215, CHARGE_TIME = .95f, GORE = .34f, CHARGE_REST = .95f, WALL_STUN = .8f;
         const float WALK = 38, STRIDE = 28, NEAR = 50, FAR = 215, BLEND = .10f; const int AURA = 6;
-        static readonly Color DUST = new(.45f, .3f, .3f);
+        static readonly Color DUST = new(.45f, .3f, .3f), WARN = new(1, .2f, .1f), RAGE = new(1, .25f, .15f);
+        const float RAGE_AT = .5f, RAGE_FAST = 1.6f;
+
+        /// A blow lands: grit off the boar's hide and a glint off the relics.
+        internal static void Hit(Enemy e) { Fx.Burst(e.C, DUST, 4, 70, .25f); Fx.Spark(e.C + Vector2.up * 10, new Vector2(G.Range(-40, 40), G.Range(40, 90)), Pal.Gold, .3f, 2, 300); }
+        /// The rider falls: a heavy thud of dust both ways and its relics scattering.
+        internal static void Die(Enemy e)
+        {
+            Cam.Shake(4); Fx.Burst(e.b.p + Vector2.up * 6, DUST, 24, 160, .55f, 3); Fx.Burst(e.C + Vector2.up * 12, Pal.Gold, 16, 150, .6f, 2, 400);
+        }
 
         /// What is on screen now and what it is blending out of, so no pose ever snaps.
         class Pose { public string sheet = "rider_idle", old; public int frame, oldFrame; public float blend, walked, lean, push, squash = 1; }
@@ -39,6 +49,8 @@ namespace Hell
         public static void Think(Enemy e, Vector2 d)
         {
             var b = e.b; e.f[0] -= G.DT; float ax = Mathf.Abs(d.x);
+            if (e.f[4] == 1) e.f[0] -= G.DT * (RAGE_FAST - 1);
+            else if (e.hp < e.maxHp * RAGE_AT) { e.f[4] = 1; Cam.Shake(3); Fx.Burst(e.C, RAGE, 18, 140, .5f, 3, -60); Fx.Num(e.C + Vector2.up * 40, "격노!", RAGE, true); }
             if (e.state == 0)
             {
                 bool sees = Enemies.Sees(e, 240);
@@ -94,6 +106,17 @@ namespace Hell
                 b.v.x = edge ? 0 : b.v.x * .86f; // skids to a stop
                 if (e.st > CHARGE_REST + (e.f[3] == 2 ? WALL_STUN : 0)) { Enemies.Go(e, 0); e.f[0] = G.Range(.6f, 1.1f); }
             }
+        }
+
+        /// Where the blow will fall, on the floor: the axe's reach in front, or the charge's whole lane up to the next wall.
+        static void DrawWarn(Enemy e)
+        {
+            bool axe = e.f[2] == 0; float k = Enemies.WindupWeight(e.st / (axe ? AXE_WIND : CHARGE_WIND));
+            var from = e.b.p + new Vector2(e.face * 14, 1);
+            float len = axe ? AXE_REACH - 14 : Phys.Ray(from + Vector2.up * 8, new Vector2(e.face, 0), CHARGE_SPEED * CHARGE_TIME);
+            bool blink = k > .85f && (int)(e.st * 30) % 2 == 0;
+            Draw.Rect(new Rect(Mathf.Min(from.x, from.x + e.face * len), from.y, len, 2), blink ? Color.white : WARN.A(.3f + .6f * k), 45);
+            if (!axe) Draw.Rect(new Rect(Mathf.Min(from.x, from.x + e.face * len), from.y, len, 30), WARN.A(.08f * k), 44);
         }
 
         static Rect Box(Enemy e, float reach, float height) => new(e.b.p.x + (e.face > 0 ? 0 : -reach), e.b.p.y + 1, reach, height);
@@ -152,6 +175,8 @@ namespace Hell
             Draw.Sprite(p.sheet, p.frame, at, left, 20, Color.white.A(seen), side * p.lean, sx, e.flash > .065f, sy); // a blink only: a body this big would hide the pop
             if (p.blend > 0 && p.old != null && e.flash <= 0)
                 Draw.Sprite(p.old, p.oldFrame, at, left, 21, Color.white.A(seen * p.blend / BLEND * .8f), side * p.lean, sx, false, sy);
+            if (e.f[4] == 1) Draw.Light(e.C, 60, RAGE.A(.25f + .1f * Mathf.Sin(e.t * 8))); // enraged: a red glow throbs about it
+            if (e.state == 1) DrawWarn(e);
             Enemies.DrawEliteBar(e, e.b.p.y + 88, 46);
             if (e.state == 1) Enemies.DrawWindupMark(e, e.st / (e.f[2] == 0 ? AXE_WIND : CHARGE_WIND));
         }

@@ -3,7 +3,9 @@
 // claws over its skull and slams them down in front of it.
 // At half health it stops, takes no damage and evolves (6 frames) into Meganar, the armoured troll: phase 2.
 // Phase 2: a big slow walker that crouches, leaps at the player and slams down where they stood; the landing raises smoke.
-// States: 0 move, 1 wind-up, 2 strike (phase 2: the leap), 3 recover, 4 evolving. f0 cooldown, f1 the strike has landed (2 = it hit).
+// States: 0 move, 1 wind-up, 2 strike (phase 2: the leap), 3 recover, 4 evolving. f0 cooldown, f1 the strike has landed (2 = it hit),
+// f2, f3 the troll's landing x and the floor it jumped from (a red mark on the floor follows the player while it crouches, then holds once it jumps).
+// A slam that misses buries its fists: it stays down STUCK s longer, the window to punish it.
 // Sheets (bottom-centre pivot; made by _art/skull_goblin/build.py and build_troll.py from the supplied drawings, colours as drawn):
 // phase 1 (40x40, facing LEFT): goblin_idle x1, goblin_run x6, goblin_slam x4 = claws up, swing down, impact, rise.
 // The troll stands 79 px tall (an 80x80 cell, every frame's lowest foot on the bottom row), read on the drawings' grid at about 1.5 drawn pixels per game pixel.
@@ -25,7 +27,19 @@ namespace Hell
         internal const float WALK = 60, CROUCH = .55f, LEAP_UP = 400, LEAP_MAX = 300, LEAP_RANGE = 240, SLAM_W = 46, SLAM_H = 32, LAND_REST = .8f;
         internal const int SLAM_DMG = 3; // in half souls: one and a half souls
         const float STEP = 8, BIG_W = 32, BIG_H = 66; // STEP: px walked per walk frame, the planted foot's travel in the drawings
-        static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.52f, .47f, .46f), SMOKE_DARK = new(.3f, .26f, .27f);
+        static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.52f, .47f, .46f), SMOKE_DARK = new(.3f, .26f, .27f), WARN = new(1, .2f, .1f), GRIT = new(.45f, .6f, .4f);
+        const float STUCK = .7f;
+        static bool Missed(Enemy e) => Big(e) && e.state == 3 && e.f[1] == 1;
+
+        /// A blow lands: green grit off the goblin, stone chips off the troll's armour.
+        internal static void Hit(Enemy e) => Fx.Burst(e.C, Big(e) ? SMOKE_DARK : GRIT, 4, 70, .25f, 2);
+        /// It falls: the troll comes down in a cloud, the goblin pops in green grit.
+        internal static void Die(Enemy e)
+        {
+            Cam.Shake(Big(e) ? 5 : 3); Smoke(e.b.p, Big(e) ? 30 : 12, Big(e) ? 1.2f : .7f); Fx.Burst(e.C, GRIT, 16, 140, .5f, 3);
+        }
+        /// Where the leap will land from here: the same throw as in Troll, on flat ground.
+        static float LandX(Enemy e) { float air = 2 * LEAP_UP / Phys.GRAV; return e.b.p.x + Mathf.Clamp((G.PC.x - e.b.p.x) / air, -LEAP_MAX, LEAP_MAX) * air; }
 
         class Pose { public string sheet = "goblin_idle", old; public int frame, oldFrame; public float blend, squash = 1, walked; public bool big; }
         static Pose Of(Enemy e) => (Pose)(e.data ??= new Pose());
@@ -123,7 +137,7 @@ namespace Hell
                 Enemies.Steer(e, 0); e.face = e.ToPlayer;
                 if (e.st >= CROUCH)
                 {
-                    Enemies.Go(e, 2);
+                    Enemies.Go(e, 2); e.f[2] = LandX(e); e.f[3] = b.p.y;
                     float up = LEAP_UP, air = 2 * up / Phys.GRAV; // flat-ground flight time
                     b.v = new Vector2(Mathf.Clamp((G.PC.x - b.p.x) / air, -LEAP_MAX, LEAP_MAX), up); b.ground = false;
                     Smoke(b.p, 6, .6f);
@@ -140,7 +154,11 @@ namespace Hell
                 }
                 else if (e.st > 2.5f) Enemies.Go(e, 3); // stuck on something: give up
             }
-            else Enemies.Recover(e, LAND_REST, 1.1f, 1.7f);
+            else
+            {
+                if (Missed(e) && e.st < LAND_REST + STUCK && G.Chance(.3f)) Fx.Spark(b.p + new Vector2(e.face * 24 + G.Range(-6, 6), 2), new Vector2(G.Range(-30, 30), G.Range(30, 70)), DUST, .3f, 2, 300);
+                Enemies.Recover(e, LAND_REST + (Missed(e) ? STUCK : 0), 1.1f, 1.7f);
+            }
         }
 
         internal static Rect SlamBox(Enemy e) => new(e.b.p.x - SLAM_W, e.b.p.y, SLAM_W * 2, SLAM_H);
@@ -173,6 +191,7 @@ namespace Hell
                     sheet = "troll_atk";
                     if (e.state == 1) { frame = 0; squash = 1 - .08f * Enemies.WindupWeight(e.st / CROUCH); }
                     else if (e.state == 2) { frame = e.b.v.y > 160 ? 1 : e.b.v.y > -60 ? 2 : 3; squash = 1.04f; }
+                    else if (Missed(e) && e.st < .3f + STUCK) { frame = 4; squash = e.st < .1f ? .9f : 1 + .02f * Mathf.Sin(e.st * 30); } // tugging its fists out of the floor
                     else { frame = e.st < .3f ? 4 : 5; squash = e.st < .1f ? .9f : 1; }
                 }
             }
@@ -209,6 +228,15 @@ namespace Hell
             if (p.blend > 0 && p.old != null && e.flash <= 0)
                 Draw.Sprite(p.old, p.oldFrame, e.b.p, Flip(p.old, e.face), 21, Color.white.A(seen * p.blend / BLEND * .7f), 0, sx, false, sy);
             if (e.state == 1) Enemies.DrawWindupMark(e, e.st / (p.big ? CROUCH : WIND));
+            if (p.big && e.state is 1 or 2) // the troll's landing zone: follows the player while it crouches, holds once it is airborne
+            {
+                float x = e.state == 1 ? LandX(e) : e.f[2], k = e.state == 1 ? Enemies.WindupWeight(e.st / CROUCH) : 1, y = e.state == 1 ? e.b.p.y : e.f[3];
+                bool blink = e.state == 2 && (int)(e.st * 30) % 2 == 0;
+                Draw.Rect(new Rect(x - SLAM_W, y, SLAM_W * 2, 2), blink ? Color.white : WARN.A(.35f + .5f * k), 45);
+                Draw.Rect(new Rect(x - SLAM_W, y, SLAM_W * 2, SLAM_H), WARN.A(.1f * k), 44);
+            }
+            else if (!p.big && e.state == 1) // the claws' reach on the floor
+                Draw.Rect(new Rect(e.b.p.x + (e.face > 0 ? 0 : -REACH), e.b.p.y, REACH, 2), WARN.A(.3f + .6f * Enemies.WindupWeight(e.st / WIND)), 45);
             Enemies.DrawEliteBar(e, e.b.p.y + (p.big ? 86 : 46), p.big ? 46 : 30);
         }
     }
