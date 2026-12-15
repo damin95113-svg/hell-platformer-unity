@@ -78,7 +78,11 @@ namespace Hell
         public static Enemy SpawnElite(string kind, Vector2 p, float hp = 5)
         {
             var e = Spawn(kind, p); e.elite = true; e.hp = e.maxHp = e.maxHp * hp;
-            if (System.Array.IndexOf(KINDS, kind) >= 0) { var a = G.Pick(AFFIX); e.data = a == SHIELD && kind == "guard" ? SPLIT : a; }
+            if (System.Array.IndexOf(KINDS, kind) >= 0 && G.room?.type != RoomType.Event) // duels stay a plain 1대1
+            {
+                var a = G.Pick(AFFIX); // the plate only on walkers that turn away now and then; on a shooter or flyer it would never come down
+                e.data = a == SHIELD && (kind == "guard" || K[kind].fly || RANGED.Contains(kind)) ? SPLIT : a;
+            }
             return e;
         }
         // Minion elite affixes, named in Korean over the crown: 분열 splits in two on death, 방패 turns shots from the front
@@ -160,8 +164,13 @@ namespace Hell
             var melee = pool.Where(k => !RANGED.Contains(k)).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_MELEE).ToArray();
             int total = WAVE_BASE + G.floor - 1, shooters = ranged.Length == 0 ? 0 : Mathf.RoundToInt(total * RANGED_SHARE);
             queue.Clear(); queueRoom = room; queueInner = inner; trickle = 0;
-            for (int i = 0; i < total; i++) // the shooters spread evenly through the wave
-                queue.Enqueue((i + 1) * shooters / total > i * shooters / total ? G.Pick(ranged) : G.Pick(melee));
+            var small = melee.Where(k => k != "behemoth").ToArray(); bool big = false;
+            for (int i = 0; i < total; i++) // the shooters spread evenly through the wave; at most one behemoth
+            {
+                string k = (i + 1) * shooters / total > i * shooters / total ? G.Pick(ranged) : G.Pick(melee);
+                if (k == "behemoth") { if (big && small.Length > 0) k = G.Pick(small); big = true; }
+                queue.Enqueue(k);
+            }
             // the opening group: up to ALIVE_MAX, two to a spawn point, nudged apart and fading in one after another
             for (int i = 0; i < ALIVE_MAX && NextKind() is string kind; i++)
             {
@@ -170,8 +179,7 @@ namespace Hell
                 e.f[7] = .5f + .2f * lap;
             }
             // elite rooms: the outer wave brings one crowned minion with an affix (the rider waits in the inner wave)
-            if (elite && !inner && melee.Where(k => k != "behemoth").ToArray() is { Length: > 0 } crowned)
-                SpawnElite(G.Pick(crowned), G.Pick(points), 3).f[7] = SIGIL + .4f;
+            if (elite && !inner && small.Length > 0) SpawnElite(G.Pick(small), G.Pick(points), 3).f[7] = SIGIL + .4f;
         }
 
         /// Takes the next queued kind that may come in now (shooters and the behemoth have alive caps), or null if none may.
@@ -502,6 +510,7 @@ namespace Hell
         static void Fuse(Vector2 at)
         {
             var s = Bullet(at, Vector2.zero, 1, 3); s.ghost = true; s.rot = false; s.life = FUSE + 1;
+            s.friendly = true; s.dmg = 0; s.pierce = 9999; // inert until it bursts: harmless to touch, never swallowed by a dash
             s.onTick = q => // spawns from onTick, not onDie: onDie may run inside Shots.Erase's foreach
             {
                 q.scale = 1 + q.age / FUSE;
@@ -640,7 +649,7 @@ namespace Hell
 
         static void DrawE(Enemy e)
         {
-            if (e.f[7] > 0) DrawSigil(e);
+            if (e.f[7] > 0 && !e.flying && e.f[6] == 0) DrawSigil(e);
             if (e.kind == Rider.Kind) { Rider.Show(e); return; }
             if (e.kind == FireSkull.Kind) { FireSkull.Show(e); return; }
             if (e.kind == SkullGoblin.Kind) { SkullGoblin.Show(e); return; }
@@ -767,7 +776,7 @@ namespace Hell
             for (int i = 0; i < 4; i++) // the soul leaves: a few pale motes drift up and away
                 Fx.Spark(e.C + new Vector2(G.Range(-4, 4), G.Range(-2, 4)), new Vector2(G.Range(-10, 10), G.Range(25, 50)), SOUL, G.Range(.6f, 1f), i == 0 ? 3 : 2, -30);
             // shortcut: adding to G.enemies here is safe for index loops; any foreach over G.enemies that hurts enemies would throw
-            if (e.kind == "slime" && e.f[6] == 0 && G.floor >= 3)
+            if (e.kind == "slime" && e.f[6] == 0 && G.floor >= 3 && Affix(e) != SPLIT)
                 for (int s = -1; s <= 1; s += 2)
                 {
                     var c = Spawn("slime", e.b.p); c.f[6] = 1; c.b.w = 10; c.b.h = 7; c.hp = c.maxHp = e.maxHp * .45f;
