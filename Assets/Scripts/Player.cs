@@ -1,4 +1,4 @@
-// Player: movement (run, variable jump, coyote, buffers, air jumps, dash toward the cursor, platform drop), hurt/heal/death, firing, drawing.
+// Player: movement (run, variable jump, coyote, buffers, air jumps, dash toward the cursor, platform drop; tech: slam/pogo, dash-jump, perfect dodge), hurt/heal/death, firing, drawing.
 using System.Collections.Generic;
 using UnityEngine;
 namespace Hell
@@ -18,6 +18,10 @@ namespace Hell
 
         static float coyote, jumpBuf, dashBuf, fireBuf, dashT, dashCd, dashCdMax = DASH_CD, dropT, hurtT, deathT, throwT, throwCd, fireFace, animT;
         static float momT; static int momN;
+        // Tech (skill ceiling, base numbers untouched): down+melee in the air slams (pogo off an enemy, shockwave on landing);
+        // jump during a ground dash keeps some dash speed; a dash through an enemy bullet gives cooldown back once per dash.
+        const float SLAM_V = 520, SLAM_BOUNCE = .8f, SLAM_R = 30, SLAM_MUL = 1.2f, SHOCK_MUL = .7f, CARRY = .55f, CARRY_DRAG = 150, DODGE_CD = .6f;
+        static bool slamming, carry, dodged, dashGround; static float bounceT;
         static bool dashFrame, dashReady = true, skid, dashSpare; static float afterDash; // dashSpare: twinshadow's second charge; afterDash: shadow set grace after a dash
         static float squash; // feel only: > 0 tall (jump), < 0 wide (land); decays back to 1:1
         static Vector2 dashStepStart;
@@ -38,7 +42,7 @@ namespace Hell
         /// Move and attack speed multiplier from kill momentum (1 = none).
         public static float Haste => 1 + MOM_STEP * momN;
 
-        public static void Init() { Sfx.Init(); G.OnRoomEnter += () => { ghosts.Clear(); dropT = 0; G.P.b.drop = false; Melee.Reset(); if (Items.Set("사냥", 5)) momN = 0; };
+        public static void Init() { Sfx.Init(); G.OnRoomEnter += () => { ghosts.Clear(); dropT = 0; slamming = carry = false; G.P.b.drop = false; Melee.Reset(); if (Items.Set("사냥", 5)) momN = 0; };
             G.OnKill += _ => { momN = Mathf.Min(MomMax, momN + 1); momT = MOM_T; dashCd -= MOM_DASH; };
         }
         internal static void ShowAttackPose() => throwT = THROW_T;
@@ -47,6 +51,7 @@ namespace Hell
         {
             coyote = jumpBuf = dashBuf = fireBuf = dashT = dashCd = dropT = hurtT = deathT = throwT = throwCd = fireFace = animT = 0;
             dashFrame = dashSpare = false; afterDash = 0; dashCdMax = DASH_CD; momT = 0; momN = 0; airLeft = 0; airDash = true; cutDone = true; wasGround = false; dashReady = true; skid = false; squash = 0; ghosts.Clear(); Melee.Reset();
+            slamming = carry = dodged = dashGround = false; bounceT = 0;
         }
 
         public static void Tick()
@@ -64,17 +69,17 @@ namespace Hell
             }
             animT += dt;
             if (P.inv > 0) P.inv = Mathf.Max(0, P.inv - dt);
-            afterDash -= dt; hurtT -= dt; coyote -= dt; jumpBuf -= dt; dashBuf -= dt; fireBuf -= dt; dashCd -= dt; dropT -= dt; throwT -= dt; throwCd -= dt; fireFace -= dt;
+            afterDash -= dt; bounceT -= dt; hurtT -= dt; coyote -= dt; jumpBuf -= dt; dashBuf -= dt; fireBuf -= dt; dashCd -= dt; dropT -= dt; throwT -= dt; throwCd -= dt; fireFace -= dt;
             squash *= Mathf.Exp(-14 * dt); Sfx.Tick();
             bool ready = dashCd <= 0; if (ready && !dashReady) { Fx.Burst(b.C, PINK, 6, 45, .3f, 1, 0); Sfx.Play(Snd.DashReady); } dashReady = ready; // dash is back: a pink pop on the body
             if (Inp.jump) jumpBuf = JUMP_BUF;
             if (Inp.dash) dashBuf = DASH_BUF;
             if (Inp.fireDown) { fireBuf = Weapons.UsesDeliberateTiming ? .18f : FIRE_BUF; throwCd = 0; }
-            if (Inp.melee) Melee.Swing();
+            if (Inp.melee) { if (!b.ground && Inp.down && !P.dashing && hurtT <= 0) StartSlam(b); else Melee.Swing(); }
 
             var S = Items.S; if ((momT -= dt) <= 0 && !Items.Set("사냥", 5)) momN = 0; // the hunt set keeps the momentum for the whole room
             float run = RUN * S.moveSpd * Haste, ix = Inp.x;
-            if (b.ground) { coyote = COYOTE; airLeft = S.airJumps; airDash = true; }
+            if (b.ground) { coyote = COYOTE; airLeft = S.airJumps; airDash = true; carry = false; }
 
             // dash start
             if (dashCd <= 0 && Items.HasHell("twinshadow")) dashSpare = true; // a full cooldown refills both charges
@@ -85,6 +90,7 @@ namespace Hell
                 if (b.ground && d.y < 0) d = new Vector2(Mathf.Abs(d.x) > .05f ? d.x : P.face, 0);
                 dashDir = d.sqrMagnitude > .001f ? d.normalized : new Vector2(P.face, 0);
                 if (!b.ground) airDash = false;
+                dashGround = b.ground || coyote > 0; slamming = carry = dodged = false; // a dash cancels a slam
                 P.dashing = true; dashT = DASH_T; dashBuf = 0; jumpBuf = 0; cutDone = true;
                 if (dashCd <= 0) { dashCdMax = DASH_CD * S.dashCdMul; dashCd = dashCdMax; } else dashSpare = false; // the spare charge leaves the running cooldown alone
                 ghostTick = 0;
@@ -103,7 +109,17 @@ namespace Hell
                 b.g = 0; b.v = dashDir * DASH_V; b.drop = false;
                 if (ghostTick++ % 2 == 0) ghosts.Add(new Ghost { p = b.p, flip = P.face < 0, t = .2f });
                 dashT -= dt;
-                if (dashT <= 0) { P.dashing = false; b.v *= .4f; squash = -.1f; Fx.Burst(b.C, DUST, 4, 40, .2f, 2, 0); if (Items.Set("그림자", 5)) afterDash = .5f; G.OnDashEnd?.Invoke(); }
+                if (jumpBuf > 0 && dashGround && Mathf.Abs(dashDir.y) < .5f) // dash-jump: trade the rest of the i-frames for speed
+                {
+                    float vx = dashDir.x * DASH_V * CARRY; EndDash(b); b.g = 1; b.v.x = vx; DoJump(b); coyote = 0; carry = true;
+                }
+                else if (dashT <= 0) EndDash(b);
+            }
+            else if (slamming)
+            {
+                b.g = 0; b.v = new Vector2(0, -SLAM_V); b.drop = false;
+                if (ghostTick++ % 2 == 0) ghosts.Add(new Ghost { p = b.p, flip = P.face < 0, t = .2f });
+                SlamHit(b);
             }
             else
             {
@@ -114,7 +130,9 @@ namespace Hell
                     bool turning = b.ground && ix * b.v.x < -60; // reversing at speed kicks up a skid puff, once per turn
                     if (turning && !skid) Fx.Burst(b.p + new Vector2(Mathf.Sign(b.v.x) * 4, 2), DUST, 3, 40, .2f, 2, 100);
                     skid = turning;
-                    b.v.x = Mathf.MoveTowards(b.v.x, ix * run, acc * dt);
+                    if (carry && ix * b.v.x >= 0 && Mathf.Abs(b.v.x) > run) b.v.x = Mathf.MoveTowards(b.v.x, Mathf.Sign(b.v.x) * run, CARRY_DRAG * dt); // dash-jump speed bleeds off slowly
+                    else b.v.x = Mathf.MoveTowards(b.v.x, ix * run, acc * dt);
+                    if (carry && Mathf.Abs(b.v.x) > run && ghostTick++ % 3 == 0) ghosts.Add(new Ghost { p = b.p, flip = P.face < 0, t = .15f });
                 }
                 // jump / drop / air jump
                 if (jumpBuf > 0)
@@ -136,6 +154,7 @@ namespace Hell
             Phys.Move(b);
             if (b.ground && !wasGround && !P.dashing && vyBefore < -100) { squash = -Mathf.Clamp(-vyBefore * .0006f, .1f, .3f); Sfx.Play(Snd.Land, -vyBefore / 450); if (vyBefore < -150) Dust(b); }
             wasGround = b.ground;
+            if (slamming && b.ground) Shock(b);
             if (P.hp <= 2 && Mathf.Repeat(animT, BEAT) < dt) { Fx.Spark(b.C + Vector2.up * 6, new Vector2(0, 25), PINK, .4f, 2); Sfx.Play(Snd.Heart); } // low souls: a pink mote on each heartbeat
             if (momN > 0 && G.Chance(.15f * momN)) Fx.Spark(b.p + new Vector2(G.Range(-5, 5), G.Range(2, 16)), new Vector2(-b.v.x * .2f, 30), Pal.Gold, .25f, 1); // momentum: gold motes off the body
 
@@ -164,6 +183,40 @@ namespace Hell
             b.v.y = JUMP_V; jumpBuf = 0; cutDone = false; b.ground = false; squash = .25f; Sfx.Play(Snd.Jump);
             Dust(b);
         }
+        static void EndDash(Body b)
+        {
+            G.P.dashing = false; b.v *= .4f; squash = -.1f; Fx.Burst(b.C, DUST, 4, 40, .2f, 2, 0); if (Items.Set("그림자", 5)) afterDash = .5f; G.OnDashEnd?.Invoke();
+        }
+
+        static void StartSlam(Body b)
+        {
+            slamming = true; carry = false; ghostTick = 0; squash = .3f; Melee.Cancel();
+            Fx.Burst(b.C, PINK, 5, 50, .2f, 1, 0); Sfx.Play(Snd.Swing);
+        }
+
+        /// Slam falling into an enemy: hit it and pogo back up with the air dash restored.
+        static void SlamHit(Body b)
+        {
+            var feet = new Rect(b.p.x - b.w / 2 - 2, b.p.y - SLAM_V * G.DT - 2, b.w + 4, b.h / 2 + SLAM_V * G.DT);
+            G.Each(e =>
+            {
+                if (!slamming || !feet.Overlaps(e.R)) return;
+                float d = Weapons.Power * SLAM_MUL; var src = Weapons.Crit(ref d);
+                e.Hurt(d, Vector2.down, src, 80);
+                slamming = false; b.v = new Vector2(0, JUMP_V * SLAM_BOUNCE); cutDone = true; airDash = true; bounceT = .15f; squash = .3f;
+                Fx.Burst(new Vector2(b.p.x, e.R.yMax), Pal.Gold, 8, 110, .25f, 2, 200); Cam.Kick(Vector2.down * 4); Sfx.Play(Snd.Hit);
+            });
+        }
+
+        /// Slam landing: a short shockwave along the floor.
+        static void Shock(Body b)
+        {
+            slamming = false;
+            G.EachIn(b.p + Vector2.up * 8, SLAM_R, e => { float d = Weapons.Power * SHOCK_MUL; var src = Weapons.Crit(ref d); e.Hurt(d, new Vector2(e.C.x < b.p.x ? -1 : 1, .6f), src, 180); });
+            for (int sg = -1; sg <= 1; sg += 2) for (int i = 0; i < 5; i++) Fx.Spark(b.p + new Vector2(sg * 4, 2), new Vector2(sg * G.Range(80, 180), G.Range(10, 50)), i < 2 ? Pal.Gold : DUST, .25f, 2, 200);
+            Cam.Kick(Vector2.down * 4); Sfx.Play(Snd.Land, 1);
+        }
+
         static void Dust(Body b) => Fx.Burst(b.p + Vector2.up * 2, DUST, 5, 50, .25f, 2, 100);
 
         /// A jump that only clips a ceiling corner by up to 4 px slides past it instead of bonking.
@@ -214,8 +267,9 @@ namespace Hell
         public static bool Hurt(int halves, Vector2 from)
         {
             var P = G.P; var b = P.b;
-            if (P.dead || P.inv > 0 || DashInvulnerable || halves <= 0) return false;
+            if (P.dead || P.inv > 0 || DashInvulnerable || bounceT > 0 || halves <= 0) return false; // bounceT: a pogo off an enemy is not hurt by its body
             if (Weapons.Absorb()) return false; // feather shield, ward or gold armour took it
+            slamming = carry = false;
             if (Items.HasCurse("thirteen") && G.Chance(Items.CurseCost)) halves *= 2; // superstition: every hit counts twice (the fate set: half of them)
             P.hp = Mathf.Max(0, P.hp - halves);
             P.inv = INV * Items.S.invMul; hurtT = HURT_T; cutDone = true;
@@ -240,6 +294,11 @@ namespace Hell
             if (!SweepAxis(start.x, delta.x, body.w / 2 + radius, ref enter, ref exit) ||
                 !SweepAxis(start.y, delta.y, body.h / 2 + radius, ref enter, ref exit)) return false;
             contact = Vector2.LerpUnclamped(from, to, enter);
+            if (DashInvulnerable && !dodged) // perfect dodge: once per dash, a dash through a bullet gives cooldown back
+            {
+                dodged = true; dashCd -= DODGE_CD;
+                Fx.Burst(body.C, Pal.Cyan, 10, 110, .3f, 2, 0); Fx.Num(body.C + Vector2.up * 16, "회피!", Pal.Cyan); Sfx.Play(Snd.DashReady);
+            }
             return true;
         }
 
