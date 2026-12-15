@@ -31,7 +31,8 @@ namespace Hell
         /// Kinds that fight from range; a wave keeps them near RANGED_SHARE and never has more than RANGED_ALIVE alive.
         static readonly HashSet<string> RANGED = new() { "archer", "mage", "eye", "spitter", "cultist" };
         const float RANGED_SHARE = .3f, TRICKLE_GAP = .35f;
-        const int WAVE_BASE = 11, ALIVE_MAX = 7, RANGED_ALIVE = 3, BIG_ALIVE = 1;
+        const int WAVE_BASE = 11, ALIVE_MAX = 7, RANGED_ALIVE = 3, BIG_ALIVE = 1, THEME_MELEE = 3, THEME_RANGED = 2;
+        const float SIGIL = .8f; // a trickled-in enemy's spawn-in: the floor mark shows this long before it can act
         static readonly Queue<string> queue = new(); // the rest of the current wave, sent in as the field thins
         static Room queueRoom; static bool queueInner; static float trickle;
         static readonly Color BILE = new(1, .62f, .12f), FIRE = new(1, .42f, .12f);
@@ -41,7 +42,8 @@ namespace Hell
         const float HP_UP = 6;
         static float HpScale => 2.5f * HP_UP * (1 + .5f * (G.floor - 1)) * HARD[Mathf.Clamp(G.floor - 1, 0, 4)];
         static float Spd => 1 + .04f * (G.floor - 1);
-        static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.35f, .1f, .2f), BLOOD = new(.8f, .12f, .22f);
+        static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.35f, .1f, .2f), BLOOD = new(.8f, .12f, .22f),
+            MARK = new(1, .22f, .12f), SOUL = new(.75f, .95f, 1), WIND_TINT = new(1, .5f, .42f);
         const int ELITE_GOLD = 10;
         static bool inited; static Room preyRoom;
 
@@ -144,7 +146,9 @@ namespace Hell
                 return;
             }
             var pool = KINDS.Where(k => K[k].floor <= G.floor && HasArt(k)).ToArray();
-            var ranged = pool.Where(RANGED.Contains).ToArray(); var melee = pool.Where(k => !RANGED.Contains(k)).ToArray();
+            // each wave draws from a few kinds only, so one room is ghouls and rams and the next slimes and spitters
+            var ranged = pool.Where(RANGED.Contains).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_RANGED).ToArray();
+            var melee = pool.Where(k => !RANGED.Contains(k)).OrderBy(_ => G.Range(0f, 1f)).Take(THEME_MELEE).ToArray();
             int total = WAVE_BASE + G.floor - 1, shooters = ranged.Length == 0 ? 0 : Mathf.RoundToInt(total * RANGED_SHARE);
             queue.Clear(); queueRoom = room; queueInner = inner; trickle = 0;
             for (int i = 0; i < total; i++) // the shooters spread evenly through the wave
@@ -183,7 +187,7 @@ namespace Hell
             if (trickle > 0 || G.enemies.Count(e => !e.dead) >= ALIVE_MAX) return true;
             var far = BattlePoints(room, queueInner).Where(p => (p - G.P.b.p).sqrMagnitude > 90 * 90).ToArray();
             if (far.Length == 0 || NextKind() is not string kind) return true;
-            SpawnAt(kind, kind == "behemoth" ? Rider.Roomiest(far) : G.Pick(far)); // the big body needs floor room, like the rider
+            SpawnAt(kind, kind == "behemoth" ? Rider.Roomiest(far) : G.Pick(far)).f[7] = SIGIL; // the big body needs floor room, like the rider
             trickle = TRICKLE_GAP;
             return true;
         }
@@ -236,7 +240,12 @@ namespace Hell
 
         static void Tick(Enemy e)
         {
-            if (e.f[7] > 0) { e.f[7] -= G.DT; if (!e.flying) Phys.Move(e.b); return; }
+            if (e.f[7] > 0)
+            {
+                e.f[7] -= G.DT; if (!e.flying) Phys.Move(e.b);
+                if (e.f[7] <= 0) Fx.Burst(e.b.p + Vector2.up * 4, MARK, 8, 70, .3f, 2, -60); // it has arrived
+                return;
+            }
             e.st += G.DT; float W = K[e.kind].wind; var b = e.b; var d = G.PC - e.C;
             switch (e.kind)
             {
@@ -592,8 +601,20 @@ namespace Hell
             Draw.Line(tip, tip + new Vector2(size, size), 1, color, 24);
         }
 
+        /// The spawn-in mark: a red line opening under the feet and a faint column the body fades into.
+        static void DrawSigil(Enemy e)
+        {
+            float k = Mathf.Clamp01(1 - e.f[7] / SIGIL), w = e.b.w * .5f + 6 + 6 * k; var p = e.b.p;
+            var c = MARK.A(.35f + .55f * k);
+            Draw.Line(p + new Vector2(-w, 0), p + new Vector2(w, 0), 2, c, 19);
+            Draw.Line(p + new Vector2(-w * .55f, 2), p + new Vector2(w * .55f, 2), 1, new Color(1, .75f, .45f, c.a), 19);
+            Draw.Rect(new Rect(p.x - w * .4f, p.y, w * .8f, e.b.h * (.3f + .9f * k)), MARK.A(.14f * k), 18);
+            Draw.Light(p + Vector2.up * 6, 24 + 20 * k, MARK.A(.5f * k));
+        }
+
         static void DrawE(Enemy e)
         {
+            if (e.f[7] > 0) DrawSigil(e);
             if (e.kind == Rider.Kind) { Rider.Show(e); return; }
             if (e.kind == FireSkull.Kind) { FireSkull.Show(e); return; }
             if (e.kind == SkullGoblin.Kind) { SkullGoblin.Show(e); return; }
@@ -604,7 +625,8 @@ namespace Hell
             float sc = e.f[6] > 0 ? .7f : 1, k = Mathf.Clamp01(e.flash / .1f); // hit squash: wide and short for the 0.1 s of the flash
             float prep = e.state == 1 ? e.st / (e.kind == "ram" ? e.f[3] : K[e.kind].wind) : 0;
             float pull = WindupWeight(prep);
-            var col = e.f[7] > 0 ? Color.white.A(Mathf.Clamp01(1 - e.f[7] / .5f)) : Color.white;
+            var col = e.f[7] > 0 ? Color.white.A(Mathf.Clamp01(1 - e.f[7] / .5f)) : Color.Lerp(Color.white, WIND_TINT, pull * pull); // reddens as the blow nears
+            if (pull > .6f) Draw.Light(e.C, 20 + e.b.h * .6f, MARK.A((pull - .6f) * 1.4f));
             Vector2 pose = e.b.p + new Vector2(-e.face * 3 * pull, e.flying ? 3 * pull : 0);
             Draw.Sprite(sh, fr, pose, e.face < 0, 20, col, -e.face * 5 * pull,
                 sc * (1 + .3f * k + .08f * pull), e.flash > 0, sc * (1 - .25f * k - .16f * pull));
@@ -703,6 +725,8 @@ namespace Hell
         {
             Fx.Burst(e.C, BLOOD, 14, 130, .45f, 3); Cam.Kick((e.C - G.PC).normalized * 4);
             if (e.boss) return;
+            for (int i = 0; i < 4; i++) // the soul leaves: a few pale motes drift up and away
+                Fx.Spark(e.C + new Vector2(G.Range(-4, 4), G.Range(-2, 4)), new Vector2(G.Range(-10, 10), G.Range(25, 50)), SOUL, G.Range(.6f, 1f), i == 0 ? 3 : 2, -30);
             // shortcut: adding to G.enemies here is safe for index loops; any foreach over G.enemies that hurts enemies would throw
             if (e.kind == "slime" && e.f[6] == 0 && G.floor >= 3)
                 for (int s = -1; s <= 1; s += 2)
