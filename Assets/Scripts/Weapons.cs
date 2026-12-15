@@ -31,6 +31,7 @@ namespace Hell
         static readonly List<(Enemy enemy, int dir, float time, float damage)> wallPushes = new();
         // hell item state: furnace burn stacks, afterimage targets this dash, bosses already enraged (headhunter), shots slowed by the scales
         static readonly Dictionary<Enemy, int> burnN = new();
+        static readonly Dictionary<Enemy, float> burnBase = new(); // dps before the burn factor and stacks, so spreading never compounds
         static readonly HashSet<Enemy> dashHit = new(), hunted = new();
         static readonly HashSet<Shot> slowed = new();
         static float paperT, huntT, slowT, thornT, smokeT, guardT = 4; static Vector2 smokeP;
@@ -76,8 +77,10 @@ namespace Hell
         /// Sets an enemy on fire: dps before the burn factor, t = seconds (0 = the build's burn length). furnace: up to 3 stacks, each adding the same dps.
         static void Burn(Enemy e, float dps, float t = 0)
         {
-            int n = Items.HasHell("furnace") ? Mathf.Min(3, (e.burn > 0 && burnN.TryGetValue(e, out int k) ? k : 0) + 1) : 1;
-            burnN[e] = n; e.burn = Mathf.Max(e.burn, t > 0 ? t + S.burnTime - 3 : S.burnTime); burnDps[e] = dps * S.burnMul * n;
+            bool lit = e.burn > 0;
+            int n = Items.HasHell("furnace") ? Mathf.Min(3, (lit && burnN.TryGetValue(e, out int k) ? k : 0) + 1) : 1;
+            if (lit && burnBase.TryGetValue(e, out float old)) dps = Mathf.Max(dps, old); // a weaker burn never replaces a stronger one
+            burnN[e] = n; burnBase[e] = dps; e.burn = Mathf.Max(e.burn, t > 0 ? t + S.burnTime - 3 : S.burnTime); burnDps[e] = dps * S.burnMul * n;
         }
         static void Soul(string msg) { if (G.P.hp >= G.P.maxHp) return; Player.Heal(1); Hud.Toast(msg); }
 
@@ -102,7 +105,7 @@ namespace Hell
             if (bolt) Bolt(p);
         }
         /// Drops every beam, zone and delayed hit (room change, relic swap).
-        public static void ClearFx() { CancelRelicWindup(); wallPushes.Clear(); beams.Clear(); zones.Clear(); slashes.Clear(); zaps.Clear(); pops.Clear(); later.Clear(); burnDps.Clear(); burnN.Clear(); dashHit.Clear(); slowed.Clear(); slowT = smokeT = 0; charge = 0; }
+        public static void ClearFx() { CancelRelicWindup(); wallPushes.Clear(); beams.Clear(); zones.Clear(); slashes.Clear(); zaps.Clear(); pops.Clear(); later.Clear(); burnDps.Clear(); burnN.Clear(); burnBase.Clear(); dashHit.Clear(); slowed.Clear(); slowT = smokeT = 0; charge = 0; }
 
         /// Called by Player every tick. origin = hand position, dir = unit aim. held = fire button down, released = it was let go this tick.
         public static void Fire(Vector2 origin, Vector2 dir, bool held, bool released)
@@ -434,22 +437,22 @@ namespace Hell
             if (tp > 0 && killN % Mathf.Max(1, Mathf.RoundToInt(15 / tp)) == 0) Soul("영혼 반 칸");
             if (Items.HasHell("vamp") && G.Chance(.03f)) Soul("영혼 반 칸");
             if (e.burn > 0 && Items.HasHell("ash")) Pulse(e.C, 36, Power * .6f, BURN);
-            if (e.burn > 0 && Items.Set("불꽃", 5) && burnDps.TryGetValue(e, out var fb)) // the fire set: the flames jump to two neighbours
-                foreach (var o in G.Near(e.C, 80).Where(x => x != e).Take(2)) { Burn(o, fb / S.burnMul); zaps.Add(new Zap { a = e.C, b = o.C }); }
+            if (e.burn > 0 && Items.Set("불꽃", 5) && burnBase.TryGetValue(e, out var fb)) // the fire set: the flames jump to two neighbours
+                foreach (var o in G.Near(e.C, 80).Where(x => x != e).Take(2)) { Burn(o, fb); zaps.Add(new Zap { a = e.C, b = o.C }); }
             if (e.elite && Items.HasHell("bounty")) { Props.DropBlood(e.C, 15); Soul("현상금 · 영혼 반 칸"); }
             if (e.boss && Items.Set("피", 5)) { Player.Heal(G.P.maxHp); Hud.Toast("피 세트 · 영혼이 가득 찼다"); }
             if (Items.HasHell("shadowlord")) Player.ResetDash();
             if (Items.HasHell("devourer") && ++Items.devourK % 20 == 0 && Items.devourN < 6)
             { Items.devourN++; Items.Rebuild(); Player.Heal(1); Hud.Toast("영혼 포식 · 최대 영혼 +반 칸"); }
             if (Rid == "lance" && RM("lance_b")) lanceStack = Mathf.Min(5, lanceStack + 1);
-            if (e.burn > 0 && Tc("sun") > 0 && burnDps.TryGetValue(e, out var bd)) // sun: the burn jumps to a neighbour
-            { var o = Other(e, 66); if (o != null) { Burn(o, Mathf.Max(bd, burnDps.TryGetValue(o, out var ob) ? ob : 0)); zaps.Add(new Zap { a = e.C, b = o.C }); } }
+            if (e.burn > 0 && Tc("sun") > 0 && burnBase.TryGetValue(e, out var bd)) // sun: the burn jumps to a neighbour
+            { var o = Other(e, 66); if (o != null) { Burn(o, bd); zaps.Add(new Zap { a = e.C, b = o.C }); } }
             if (Items.HasCurse("grudge")) // the fallen burst, and half of them leave a shot behind
             {
                 Pulse(e.C, 42, Power, GOLD);
                 if (G.Chance(.5f * Items.CurseCost)) Enemies.Bullet(e.C, (G.P.b.C - e.C).normalized * 85);
             }
-            burnDps.Remove(e); burnN.Remove(e);
+            burnDps.Remove(e); burnN.Remove(e); burnBase.Remove(e);
         }
         static void OnHurt() // justice, thorns, low-soul items
         {

@@ -25,7 +25,7 @@ namespace Hell
 
         /// True while the feet are on a solid tile or platform (as of the last tick).
         public static bool Grounded => G.P.b.ground;
-        public static bool DashInvulnerable => G.P.dashing || dashFrame || afterDash > 0;
+        public static bool DashInvulnerable => G.P.dashing || dashFrame;
         static int MomMax => MOM_MAX + 2 * Items.Count("musk");
         /// Shadowlord: a kill gives the dash back at once.
         public static void ResetDash() { dashCd = 0; dashSpare = Items.HasHell("twinshadow"); }
@@ -202,7 +202,7 @@ namespace Hell
         public static bool DashHitsProjectile(Vector2 from, Vector2 to, float radius, out Vector2 contact)
         {
             contact = to;
-            if (!DashInvulnerable || G.P.dead) return false;
+            if (!(DashInvulnerable || afterDash > 0) || G.P.dead) return false; // the shadow set: bullets (only) still pass for a moment after a dash
 
             var body = G.P.b;
             // Sweep in the player's reference frame to cover a shot and dash crossing in one fixed tick.

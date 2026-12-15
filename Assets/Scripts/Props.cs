@@ -130,7 +130,7 @@ namespace Hell
             int luck = 1 + Items.Count("luckycoin"); // the lucky coin doubles a chest's gold, per copy
             switch (box)
             {
-                case "item": q.loot.Add(("hell", 1, Items.HellAt(grade, min: grade))); AddCoins(q, G.rng.Next(1, 3) * luck); break;
+                case "item": { string hid = Items.HellAt(grade, min: grade); q.grade = Items.Info("hell", hid).grade; q.loot.Add(("hell", 1, hid)); AddCoins(q, G.rng.Next(1, 3) * luck); break; } // the label shows the grade really inside
                 case "tarot": q.loot.Add(("tarot", 1, null)); break;
                 case "rtarot": q.loot.Add(("tarot", 1, "cursed")); AddCoins(q, 3 * luck); break; // three reversed cards, one must be taken
                 case "relic": q.loot.Add(("relic", 1, null)); break;
