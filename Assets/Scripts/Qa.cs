@@ -11,10 +11,11 @@
 //   -qafloor 15 = map and staging checks: 15 rows, Esc back, heal room, the five events, boss entrance, death.
 //   -qafloor 19 = Furfur checks: floor 1 boss, hover, thunder, summoning circle and homing bullets, blending, with stills.
 //   -qafloor 17 = elite rider checks: both attacks, poise, blending, elite rooms, with stills.
-//   -qafloor 22 = elite skull goblin checks: run speed, the slam's poses and reach, poise, elite rooms, with stills.
+//   -qafloor 22 = elite skull goblin checks: run speed, the slam's poses and reach, poise, the half-health evolution, the troll's leap slam, elite rooms, with stills.
 //   -qafloor 16 = town checks: people, unlocks and the pools they gate, blessings, save.
 // WebGL: the same flags as a URL query (index.html?autoshot=web&qafloor=12). Stills are offscreen 960x540 and go to the console as "QA png <file> <base64>"; Application.Quit does nothing there.
 // F9 (debug): panel to jump to any floor or room type.
+// HellCoup.exe -arena goblin : a test fight you play yourself: floor 2, a flat room, only that elite (rider or goblin); a new one comes 2 s after each kill. Saves under its own key.
 // F-keys while playing (debug): F1 gold +100, F2 tarot pick, F3 relic pick, F4 invulnerable, F5 kill all, F6 full heal.
 using System.Collections;
 using UnityEngine;
@@ -29,6 +30,7 @@ namespace Hell
             var a = Web ? WebArgs() : System.Environment.GetCommandLineArgs();
             for (int i = 0; i < a.Length - 1; i++) { if (a[i] == "-autoshot") prefix = a[i + 1]; if (a[i] == "-qafloor") qfloor = int.Parse(a[i + 1]); }
             var q = new GameObject("Qa").AddComponent<Qa>(); DontDestroyOnLoad(q.gameObject);
+            int ar = System.Array.IndexOf(a, "-arena"); if (ar >= 0 && ar < a.Length - 1 && prefix == null) { Hub.key = "hellcoup_meta_arena"; q.StartCoroutine(q.Arena(a[ar + 1])); }
             if (prefix != null) { Hub.key = "hellcoup_meta_melee_proto_qa"; if (System.Array.IndexOf(a, "-qakeep") < 0) PlayerPrefs.DeleteKey(Hub.key); Time.captureFramerate = 60; q.StartCoroutine(q.Run()); }
         }
         static bool Web => Application.platform == RuntimePlatform.WebGLPlayer;
@@ -838,6 +840,24 @@ namespace Hell
             yield return Wait(.3f); CheckMelee(Props.Count("hell") == 5 && Bosses.CircleK == 0, "then leaves the reward"); yield return Wait(.5f); CheckMelee(G.room.cleared, "and opens the way"); yield return null; Application.Quit();
         }
 
+        /// -arena: one elite at a time in a quiet room, for playing against it by hand.
+        IEnumerator Arena(string kind)
+        {
+            yield return null; yield return null;
+            G.NewRun(); G.modal = null; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); G.enemies.Clear();
+            float y = G.room.spawn.y, x = G.room.PxW;
+            while (true)
+            {
+                yield return Wait(2f);
+                if (G.room == null || G.P.dead) continue;
+                G.enemies.Clear();
+                var at = new Vector2(G.P.b.p.x < x / 2 ? x * .78f : x * .22f, y);
+                Enemies.SpawnElite(kind, at, 1);
+                Hud.Toast("정예 등장");
+                while (G.enemies.Exists(q => q.kind == kind && !q.dead)) yield return null;
+            }
+        }
+
         IEnumerator GoblinFlow()
         {
             G.NewRun(); god = true; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
@@ -865,7 +885,32 @@ namespace Hell
             for (int i = 0; i < 20; i++) { e.face = 1; yield return null; }
             CheckMelee(G.P.hp == hp, $"a player behind it is not hit ({hp} -> {G.P.hp})"); god = true;
             e.Hurt(e.maxHp * .4f, Vector2.right); yield return Wait(.05f); Shot("bar"); yield return null;
-            e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the goblin can be killed"); yield return Wait(.3f);
+            // half health: it evolves into the troll, taking no damage meanwhile
+            foreach (var (sheet, count) in new[] { ("goblin_evolve", 6), ("troll_idle", 1), ("troll_walk", 6), ("troll_atk", 6) }) CheckMelee(Draw.Has(sheet) && Draw.Frames(sheet) == count, $"{sheet} has {count} frames");
+            G.enemies.Clear(); Shots.Clear(); Stand(new Vector2(300, y)); e = Enemies.SpawnElite(SkullGoblin.Kind, new Vector2(160, y), 1); e.f[0] = 99; yield return Wait(.7f);
+            e.Hurt(1e9f, Vector2.right); CheckMelee(!e.dead && Mathf.Abs(e.hp - e.maxHp * .5f) < .5f, $"a killing blow in phase 1 stops at half ({e.hp:F0}/{e.maxHp:F0})");
+            yield return null; CheckMelee(e.state == 4, "at half health it starts to evolve");
+            float hpAt = e.hp; e.Hurt(50, Vector2.right); CheckMelee(e.hp == hpAt, "no damage while it evolves");
+            last = ""; path = ""; n = 0;
+            for (int i = 0; i < 160 && e.state == 4; i++) { string now = SkullGoblin.Frame(e); if (now != last) { path += now.Replace("goblin_evolve", "") + " "; Shot("evolve" + n++.ToString("00")); last = now; } yield return null; }
+            CheckMelee(path.Trim() == "0 1 2 3 4 5", "the evolution plays its six frames: " + path);
+            CheckMelee(SkullGoblin.Big(e) && e.b.w > 25 && e.b.h > 50, $"phase 2 has the troll's body ({e.b.w}x{e.b.h})");
+            // phase 2: walks, then crouches, leaps at the player and slams down with smoke
+            Stand(new Vector2(e.b.p.x + 170, y)); e.f[0] = 99; yield return Wait(.3f);
+            float wx = e.b.p.x; for (int i = 0; i < 40; i++) { if (i % 6 == 0) Shot("walk" + (i / 6).ToString("00")); yield return null; }
+            CheckMelee(e.b.p.x - wx > 20 && SkullGoblin.Frame(e).StartsWith("troll_walk"), $"the troll walks at the player ({e.b.p.x - wx:F0} px in 0.67 s)");
+            e.f[0] = 0; god = false; G.P.inv = 0; G.P.hp = G.P.maxHp; hp = G.P.hp; float px0 = G.P.b.p.x, top2 = 0; last = ""; path = ""; n = 0;
+            for (int i = 0; i < 200 && !(e.state == 3 && e.st > .45f); i++)
+            {
+                Stand(new Vector2(px0, y)); top2 = Mathf.Max(top2, e.b.p.y - y);
+                string now = SkullGoblin.Frame(e); if (now != last && e.state > 0) { path += now.Replace("troll_", "") + " "; Shot("leap" + n++.ToString("00")); last = now; }
+                yield return null;
+            }
+            CheckMelee(path.StartsWith("atk0 atk1") && path.Contains("atk3") && path.Contains("atk4") && path.Contains("atk5"), "the leap plays crouch, leap, dive, impact, stand: " + path);
+            CheckMelee(top2 > 50, $"it jumps high ({top2:F0} px)"); CheckMelee(Mathf.Abs(e.b.p.x - px0) < SkullGoblin.SLAM_W, $"it lands on the player ({e.b.p.x - px0:F0} px off)");
+            CheckMelee(G.P.hp == hp - 2, $"the slam takes a whole soul ({hp} -> {G.P.hp})"); god = true;
+            e.Hurt(e.maxHp * .2f, Vector2.right); yield return Wait(.05f); Shot("bar2"); yield return null;
+            e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the troll can be killed"); yield return Wait(.3f);
             CheckMelee(System.Array.IndexOf(Enemies.KINDS, SkullGoblin.Kind) < 0, "ordinary waves never pick the goblin");
             int seen = 0, stuck = 0;
             for (int f = 1; f <= 6; f++) for (int k = 0; k < 6; k++)
