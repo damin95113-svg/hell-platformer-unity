@@ -641,9 +641,52 @@ namespace Hell
             "################################################################",
         };
 
-        const int VerticalLayoutCount = 3;
+        // Lift Shaft (climb). Floor fight, then two ways up to the deck: the safe lane (left) steps up planks to a sliding slab,
+        // a ledge with a fire vent to time, and a plank under the deck; the fast lane (right wall) is four crumbling stones with
+        // 3-4 tile rises (single jump apex ~68 px = 4.25 tiles) that drop 0.5 s after landing. Every rise is <= 4 tiles; the
+        // slab sweeps +-3 tiles so both its ends meet a ledge within 2 tiles. The upper fight holds the deck; the door is on the
+        // left dais, two tiles above it.
+        static readonly string[] LiftShaft =
+        {
+            "################################",
+            "#...........#####..............#",
+            "#...........#####..............#",
+            "#...........#####..............#",
+            "#...........#####..............#",
+            "#..............................#",
+            "#..............................#",
+            "#..............................#",
+            "#..............................#",
+            "#..............................#",
+            "#..............................#",
+            "#......................e.......#",
+            "#..X.s..............=======....#",
+            "######.........................#",
+            "######.|e.......e.....e........#",
+            "############===================#",
+            "#..............................#",
+            "#...............s..............#",
+            "#.............======.........c.#",
+            "#..............................#",
+            "#.......................t......#",
+            "#....................######.c..#",
+            "#..............................#",
+            "#..............................#",
+            "#...............m..............#",
+            "#............................c.#",
+            "#..............................#",
+            "#........=====.................#",
+            "#..............................#",
+            "#....e......................c..#",
+            "#..=====.......................#",
+            "#..............................#",
+            "#..P........e.....e.s...e......#",
+            "################################",
+        };
+
+        const int VerticalLayoutCount = 4;
         static readonly string[][] Fights = {
-            AshStair, BrokenStair, Sluice, Gallery, Kiln, Terraces, Aqueduct, BellTower, Procession, Cistern, Watchtower,
+            AshStair, BrokenStair, Sluice, LiftShaft, Gallery, Kiln, Terraces, Aqueduct, BellTower, Procession, Cistern, Watchtower,
             Furnace, Colonnade, Ziggurat, Undercroft, Foundry
         };
         static readonly string[][] Calms = { Calm, Dais, Court, Crypt }, Arenas = { Arena, Pulpit, Stair };
