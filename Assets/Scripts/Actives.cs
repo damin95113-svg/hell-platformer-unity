@@ -30,7 +30,8 @@ namespace Hell
         public static float Cd01 => id == null ? 0 : Mathf.Clamp01(cd / Get(id).cd); // 1 = just used, 0 = ready
         public static string RandomId(string not = null) => ACTIVES[G.PickNot(ACTIVES.Length, Index(not))].id;
 
-        public static void Reset() { id = buff = null; cd = buffT = 0; }
+        public static void Reset() { id = buff = null; cd = buffT = 0; bolts = 0; }
+        static int bolts; static float boltT; static Room boltRoom; // thunder: bolts still to fall, a beat apart, in the room it was called in
         public static void Equip(string a)
         {
             if (Index(a) < 0) return;
@@ -42,6 +43,12 @@ namespace Hell
         {
             if (cd > 0 && (cd -= G.DT) <= 0 && id != null && !G.P.dead) { Fx.Burst(G.P.b.C, Pal.Gold, 8, 80, .3f, 2, 0); Weapons.Ring(G.P.b.C, 20, Pal.Gold, .25f); } // ready again: a small gold ping
             if (buff != null && (buffT -= G.DT) <= 0) { buff = null; Items.Rebuild(); }
+            if (bolts > 0 && (boltT -= G.DT) <= 0)
+            {
+                var l = G.enemies.Where(e => !e.dead).ToList();
+                if (l.Count == 0 || G.room != boltRoom) bolts = 0;
+                else { bolts--; boltT = .12f; Weapons.Blast(G.Pick(l).C, 30, 2, CYAN, true); Cam.Shake(2); }
+            }
             if (!Inp.active || G.P.dead) return;
             if (id == null) { Hud.Toast("액티브 스킬이 없다"); return; }
             if (cd > 0) { Hud.Toast(Get(id).n + " · " + Mathf.CeilToInt(cd) + "초"); return; }
@@ -60,7 +67,7 @@ namespace Hell
                     {
                         int n = Shots.Erase(null, CYAN);
                         Shots.Clear(true); // off the screen at once; safe: Items.Tick runs after Shots.Tick, nothing is iterating the list
-                        Weapons.Ring(c, 220, CYAN, .5f); Weapons.Ring(c, 120, Color.white, .35f); Fx.Burst(c, CYAN, 12, 120, .4f, 2, 0);
+                        Weapons.Ring(c, 140, CYAN, .5f); Weapons.Ring(c, 90, Color.white, .35f); Fx.Burst(c, CYAN, 12, 120, .4f, 2, 0);
                         Hud.Toast("시간이 멈췄다 · 탄 " + n + "개 소멸"); return true;
                     }
                 case "shadow":
@@ -95,8 +102,7 @@ namespace Hell
                         var live = G.enemies.Where(e => !e.dead).ToList();
                         if (live.Count == 0) { Hud.Toast("벼락 맞을 적이 없다"); return false; }
                         Weapons.Blast(G.Pick(live).C, 30, 2, CYAN, true); Cam.Shake(3);
-                        for (int i = 1; i < 5; i++) // the rest fall one by one, a beat apart: a storm, not one flash
-                            Weapons.After(.12f * i, () => { var l = G.enemies.Where(e => !e.dead).ToList(); if (l.Count == 0) return; Weapons.Blast(G.Pick(l).C, 30, 2, CYAN, true); Cam.Shake(2); });
+                        bolts = 4; boltT = .12f; boltRoom = G.room; // the rest fall one by one, a beat apart: a storm, not one flash
                         return true;
                     }
             }

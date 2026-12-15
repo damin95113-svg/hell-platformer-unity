@@ -174,7 +174,7 @@ namespace Hell
                     Spread(a, n, .16f, an => { var s = PShot(org, an, sp * .95f, d); if (RM("feather_b")) s.onDie = FeatherLand; });
                     break;
                 case "lance": // slow, heavy, pierces everything
-                    Spread(a, n, .12f, an => { var s = PShot(org, an, sp * .75f, d); s.pierce = 99; s.scale = S.size * 1.3f; s.r = 4 * S.size; s.knock += 60; s.life = Reach * 1.2f / (sp * .75f); if (RM("lance_a")) s.onDie = LanceWall; s.tail = 10; var hit = s.onHit; s.onHit = (x, e) => { hit(x, e); Cam.Kick(x.v.normalized * 3); Fx.Burst(e.C, GOLD, 4, 90, .2f, 1, 0); }; });
+                    Spread(a, n, .12f, an => { var s = PShot(org, an, sp * .75f, d); s.pierce = 99; s.scale = S.size * 1.3f; s.r = 4 * S.size; s.knock += 60; s.life = Reach * 1.2f / (sp * .75f); if (RM("lance_a")) s.onDie = LanceWall; s.tail = 6; var hit = s.onHit; s.onHit = (x, e) => { hit(x, e); Cam.Kick(x.v.normalized * 3); Fx.Burst(e.C, GOLD, 4, 90, .2f, 1, 0); }; });
                     break;
                 case "harp": // rings that bounce off tiles, grow and hit again every .3 s
                     Spread(a, n, .2f, an => { var s = PShot(org, an, sp * .7f, d); s.pierce = 99; s.bounce = 2 + S.bounce + (RM("harp_a") ? 2 : 0); s.rot = false; s.life = Reach * 1.6f / (sp * .7f); s.onTick = RingTick; s.tail = 0; });
@@ -285,7 +285,7 @@ namespace Hell
                 }
             });
             if (hit) Cam.Kick(direction * (heavy || twin ? 6 : 4)); // contract: 4 px melee hit, 6 px finisher
-            if (heavy) // the maul head lands: dust kicks up along the floor in front
+            if (heavy && G.P.b.ground) // the maul head lands: dust kicks up along the floor in front
                 for (int i = 0; i < 6; i++) Fx.Spark(G.P.b.p + new Vector2(face * G.Range(8, 30), 2), new Vector2(face * G.Range(20, 90), G.Range(30, 90)), DUST, .35f, 2, 300);
         }
 
@@ -550,7 +550,7 @@ namespace Hell
         /// A lightning line between two points (actives' chains).
         public static void Link(Vector2 a, Vector2 b) => zaps.Add(new Zap { a = a, b = b, t = .2f });
         /// Runs f after t seconds of play (dropped on a room change or relic swap).
-        public static void After(float t, Action f) => later.Add((t, f));
+        static void After(float t, Action f) => later.Add((t, f));
         static void Muzzle(float a, Color col)
         {
             var p = org + V.Dir(a) * 6; muzzleT = .07f; muzzleA = a;
