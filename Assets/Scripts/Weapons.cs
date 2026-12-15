@@ -29,6 +29,9 @@ namespace Hell
         static float lungeSpeed;
         static float daggerTimeout, lungeTime, maulWindup;
         static readonly List<(Enemy enemy, int dir, float time, float damage)> wallPushes = new();
+        // feel only (no gameplay): muzzle star, cherub eye flash, maul wind-up length, trumpet full-charge ping, relic swap pop
+        static readonly Color DUST = new(.78f, .62f, .52f);
+        static float muzzleT, muzzleA, eyeFlash, maulT0 = 1, swapT = 9; static bool chargePing; static string lastRid; static int swapIcon = -1;
 
         public static bool UsesDeliberateTiming => Rid is "daggers" or "maul";
         public static float RelicLunge => lungeTime > 0 ? lungeSpeed : 0;
@@ -63,7 +66,7 @@ namespace Hell
         static void Burn(Enemy e, float dps) { e.burn = 3; burnDps[e] = dps; }
         static void Soul(string msg) { if (G.P.hp >= G.P.maxHp) return; Player.Heal(1); Hud.Toast(msg); }
 
-        public static void Init() { G.OnKill += OnKill; G.OnPlayerHurt += OnHurt; G.OnDashEnd += OnDashEnd; G.OnRoomEnter += () => { ClearFx(); roomT = 0; }; }
+        public static void Init() { G.OnKill += OnKill; G.OnPlayerHurt += OnHurt; G.OnDashEnd += OnDashEnd; G.OnRoomEnter += () => { ClearFx(); roomT = 0; }; G.OnKill += KillFx; G.OnHit += HitFx; }
         public static void Reset() { ClearFx(); cd = charge = trumpetCd = stillT = roomT = stunNext = burnT = 0; dashAt = -9; atkNow = 1; omenN = towerN = swingN = blockN = lanceStack = killN = 0; }
         /// Base attack of the build (no per-attack bonuses), for actives and the swap burst.
         public static float Power => ATK_BASE * S.dmg;
@@ -99,7 +102,7 @@ namespace Hell
                 else if (held && cd <= 0 && !G.P.dashing)
                 {
                     maulFacing = Facing(aim);
-                    maulWindup = .20f / Mathf.Max(.5f, S.atkSpd * Player.Haste);
+                    maulWindup = maulT0 = .20f / Mathf.Max(.5f, S.atkSpd * Player.Haste);
                 }
                 return;
             }
@@ -136,17 +139,19 @@ namespace Hell
             {
                 p = p, v = V.Dir(a) * speed, dmg = dmg * (crit ? S.critMul : 1), crit = crit, life = Reach / speed, pierce = S.pierce, bounce = S.bounce, homing = 340 * S.homing,
                 r = 3 * S.size, scale = S.size, knock = Knock, sheet = sheet ?? Items.Relic(Rid).sheet, col = Items.Col(Rid), onHit = (s, e) => OnHitFx(e, s.dmg, s.v, s, 1),
+                tail = crit ? 8 : 5, tailCol = crit ? GOLD : Items.Col(Rid), // a light streak; crits drag a longer gold one
             });
         }
         // small tarot shards (split, empress, light bounce): no pierce, no bounce, never split again
         static Shot Mini(Vector2 p, float a, float dmg, float size, float life, Enemy skip = null)
         {
-            var m = PShot(p, a, Sp * .8f, dmg); m.tag = "mini"; m.scale = S.size * size; m.r = 3 * S.size * size; m.pierce = m.bounce = 0; m.life = life;
+            var m = PShot(p, a, Sp * .8f, dmg); m.tag = "mini"; m.scale = S.size * size; m.r = 3 * S.size * size; m.pierce = m.bounce = 0; m.life = life; m.tail = 3;
             if (skip != null) m.seen.Add(skip); return m;
         }
         static void Volley(float a)
         {
             var rd = Items.Relic(Rid); var col = Items.Col(Rid); float d = Atk * rd.dm * (Ranged ? RANGED_DAMAGE : 1), sp = Sp; int k = 1 + S.extra, n = k + S.spread;
+            if (Ranged && Rid != "cherub") Muzzle(a, col);
             switch (Rid)
             {
                 case "daggers":
@@ -169,16 +174,17 @@ namespace Hell
                     Spread(a, n, .16f, an => { var s = PShot(org, an, sp * .95f, d); if (RM("feather_b")) s.onDie = FeatherLand; });
                     break;
                 case "lance": // slow, heavy, pierces everything
-                    Spread(a, n, .12f, an => { var s = PShot(org, an, sp * .75f, d); s.pierce = 99; s.scale = S.size * 1.3f; s.r = 4 * S.size; s.knock += 60; s.life = Reach * 1.2f / (sp * .75f); if (RM("lance_a")) s.onDie = LanceWall; });
+                    Spread(a, n, .12f, an => { var s = PShot(org, an, sp * .75f, d); s.pierce = 99; s.scale = S.size * 1.3f; s.r = 4 * S.size; s.knock += 60; s.life = Reach * 1.2f / (sp * .75f); if (RM("lance_a")) s.onDie = LanceWall; s.tail = 6; var hit = s.onHit; s.onHit = (x, e) => { hit(x, e); Cam.Kick(x.v.normalized * 3); Fx.Burst(e.C, GOLD, 4, 90, .2f, 1, 0); }; });
                     break;
                 case "harp": // rings that bounce off tiles, grow and hit again every .3 s
-                    Spread(a, n, .2f, an => { var s = PShot(org, an, sp * .7f, d); s.pierce = 99; s.bounce = 2 + S.bounce + (RM("harp_a") ? 2 : 0); s.rot = false; s.life = Reach * 1.6f / (sp * .7f); s.onTick = RingTick; });
+                    Spread(a, n, .2f, an => { var s = PShot(org, an, sp * .7f, d); s.pierce = 99; s.bounce = 2 + S.bounce + (RM("harp_a") ? 2 : 0); s.rot = false; s.life = Reach * 1.6f / (sp * .7f); s.onTick = RingTick; s.tail = 0; });
                     break;
                 case "cherub": // each orbiting eye shoots the nearest enemy it can see
                     for (int j = 0; j < EyeN; j++)
                     {
                         var ep = EyePos(j); var t = Shots.Nearest(ep, Reach, e => Phys.Sight(ep, e.C)); float ea = t != null ? Mathf.Atan2(t.C.y - ep.y, t.C.x - ep.x) : a;
                         Spread(ea, n, .12f, an => { var s = PShot(ep, an, sp, d); s.scale *= .8f; s.r *= .8f; });
+                        Fx.Spark(ep, V.Dir(ea) * 90, Color.white, .1f, 2); eyeFlash = .12f;
                     }
                     break;
                 case "halo":
@@ -278,7 +284,9 @@ namespace Hell
                     wallPushes.Add((enemy, face, .20f, damage * .70f));
                 }
             });
-            if (hit) Cam.Kick(direction * (heavy ? 6 : 3));
+            if (hit) Cam.Kick(direction * (heavy || twin ? 6 : 4)); // contract: 4 px melee hit, 6 px finisher
+            if (heavy && G.P.b.ground) // the maul head lands: dust kicks up along the floor in front
+                for (int i = 0; i < 6; i++) Fx.Spark(G.P.b.p + new Vector2(face * G.Range(8, 30), 2), new Vector2(face * G.Range(20, 90), G.Range(30, 90)), DUST, .35f, 2, 300);
         }
 
         static void TickWallPushes()
@@ -296,6 +304,7 @@ namespace Hell
                     wallPushes.RemoveAt(i);
                     push.enemy.Hurt(push.damage, Vector2.right * push.dir);
                     Fx.Burst(push.enemy.C, Pal.Gold, 12, 90);
+                    Ring(push.enemy.C, 30, Pal.Gold); Cam.Kick(Vector2.right * push.dir * 4); // the wall slam is its own little payoff
                     continue;
                 }
                 push.time -= G.DT;
@@ -388,14 +397,16 @@ namespace Hell
         {
             float g = 1 + 1.5f * s.age / s.life; s.scale = S.size * g; s.r = 4 * S.size * g;
             if (Mathf.FloorToInt(s.age / .3f) != Mathf.FloorToInt((s.age - G.DT) / .3f)) s.seen.Clear();
+            if (G.Chance(.2f)) Fx.Spark(s.p + V.Dir(G.Range(0, TAU)) * s.r * s.scale, new Vector2(G.Range(-15, 15), G.Range(15, 35)), s.col, .35f, 1); // the ring hums: motes shed from its edge
         }
         static void FeatherLand(Shot s) { if (zones.Count < 40) zones.Add(new Zone { p = s.p, r = 10 * S.size, t = .5f, t0 = .5f, d = s.dmg * .4f, col = Items.Col("feather") }); }
         static void LanceWall(Shot s) { if (!G.room.Solid(s.p)) return; var p = s.p - s.v.normalized * 4; float d = s.dmg; later.Add((1f, () => Pulse(p, 42 * S.size, d, Items.Col("lance")))); }
         // dmg 0: the bottle itself never hurts, its burst does
-        static void Bottle(Vector2 v, float d) => Shots.Add(new Shot { p = org, v = v, dmg = 0, grav = 520, life = 2, r = 4, scale = S.size, sheet = "shot_water", col = Color.white, tag = d, onDie = BottleBurst });
+        static void Bottle(Vector2 v, float d) => Shots.Add(new Shot { p = org, v = v, dmg = 0, grav = 520, life = 2, r = 4, scale = S.size, sheet = "shot_water", col = Color.white, tag = d, onDie = BottleBurst, tail = 6, tailCol = WATER });
         static void BottleBurst(Shot s)
         {
             float d = (float)s.tag; Pulse(s.p, 36 * S.size, d, WATER, Tc("world") > 0);
+            Fx.Burst(s.p, WATER, 10, 120, .45f, 2, 420); Fx.Burst(s.p, Color.white, 4, 70, .25f, 1, 300); // glass and splash
             if (RM("water_a")) zones.Add(new Zone { p = Floor(s.p), r = 29 * S.size, t = 2, t0 = 2, d = d * .2f, col = WATER });
         }
         /// The top of the first floor under a point (steps up first if the point is inside a wall).
@@ -408,6 +419,7 @@ namespace Hell
         static void AddZone(Vector2 p, float r, float t, float d, bool child = false)
         {
             zones.Add(new Zone { p = p, r = r, t = t, t0 = t, d = d, col = Items.Col(Rid), drift = Tc("lovers") > 0, split = !child && Tc("world") > 0 });
+            Ring(p + Vector2.up * 2, r * .8f, Items.Col(Rid), .2f); for (int i = 0; i < 5; i++) Fx.Spark(p + new Vector2(G.Range(-r, r) * .6f, 2), new Vector2(G.Range(-30, 30), G.Range(40, 90)), Items.Col(Rid), .4f, 2, 120); // ignition puff
             int over = zones.Count(z => !z.pulse) - (6 + (RM("censer_a") ? 3 : 0)); // never more than 6 (9) zones
             for (int i = 0; i < zones.Count && over > 0; i++) if (!zones[i].pulse) { zones.RemoveAt(i--); over--; }
         }
@@ -421,6 +433,7 @@ namespace Hell
         static void BellPulse(Vector2 p, float r, float d)
         {
             Pulse(p, r, d, Items.Col("bell"), Tc("world") > 0);
+            After(.09f, () => Ring(p, r * 1.15f, Color.white, .25f)); // the bell's echo: a second thin ring just behind the first
             if (RM("bell_b")) Shots.Erase(s => (s.p - p).magnitude < r);
         }
         static void Swing(float a, float d, bool echo)
@@ -429,16 +442,18 @@ namespace Hell
             float r = (sh ? 42 : 48) * S.size * Arm, half = S.rear > 0 ? 180 : (sh ? 55 : 70) + 15 * Items.Num("emperor");
             slashes.Add(new Slash { p = c, a = a, r = r, h = half * Mathf.Deg2Rad, col = col });
             bool In(Vector2 p, float rr) => (p - c).magnitude < rr && Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, Mathf.Atan2(p.y - c.y, p.x - c.x) * Mathf.Rad2Deg)) < half;
+            bool cut = false;
             G.Each(e =>
             {
                 if (!In(e.C, r + Rad(e))) return;
-                HitP(e, d, dv); if (sh && !e.dead) e.Push(dv * 160); // the shield shoves
+                cut = true; HitP(e, d, dv); if (sh && !e.dead) e.Push(dv * 160); // the shield shoves
             });
+            if (cut) Cam.Kick(dv * 4); // contract: 4 px on a melee hit
             bool parried = false;
             for (int i = 0; i < Shots.all.Count; i++)
             {
                 var b = Shots.all[i]; if (b.friendly || b.dead || !In(b.p, sh ? r * 1.6f : r)) continue;
-                parried = true; Fx.Burst(b.p, col, 4, 50);
+                parried = true; Fx.Burst(b.p, col, 4, 50); Fx.Flash(b.p, 28, Color.white.A(.8f), .12f); // a parry should be seen
                 if (!sh) { b.dead = true; continue; } // the sword erases, the shield sends it back at full attack
                 b.friendly = true; b.v = (b.p - c).normalized * Sp; b.dmg = d / Items.Relic("shield").dm; b.age = 0; b.life = 1.5f; b.col = col; b.pierce = 0; b.knock = 40;
                 b.homing = RM("shield_a") ? 680 : 0; b.seen.Clear(); b.onTick = null; b.onDie = null; b.onHit = (s, e) => OnHitFx(e, s.dmg, s.v, s, 1);
@@ -446,7 +461,7 @@ namespace Hell
             }
             if (parried && !sh && RM("sword_b")) Player.Inv(.5f);
             if (echo) return;
-            void Wave(float an, float dm, int bounce) { var s = PShot(c, an, Sp * .9f, dm, "fx_slash"); s.fps = 0; s.scale = S.size * .5f; s.r = 7 * S.size; s.pierce = 2; s.bounce = bounce; s.life = Mathf.Min(Reach, 156) / (Sp * .9f); }
+            void Wave(float an, float dm, int bounce) { var s = PShot(c, an, Sp * .9f, dm, "fx_slash"); s.fps = 0; s.scale = S.size * .5f; s.r = 7 * S.size; s.pierce = 2; s.bounce = bounce; s.life = Mathf.Min(Reach, 156) / (Sp * .9f); s.tail = 0; }
             int lv = Items.Num("lovers");
             for (int i = 0; i < lv; i++) Wave(Fan(a, i, lv, .2f), d * .5f, 1);
             if (Tc("world") > 0) for (int i = -1; i <= 1; i++) Wave(a + i * .35f, d * .4f * Tc("world"), 0);
@@ -461,6 +476,7 @@ namespace Hell
                 var dir = V.Dir(a); float lim = Phys.Ray(s, dir, len); var e2 = s + dir * lim; var back = e2 - dir * 4;
                 BeamHit(s, e2, d, w, 1);
                 beams.Add(new Beam { a = s, b = e2, col = col, w = w, d = d, t = keep, t0 = keep });
+                if (lim < len) { Fx.Burst(e2 - dir * 2, col, 5, 90, .22f, 1, 0); Fx.Flash(e2, 30, col.A(.7f), .12f); } // the beam scorches the wall it meets
                 if (branch && (seg == refl || lim >= len))
                     for (int i = -1; i <= 1; i++) { var bd = V.Dir(a + i * .5f); var be = back + bd * Phys.Ray(back, bd, 72); BeamHit(back, be, d * .4f, w * .6f, 1); beams.Add(new Beam { a = back, b = be, col = col, w = w * .6f, t = .14f, t0 = .14f }); }
                 if (lim >= len) break;
@@ -525,6 +541,45 @@ namespace Hell
                 if (cd <= 0 && !G.P.dashing && !G.P.dead && Shots.Nearest(G.P.b.C, Reach) != null) { Attack(aim); cd = Cd; }
                 if (RM("cherub_b")) for (int j = 0; j < EyeN; j++) { var p = EyePos(j); Shots.Erase(s => (s.p - p).magnitude < s.r + 6); }
             }
+            TickFx(dt);
+        }
+
+        // ---------- feel (visual only: never adds Shots, never hurts) ----------
+        /// A visual-only shockwave ring, drawn like a pulse but with no damage (kills, swaps, actives).
+        public static void Ring(Vector2 p, float r, Color col, float t = .3f) => zones.Add(new Zone { p = p, r = r, t = t, t0 = t, pulse = true, col = col });
+        /// A lightning line between two points (actives' chains).
+        public static void Link(Vector2 a, Vector2 b) => zaps.Add(new Zap { a = a, b = b, t = .2f });
+        /// Runs f after t seconds of play (dropped on a room change or relic swap).
+        static void After(float t, Action f) => later.Add((t, f));
+        static void Muzzle(float a, Color col)
+        {
+            var p = org + V.Dir(a) * 6; muzzleT = .07f; muzzleA = a;
+            Fx.Flash(p, 26, col.A(.8f), .1f);
+            for (int i = 0; i < 3; i++) Fx.Spark(p, V.Dir(a + G.Range(-.5f, .5f)) * G.Range(60, 130), Color.Lerp(col, Color.white, .5f), .12f, 1);
+        }
+        static void KillFx(Enemy e) { Ring(e.C, Rad(e) + (e.boss ? 40 : 14), Items.Col(Rid), e.boss ? .5f : .25f); }
+        static void HitFx(Enemy e, float dmg, Shot src)
+        {
+            if (src == null || !src.crit || !src.friendly) return; // crits only: this also fires on burn and zone ticks
+            for (int i = 0; i < 4; i++) Fx.Spark(e.C, V.Dir(.785f + i * 1.571f) * 110, GOLD, .16f, 2); // a gold X: "that one was a crit"
+        }
+        static void TickFx(float dt)
+        {
+            muzzleT -= dt; eyeFlash -= dt; swapT += dt;
+            bool full = Rid == "trumpet" && charge >= 1.5f;
+            if (full && !chargePing) { Fx.Burst(org, Color.white, 8, 100, .25f, 1, 0); Ring(G.P.b.C, 22, Color.white, .2f); } // full charge: let go now
+            chargePing = full;
+            if (Rid != lastRid) // a relic swap (or a new relic): the new relic announces itself
+            {
+                if (lastRid != null && roomT > .2f)
+                {
+                    var col = Items.Col(Rid); Ring(G.P.b.C, 64, col, .45f); Ring(G.P.b.C, 40, Color.white, .3f); Fx.Burst(G.P.b.C, col, 16, 150, .5f, 2, 0);
+                    swapT = 0; swapIcon = Array.FindIndex(Items.RELICS, r => r.id == Rid);
+                }
+                lastRid = Rid;
+            }
+            if (Actives.buff != null && G.Chance(.25f)) // thirst / frenzy: the body smoulders while the buff runs
+                Fx.Spark(G.P.b.C + new Vector2(G.Range(-6, 6), G.Range(-10, 6)), new Vector2(G.Range(-10, 10), G.Range(30, 60)), Actives.buff == "frenzy" ? new Color(1, .24f, .35f) : new Color(1, .45f, .3f), .4f, 2);
         }
 
         // ---------- draw ----------
@@ -541,8 +596,21 @@ namespace Hell
                 var head = grip + new Vector2(-maulFacing * 9, 15);
                 Hell.Draw.Line(grip, head, 2, GOLD, 44);
                 Hell.Draw.Rect(new Rect(head.x - 4, head.y - 3, 8, 6), GOLD, 44);
+                float mk = 1 - Mathf.Clamp01(maulWindup / maulT0); // wind-up glow swells until the slam
+                D.Glow(head, 8 + 16 * mk, GOLD.A(.5f * mk), 45);
+                if (mk > .8f) D.Rect(new Rect(head.x - 3, head.y - 2, 6, 4), Color.white, 45);
             }
             var pc = G.P.b.C;
+            if (muzzleT > 0)
+            {   // muzzle star along the aim
+                float k = muzzleT / .07f; var mp = org + V.Dir(muzzleA) * 7; var dv = V.Dir(muzzleA); var nv = new Vector2(-dv.y, dv.x);
+                D.Disc(mp, 2 + 3 * k, Color.white.A(.9f), 47); D.Line(mp - dv * 2, mp + dv * 12 * k, 2, Color.white, 47); D.Line(mp - nv * 5 * k, mp + nv * 5 * k, 1, Color.white.A(.8f), 47);
+            }
+            if (Rid == "lance" && lanceStack > 0) // lance_b stacks: gold pips circling the player
+                for (int i = 0; i < lanceStack; i++) D.Disc(pc + V.Dir(G.time * 3 + i * TAU / lanceStack) * 14, 1.5f, GOLD, 46);
+            if (Actives.buff != null) Arc(pc, 15 + Mathf.Sin(G.time * 10), 0, TAU, 1, (Actives.buff == "frenzy" ? new Color(1, .24f, .35f) : new Color(1, .45f, .3f)).A(.5f), 44);
+            if (swapT < .7f && swapIcon >= 0 && swapIcon < 12 && D.Has("icon_relic")) // the new relic's icon rises and fades over the head
+                D.Sprite("icon_relic", swapIcon, pc + Vector2.up * (22 + 14 * swapT), false, 48, Color.white.A(Mathf.Clamp01((.7f - swapT) * 4)), 0, 1 + .5f * Mathf.Clamp01(1 - swapT * 6));
             foreach (var z in zones)
             {
                 if (z.pulse)
@@ -555,6 +623,8 @@ namespace Hell
                     float k = Mathf.Min(1, z.t * 2), br = 1 + .05f * Mathf.Sin(G.time * 5 + z.p.x);
                     D.Disc(z.p, z.r * br, z.col.A(.28f * k), 44); Arc(z.p, z.r * br, 0, TAU, 1, GOLD.A(.7f * k));
                     D.Line(z.p - new Vector2(z.r, 0), z.p + new Vector2(z.r, 0), 2, Color.white.A(.8f * k), 45);
+                    if (z.col == Items.Col("censer")) // censer: flame tongues lick up from the pool
+                        for (int f = 0; f < 4; f++) { float fx = z.p.x + (f - 1.5f) * z.r * .45f, fh = (3 + 6 * Mathf.Abs(Mathf.Sin(G.time * 9 + f * 1.7f + z.p.x))) * k; D.Line(new Vector2(fx, z.p.y), new Vector2(fx, z.p.y + fh), 2, z.col.A(.85f * k), 45); D.Line(new Vector2(fx, z.p.y), new Vector2(fx, z.p.y + fh * .5f), 1, Color.white.A(.8f * k), 46); }
                 }
             }
             foreach (var b in beams)
@@ -580,7 +650,7 @@ namespace Hell
             if (Rid == "cherub")
                 for (int j = 0; j < EyeN; j++)
                 {   // white eye with a dark pupil that looks along the aim
-                    var p = EyePos(j); D.Disc(p, 7, GOLD.A(.3f), 44); D.Disc(p, 4, Color.white, 45); D.Disc(p + aim * 1.5f, 1.5f, new Color(.23f, .16f, .06f), 46);
+                    var p = EyePos(j); D.Disc(p, 7 + 30 * Mathf.Max(0, eyeFlash), GOLD.A(.3f + 3 * Mathf.Max(0, eyeFlash)), 44); D.Disc(p, 4, Color.white, 45); D.Disc(p + aim * 1.5f, 1.5f, new Color(.23f, .16f, .06f), 46);
                 }
             if (Rid == "trumpet" && charge > 0)
             {   // charge ring around the player, white when full, and a thin aim line
