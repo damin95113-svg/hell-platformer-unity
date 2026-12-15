@@ -27,10 +27,9 @@ namespace Hell
             atlas = LoadAtlas("tarot_atlas_1x");
             cursedAtlas = LoadAtlas("tarot_atlas_cursed_1x");
             Array.Fill(setSeen, -1);
-            G.OnNewRun += () => { Array.Fill(setSeen, -1); spare = dashWas = readyWas = featherUp = wardSpent = goldSpent = false; featherT = 4; invWas = 0; timeWas = 0; boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; goldEarned = 0; healAt = goldAt = actAt = momAt = -9; actWas = 0; };
+            G.OnNewRun += () => { Array.Fill(setSeen, -1); spare = dashWas = readyWas = false; boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; goldEarned = 0; healAt = goldAt = actAt = momAt = -9; actWas = 0; };
             G.OnPlayerHurt += () => hurtAt = Now;
             G.OnKill += _ => momAt = G.time;
-            G.OnRoomEnter += () => wardSpent = goldSpent = false;
             G.OnRoomClear += () => { if (G.room?.type == RoomType.Fight) Banner("정화 완료", "출구가 열렸다"); };
         }
 
@@ -43,16 +42,6 @@ namespace Hell
         static float healAt = -9, goldAt = -9, actAt = -9, momAt = -9, bossHitAt = -9, bossHp, actWas;
         static void Track()
         {
-            // shortcut: mirrors Weapons' private guard / wardUsed / goldUsed: only Absorb gives .6 s of grace without losing hp (parry .5, active .4); public getters would make it exact
-            float dt = Mathf.Max(0, G.time - timeWas); timeWas = G.time;
-            if (!featherUp && Items.HasHell("featherguard") && (featherT -= dt) <= 0) featherUp = true;
-            if (G.P.inv > invWas && G.P.inv > .5f && G.P.inv <= .6f && hpSeen >= 0 && G.P.hp >= hpSeen)
-            {   // the same order Absorb tries them in
-                if (featherUp && Items.HasHell("featherguard")) { featherUp = false; featherT = 4; }
-                else if (!wardSpent && Items.HasHell("ward")) wardSpent = true;
-                else goldSpent = true;
-            }
-            invWas = G.P.inv;
             if (hpSeen >= 0 && G.P.hp > hpSeen) healAt = Now;
             if (goldSeen >= 0 && G.P.blood > goldSeen)
             {
@@ -77,8 +66,7 @@ namespace Hell
             dashWas = G.P.dashing; readyWas = ready;
         }
         static readonly int[] setSeen = new int[Items.TAGS.Length];
-        static bool spare, dashWas, readyWas, featherUp, wardSpent, goldSpent;
-        static float featherT = 4, invWas, timeWas;
+        static bool spare, dashWas, readyWas;
         static int Charges => (Player.DashCd01 >= 1 ? 1 : 0) + (spare ? 1 : 0);
 
         // ---------- hell item tags: colour, "불꽃 2/3", the orb an item without its icon shows
@@ -453,7 +441,7 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
                 if (!Items.HasHell(id)) continue;
                 var o = Items.Info("hell", id); Rect r = new Rect(x, 15, 22, 22);
                 bool twin = id == "twinshadow";
-                float off = id switch { "featherguard" => featherUp ? 0 : Mathf.Clamp01(featherT / 4), "ward" => wardSpent ? 1 : 0, "goldarmor" => goldSpent || G.P.blood < 15 ? 1 : 0, _ => Charges == 0 ? 1 : 0 }; // 1 = spent; the feather fills back from the bottom
+                float off = id switch { "featherguard" => 1 - Weapons.GuardCharge, "ward" => Weapons.WardUsed ? 1 : 0, "goldarmor" => Weapons.GoldUsed || G.P.blood < 15 ? 1 : 0, _ => Charges == 0 ? 1 : 0 }; // 1 = spent; the feather fills back from the bottom
                 Slot(r, o, 1, false);
                 if (off > 0) Ui.Box(new Rect(r.x, r.y, r.width, r.height * off), new Color(0, 0, 0, .6f));
                 else if (!twin) Ui.Outline(r, Gold.A(.5f + .3f * Mathf.Sin(Now * 4))); // ready: a soft gold rim
