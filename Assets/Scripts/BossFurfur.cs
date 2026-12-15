@@ -34,7 +34,7 @@ namespace Hell
         /// QA: start attack i (0 thunder, 1 hex, 2 storm) on the next tick.
         internal static void Force(Enemy e, int i) { var s = (B)e.data; e.state = 0; e.st = 0; s.force = i; s.rage = s.daze = 0; s.sigNext = false; FurClear(); }
 
-        static void FurClear() { bolts.Clear(); circle = null; }
+        static void FurClear() { bolts.Clear(); circle = null; hazards.Clear(); } // also every boss's arena twist
 
         // ---------- moving ----------
         /// Glides along low over the floor, keeping some distance from the player.
@@ -227,7 +227,7 @@ namespace Hell
         {
             var c = corpse = new Corpse { face = e.face, p = e.b.p + new Vector2(0, s.pose.dip), old = "boss_furfur_" + s.pose.sheet, oldFrame = s.pose.frame };
             c.tp = c.p + new Vector2(c.face * 34, 38);
-            Shots.Clear(true); bolts.Clear(); if (circle != null && circle.gone < 0) circle.gone = circle.age; // the circle still dissolves
+            Shots.Clear(true); bolts.Clear(); hazards.Clear(); if (circle != null && circle.gone < 0) circle.gone = circle.age; // the circle still dissolves
             Fx.Burst(e.C, HOLY, 16, 170, .4f, 2); Cam.Shake(5);
         }
 
@@ -270,7 +270,7 @@ namespace Hell
                 c.lie += dt; c.squash = Mathf.Lerp(c.squash, 1, 1 - Mathf.Exp(-14 * dt)); if (c.lie > .14f) Pose(5);
                 if (c.Left < 1 && G.Chance(.85f)) Fx.Spark(c.p + new Vector2(G.Range(-36, 36), G.Range(4, 40)), new Vector2(G.Range(-12, 12), G.Range(25, 75)), G.Chance(.5f) ? EMBER : GOLD, .6f, G.Chance(.3f) ? 2 : 1, 0);
                 if (c.Left > 0) return;
-                corpse = null; done = true; Props.SpawnChoice(new Vector2(c.p.x, floorY), L, R);
+                corpse = null; done = true; Props.SpawnChoice(new Vector2(c.p.x, floorY), L, R); NoHit(new Vector2(Side(c.p.x), floorY), true);
                 Fx.Burst(belly, GOLD, 30, 200, .8f, 2); Fx.Burst(belly, EMBER, 18, 130, .6f, 2); Cam.Shake(3);
             }
         }

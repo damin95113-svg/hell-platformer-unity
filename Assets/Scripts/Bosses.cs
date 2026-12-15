@@ -21,7 +21,7 @@ namespace Hell
             public bool hot;               // Seq: the next part strikes in an instant (marks flash hot)
             public float punish;           // after a big committed move: the boss stands dazed this long (a free window for the player)
         }
-        class B { public Def d; public Act act; public bool p2, hidden, sigNext; public string head; public int last = -1, n; public float tele, dying, rage, daze; public Vector2 deathPos; public int force = -1; public readonly FurPose pose = new(); }
+        class B { public Def d; public Act act; public bool p2, hidden, sigNext; public string head; public int last = -1, n; public float tele, dying, rage, daze, rageHp, sayT, sayCd, twistT; public Vector2 deathPos; public string say; public bool saidLow; public int php; public int force = -1; public readonly FurPose pose = new(); }
         delegate Act Pat(Enemy e, B s);
         class Def { public string id, name, sub; public bool fly; public float hpMul = 1, rest = 1.3f, tele = .8f, speed = 45; public Pat[] pats; public Pat combo, sign; public string[] heads; } // sign: phase-2 signature move
         class Beam { public Vector2 a, b; public float w, warn, live; public Color col; public bool hit; }
@@ -78,6 +78,97 @@ namespace Hell
                 sign = (e, s) => Seq(s, .7f, () => PillarWall(e, s), () => PillarWall(e, s), () => DashSlash(e, s)) }, // judgement: find the gap twice
         };
 
+        // ---------- voice and phase-2 arena twist ----------
+        // lines: intro, phase 2, a hard hit on the player, the player low. twist: 0 = a floor section burns, 1 = debris falls (shadow first).
+        static readonly Dictionary<string, (string[] lines, int twist, Color col)> FLAVOR = new()
+        {
+            [FURFUR] = (new[] { "꼬마 악마가 반란이라고? 번개 맛부터 봐라.", "감히 백작을 화나게 했겠다!", "찌릿하지? 백작의 인사다.", "벌써 타들어 가는군. 엎드려 빌어라." }, 0, new Color(.75f, .6f, 1)),
+            ["bael"] = (new[] { "세 머리가 모두 너를 비웃는다.", "머리 셋이 한꺼번에 깨어났다!", "어느 머리한테 맞았는지도 모르겠지?", "왕좌? 네 머리 하나도 못 지키면서." }, 1, new Color(.42f, .3f, .28f)),
+            ["paimon"] = (new[] { "나팔 소리에 맞춰 무릎 꿇어라!", "이제부터 진짜 행진곡이다!", "박자를 놓쳤구나, 꼬마.", "장송곡이라도 불어 줄까?" }, 1, new Color(.5f, .38f, .26f)),
+            ["asmodeus"] = (new[] { "용 위에서 보니 참 작구나.", "용이여, 짓밟아라!", "창끝 맛이 어떠냐?", "기사도는 여기까지다." }, 1, new Color(.42f, .3f, .28f)),
+            ["astaroth"] = (new[] { "숨 쉬는 것부터 조심하렴.", "독이 네 피를 다 마셔 버릴 거야.", "쉿... 독사가 물었네.", "숨이 가쁘지? 곧 편해질 거야." }, 0, POISON),
+            ["amon"] = (new[] { "크르릉... 오랜만의 사냥감이군.", "아우우! 불길이 끓어오른다!", "잘 구워졌군, 꼬마 악마.", "도망쳐 봐. 쫓는 게 더 즐겁거든." }, 0, EMBER),
+            ["stolas"] = (new[] { "별자리에 네 패배가 적혀 있었다.", "별이 떨어진다. 예언대로.", "읽은 그대로다. 정확히 그 자리.", "네 별이 꺼져 가는구나." }, 1, GOLD),
+            ["barbatos"] = (new[] { "사냥개들아, 새 사냥감이다.", "몰이는 끝났다. 이제 사냥이다!", "명중. 박제해서 걸어 두마.", "숨어 봐라. 그래야 재미있지." }, 1, new Color(.45f, .36f, .25f)),
+            ["gremory"] = (new[] { "어머, 귀여운 반역자네. 내 것이 될래?", "사랑을 거절하면 아픈 법이야.", "그 표정, 반했구나?", "가엾어라. 마지막 입맞춤을 해 줄게." }, 0, new Color(1, .42f, .62f)),
+            ["belial"] = (new[] { "짐이 지옥의 진짜 왕이다! ...아마도.", "전차여, 더 빨리! ...좀 더 빨리!", "보았느냐! 이것이 왕의 위엄이다!", "무릎 꿇어라! 짐은 관대하니라!" }, 0, GOLD),
+            ["angel"] = (new[] { "단골손님, 마지막 거래를 하자.", "날개까지 펼 줄은 몰랐지?", "환불은 안 돼.", "왕좌의 값은 네 영혼이야." }, 1, HOLY),
+        };
+        static void Say(B s, int line, float t = 2.6f) { s.say = FLAVOR[s.d.id].lines[line]; s.sayT = t; }
+
+        /// Phase-2 hazards; one wave at a time, never while a signature move is next.
+        class Haz { public float x, warn, live; public int kind; public Color col; }
+        static readonly List<Haz> hazards = new();
+        const float BURN_W = 84, BURN_WARN = 1, BURN_LIVE = 1.3f, ROCK_WARN = 1.1f, ROCK_FALL = .28f, ROCK_R = 9;
+        static void Twist(Enemy e, B s)
+        {
+            if ((s.twistT -= G.DT) > 0 || hazards.Count > 0 || e.state != 0 || s.sigNext || (s.n + 1) % 6 == 0) return;
+            var f = FLAVOR[s.d.id]; s.twistT = 3.2f;
+            if (f.twist == 0) { hazards.Add(new Haz { x = Mathf.Clamp(G.PC.x, L + BURN_W / 2, R - BURN_W / 2), warn = BURN_WARN, live = BURN_LIVE, col = f.col }); return; }
+            hazards.Add(new Haz { kind = 1, x = X(G.PC.x), warn = ROCK_WARN, col = f.col });
+            hazards.Add(new Haz { kind = 1, x = X(G.PC.x + (G.Chance(.5f) ? -1 : 1) * G.Range(60, 120)), warn = ROCK_WARN + .3f, col = f.col });
+        }
+        static Vector2 RockAt(Haz h) => new(h.x, Mathf.Lerp(floorY + ROCK_R, top, h.warn / ROCK_FALL));
+        static void TickHazards()
+        {
+            var pb = G.P.b;
+            for (int i = hazards.Count - 1; i >= 0; i--)
+            {
+                var h = hazards[i];
+                if (h.kind == 1)
+                {   // the rock is only there for its last ROCK_FALL seconds; it hurts on the way down and shatters on the floor
+                    if ((h.warn -= G.DT) < ROCK_FALL && h.warn > 0 && Phys.CircleRect(RockAt(h), ROCK_R, pb.R)) Player.Hurt(1, RockAt(h));
+                    if (h.warn <= 0) { Cam.Shake(2); Fx.Burst(new Vector2(h.x, floorY + 4), h.col, 10, 110, .35f, 2); hazards.RemoveAt(i); }
+                    continue;
+                }
+                if (h.warn > 0) { h.warn -= G.DT; continue; }
+                if (pb.ground && pb.p.y < floorY + 3 && Mathf.Abs(pb.p.x - h.x) < BURN_W / 2 + pb.w / 2 - 2) Player.Hurt(1, new Vector2(pb.p.x, floorY));
+                if (G.Chance(.5f)) Fx.Spark(new Vector2(h.x + G.Range(-BURN_W / 2, BURN_W / 2), floorY + 2), new Vector2(0, G.Range(30, 80)), h.col, .4f, 2);
+                if ((h.live -= G.DT) <= 0) hazards.RemoveAt(i);
+            }
+        }
+        static void DrawHazards()
+        {
+            foreach (var h in hazards)
+            {
+                if (h.kind == 1)
+                {
+                    float near = 1 - Mathf.Clamp01(h.warn / ROCK_WARN), sw = 8 + 18 * near; // the shadow grows as it nears
+                    Draw.Rect(new Rect(h.x - sw / 2, floorY, sw, 3), Color.black.A(.25f + .4f * near), 15);
+                    Draw.Line(new Vector2(h.x, floorY), new Vector2(h.x, top), 1, WARN.A(.12f + .2f * near), 15);
+                    if (h.warn < ROCK_FALL) Draw.Disc(RockAt(h), ROCK_R, h.col, 44);
+                    continue;
+                }
+                float l = h.x - BURN_W / 2;
+                if (h.warn > 0)
+                {
+                    float k = .2f + .2f * (1 - h.warn / BURN_WARN) + .06f * Mathf.Sin(G.time * 30);
+                    Draw.Rect(new Rect(l, floorY, BURN_W, 5), h.col.A(k), 15);
+                    Draw.Line(new Vector2(l, floorY), new Vector2(l, floorY + 14), 1, h.col.A(k + .25f), 15); Draw.Line(new Vector2(l + BURN_W, floorY), new Vector2(l + BURN_W, floorY + 14), 1, h.col.A(k + .25f), 15);
+                }
+                else { Draw.Rect(new Rect(l, floorY, BURN_W, 9), h.col.A(.65f + .2f * Mathf.Sin(G.time * 40)), 44); Draw.Light(new Vector2(h.x, floorY + 6), BURN_W * .7f, h.col.A(.4f)); }
+            }
+        }
+
+        /// No-hit bonus: decided at the killing blow (after the boss reached phase 2), paid where the reward appears.
+        static bool hurt, clean;
+        static void OnPlayerHurt()
+        {
+            if (cur == null || !(cur.data is B s) || s.dying > 0) return;
+            hurt = true; if (G.P.hp <= 0) return; // fires before Player sets dead
+            if (G.P.hp <= 2 && !s.saidLow) { s.saidLow = true; Say(s, 3); }
+            else if (s.php - G.P.hp >= 2 && s.sayCd <= 0 && s.sayT <= 0) { Say(s, 2, 2); s.sayCd = 8; }
+        }
+        static void NoHit(Vector2 feet, bool item)
+        {
+            if (!clean) return; clean = false;
+            Hud.Banner("무피격 처치!", item ? "한 대도 맞지 않았다 · 보너스 아이템" : "한 대도 맞지 않았다");
+            if (item) Props.Spawn("hell", feet, Items.RandomHell(2, min: 3));
+            Fx.Burst(feet + Vector2.up * 10, GOLD, 24, 160, .6f, 2);
+        }
+        /// Out on the far side of the arena from the reward row.
+        static float Side(float x) => x < (L + R) / 2 ? R - 30 : L + 30;
+
         // ---------- state ----------
         static readonly string[] SOL = { "bael", "paimon", "asmodeus", "astaroth", "amon", "stolas", "barbatos", "gremory" };
         static readonly List<string> pool = new(SOL);
@@ -107,7 +198,7 @@ namespace Hell
         {
             G.OnNewRun += () => { pool.Clear(); pool.AddRange(SOL); cur = null; done = true; };
             G.OnRoomEnter += () => { beams.Clear(); FurClear(); corpse = null; fall = null; minions.Clear(); cur = null; intro = IntroK = 0; };
-            G.OnKill += OnKill; G.OnHit += OnHit;
+            G.OnKill += OnKill; G.OnHit += OnHit; G.OnPlayerHurt += OnPlayerHurt;
         }
 
         static void Present(Enemy e, string sub) { star = e; IntroName = e.name; IntroSub = sub; intro = INTRO; IntroK = 0; }
@@ -127,7 +218,7 @@ namespace Hell
         /// Spawns the boss of G.floor at feet: floor 1 Furfur, floors 2-5 a random Solomon demon not yet met this run, floor 6 Belial then the fallen angel.
         public static Enemy Spawn(Vector2 feet)
         {
-            Arena(feet); done = false; corpse = null; fall = null; beams.Clear(); FurClear(); minions.Clear();
+            Arena(feet); done = false; hurt = clean = false; corpse = null; fall = null; beams.Clear(); FurClear(); minions.Clear();
             string id = "belial";
             if (G.floor == 1) id = FURFUR;
             else if (G.floor < G.LAST) { if (pool.Count == 0) pool.AddRange(SOL); id = G.Pick(pool); pool.Remove(id); }
@@ -144,7 +235,7 @@ namespace Hell
             e.b = new Body { p = feet, w = big ? 40 : 34, h = big ? 56 : 40, g = d.fly ? 0 : 1, drop = true }; // ground bosses never stand on one-way platforms
             if (d.fly) e.b.p.y = top - e.b.h - 4;  // flyers drift down into the arena
             if (id == FURFUR) { e.b.w = 40; e.b.h = 56; e.b.p.y = floorY + HOVER; } // this one stays low
-            e.face = e.ToPlayer; e.st = 1.5f;
+            e.face = e.ToPlayer; e.st = 1.5f; Say((B)e.data, 0, 2.4f); // bubbles wait out the entrance, then the line shows
             G.enemies.Add(e); cur = e;
             return e;
         }
@@ -163,7 +254,8 @@ namespace Hell
         {
             var s = (B)e.data;
             if (s.dying > 0) { DyingBelial(e, s); return; }
-            TickBeams();
+            s.sayT -= G.DT; s.sayCd -= G.DT; s.php = G.P.hp;
+            TickBeams(); TickHazards(); if (s.p2 && s.rage <= 0) Twist(e, s);
             if (!s.p2 && e.hp < e.maxHp * .5f) Enrage(e, s);
             if (s.rage > 0) Raging(e, s);
             else if (e.state == 0)
@@ -214,10 +306,10 @@ namespace Hell
         const float RAGE = 1.2f;
         static void Enrage(Enemy e, B s)
         {
-            s.p2 = true; s.rage = RAGE; s.daze = 0; s.sigNext = true; s.act = null; s.hidden = false; e.state = 0;
+            s.p2 = true; s.rage = RAGE; s.rageHp = e.hp; s.twistT = 1.5f; s.daze = 0; Say(s, 1); s.sigNext = true; s.act = null; s.hidden = false; e.state = 0;
             beams.Clear(); bolts.Clear(); if (circle != null && circle.gone < 0) circle.gone = circle.age; // Furfur's circle still dissolves
             Shots.Erase(null, EMBER);
-            Hud.Banner(e.name + " 격노!", "패턴이 빨라진다");
+            Hud.Banner(e.name + " 격노!", FLAVOR[s.d.id].twist == 0 ? "패턴이 빨라진다 · 바닥이 달아오른다" : "패턴이 빨라진다 · 머리 위를 조심하라");
             Cam.Shake(6); Fx.Flash(e.C, 140, EMBER, .5f); Fx.Burst(e.C, EMBER, 30, 220, .6f, 3); Fx.Burst(e.C, GOLD, 14, 120, .5f, 2);
         }
         static void Raging(Enemy e, B s)
@@ -238,7 +330,7 @@ namespace Hell
         static void OnKill(Enemy e)
         {
             if (e != cur) return;
-            if (e.data is B bd) Town.BossBeaten(bd.d.id);
+            if (e.data is B bd) { Town.BossBeaten(bd.d.id); clean = !hurt && bd.p2; }
             if (e.data is B { d: { id: FURFUR } } s) { cur = null; FurDie(e, s); return; } // the fight ends with its death scene
             cur = null; var b = (B)e.data; Quiet();
             fall = new Fall { sheet = "boss_" + b.d.id + "_atk", p = e.b.p, h = e.b.h, left = e.face < 0 };
@@ -254,6 +346,7 @@ namespace Hell
             if (f.t < FALL) return;
             fall = null; done = true; EndFight(c);
             if (G.floor < G.LAST) Props.SpawnChoice(new Vector2(f.p.x, floorY), L, R);
+            NoHit(new Vector2(Side(f.p.x), floorY), G.floor < G.LAST); // the last floor has no reward row; banner only
         }
         static void DrawFall()
         {
@@ -269,12 +362,13 @@ namespace Hell
         {
             if (!(e.data is B s)) return;
             // shortcut: the damage number still pops while it roars; hiding it would need a Core hook
-            if (s.rage > 0) { e.hp = Mathf.Min(e.maxHp, e.hp + dmg); return; }
+            // Core's Hurt calls this before its death check, so burn, executes and 1e9 hits all land back on the snapshot (no float drift from hp + dmg)
+            if (s.rage > 0) { e.hp = s.rageHp; return; }
             if (e.hp > 0) return;
             if (s.dying > 0) { e.hp = 1; return; }
             if (e != cur || s.d.id != "belial") return;
             e.hp = 1; e.burn = 0; s.dying = 1.4f; s.deathPos = e.b.p; e.boss = false; cur = null; s.act = null; s.hidden = false;
-            EndFight(e.C);
+            EndFight(e.C); clean = !hurt && s.p2; NoHit(new Vector2(Side(e.b.p.x), floorY), true);
             Props.Spawn("soul", new Vector2(e.b.p.x, floorY), null, 2); Hud.Toast("벨리알이 영혼 하나를 떨궜다"); // a breather before the real final fight
             e.b.p = new Vector2(-9999, -9999); e.b.w = e.b.h = 0;
         }
@@ -306,6 +400,9 @@ namespace Hell
         static void DrawBoss(Enemy e)
         {
             var s = (B)e.data; string id = s.d.id;
+            // shortcut: bubble heights are guesses from the sheet sizes (Furfur's art is 104 px tall); per-boss tuning after a look in game
+            if (s.sayT > 0 && s.dying <= 0) Draw.Text(new Vector2(e.b.p.x, e.b.p.y + (id == FURFUR ? 96 : e.b.h + 44)), s.say, Color.white, 11, true);
+            DrawHazards();
             if (s.dying > 0) { Draw.Sprite("boss_" + id + "_idle", 0, s.deathPos, e.face < 0, 20, Color.white.A(s.dying / 1.4f), 0, 1, G.Blink(s.dying, 12)); return; }
             if (id == FURFUR) { ShowFurfur(e, s); return; }
             float prep = e.state == 1 && s.act != null && s.act.tele > 0 ? 1 - e.st / s.act.tele : 0;
