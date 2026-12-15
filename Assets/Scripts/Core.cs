@@ -348,7 +348,7 @@ namespace Hell
         class Sheet { public Sprite[] fr; public int cw, ch; }
         static readonly Dictionary<string, Sheet> sheets = new(); static readonly Dictionary<string, (int w, int h, bool centre)> manifest = new();
         static readonly List<SpriteRenderer> pool = new(); static int used; static Transform root; static Material matN, matW, matD, matB; static Sprite px, disc;
-        public struct Txt { public Vector2 p; public string s; public Color c; public int size; }
+        public struct Txt { public Vector2 p; public string s; public Color c; public int size; public bool bubble; }
         public static readonly List<Txt> texts = new();
         public static void Init()
         {
@@ -433,7 +433,7 @@ namespace Hell
         public static void Disc(Vector2 c, float radius, Color col, int layer = 50)
         { var sr = Next(layer); sr.sprite = disc; sr.color = col; sr.transform.localPosition = new Vector3(Mathf.Round(c.x), Mathf.Round(c.y), 0); float k = radius / 16f; sr.transform.localScale = new Vector3(k, k, 1); }
         /// World-anchored text (centred on p), drawn by the core in OnGUI. size is in UI points (logical 540-high screen).
-        public static void Text(Vector2 p, string s, Color c, int size = 12) => texts.Add(new Txt { p = p, s = s, c = c, size = size });
+        public static void Text(Vector2 p, string s, Color c, int size = 12, bool bubble = false) => texts.Add(new Txt { p = p, s = s, c = c, size = size, bubble = bubble });
     }
 
     /// OnGUI helpers. Logical screen is Ui.W x 540 (W = 960 at 16:9); call Ui.Begin() first in every OnGUI.
@@ -454,7 +454,68 @@ namespace Hell
             GUI.matrix = Matrix4x4.Scale(new Vector3(K, K, 1));
         }
         public static void Box(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
-        public static void Frame(Rect r, Color fill, Color edge, float t = 2) { Box(r, edge); Box(new Rect(r.x + t, r.y + t, r.width - 2 * t, r.height - 2 * t), fill); }
+        public static void Frame(Rect r, Color fill, Color edge, float t = 2)
+        {
+            // windows get the horned kit panel, everything smaller the recessed slot; the caller's fill and edge keep their meaning inside the stone
+            bool window = r.width >= 300 && r.height >= 200;
+            if (Skin(r, window ? "ui_panel" : "ui_slot"))
+            {
+                float side = window ? 10 : 6, top = window ? 18 : 6;
+                var inner = new Rect(r.x + side, r.y + top, r.width - 2 * side, r.height - top - side);
+                Box(inner, fill);
+                if (!window) Outline(inner, edge.A(edge.a * (t >= 3 ? 1 : .75f)), t >= 3 ? 2 : 1);
+                return;
+            }
+            Box(r, edge); Box(new Rect(r.x + t, r.y + t, r.width - 2 * t, r.height - 2 * t), fill);
+        }
+        public static void Outline(Rect r, Color c, float t = 1) { Box(new Rect(r.x, r.y, r.width, t), c); Box(new Rect(r.x, r.yMax - t, r.width, t), c); Box(new Rect(r.x, r.y, t, r.height), c); Box(new Rect(r.xMax - t, r.y, t, r.height), c); }
+
+        // UI kit (Resources/Art/ui_*.png, hand-placed pixels from _art/ui_kit/draw_kit.py at 2x): 9-slice frames drawn by IMGUI from these borders (left, right, top, bottom)
+        static readonly Dictionary<string, RectOffset> Cuts = new()
+        {
+            ["ui_panel"] = new RectOffset(18, 18, 26, 18), ["ui_card"] = new RectOffset(18, 18, 18, 18), ["ui_slot"] = new RectOffset(8, 8, 8, 8),
+            ["ui_button"] = new RectOffset(12, 12, 10, 10), ["ui_button_hover"] = new RectOffset(12, 12, 10, 10), ["ui_tooltip"] = new RectOffset(10, 10, 10, 10),
+            ["ui_plaque"] = new RectOffset(16, 16, 10, 10), ["ui_bar"] = new RectOffset(22, 16, 8, 4),
+        };
+        static readonly Dictionary<string, GUIStyle> skins = new();
+        /// Draws a kit frame stretched over r (tinted, alpha kept). False when its art is missing: the caller draws its flat fallback.
+        public static bool Skin(Rect r, string name, Color? tint = null, bool crest = false)
+        {
+            if (!skins.TryGetValue(name, out var s))
+            {
+                var tex = Resources.Load<Texture2D>("Art/" + name);
+                if (tex != null) tex.filterMode = FilterMode.Point;
+                skins[name] = s = tex == null ? null : new GUIStyle { normal = { background = tex }, border = Cuts[name] };
+            }
+            if (s == null) return false;
+            if (Event.current.type == EventType.Repaint)
+            {
+                var o = GUI.color; GUI.color = tint ?? Color.white; s.Draw(r, false, false, false, false);
+                var top = crest ? Crest(name) : null; // an ornament over the top centre that a stretched edge cannot carry
+                if (top != null) GUI.DrawTexture(new Rect(Mathf.Round(r.center.x - top.width / 2f), Mathf.Round(r.y - top.height * .6f), top.width, top.height), top);
+                GUI.color = o;
+            }
+            return true;
+        }
+        static readonly Dictionary<string, Texture2D> crests = new();
+        static Texture2D Crest(string name)
+        {
+            if (crests.TryGetValue(name, out var t)) return t;
+            t = Resources.Load<Texture2D>("Art/" + name + "_crest");
+            if (t != null) t.filterMode = FilterMode.Point;
+            return crests[name] = t;
+        }
+        public static float TextWidth(string s, int size) { st.fontSize = size; st.wordWrap = false; float w = st.CalcSize(new GUIContent(s)).x; st.wordWrap = true; return w; }
+        /// A speech bubble whose tail points down at p (a world speaker's head).
+        public static void Bubble(Vector2 p, string s, int size, Color c)
+        {
+            if (string.IsNullOrEmpty(s)) return;
+            float w = Mathf.Min(TextWidth(s, size) + 24, 320), h = size + 18;
+            var r = new Rect(Mathf.Round(p.x - w / 2), Mathf.Round(p.y - h - 6), w, h);
+            if (!Skin(r, "ui_tooltip")) Frame(r, new Color(.08f, .03f, .07f, .92f), Pal.Gold.A(.8f), 1);
+            for (int i = 0; i < 4; i++) Box(new Rect(p.x - 4 + i, r.yMax - 1 + i, 8 - 2 * i, 1), Pal.Gold.A(.85f)); // tail
+            Label(r, s, size, c, TextAnchor.MiddleCenter);
+        }
         public static void Label(Rect r, string s, int size, Color c, TextAnchor a = TextAnchor.UpperLeft, bool shadow = true)
         {
             st.fontSize = size; st.alignment = a;
@@ -481,9 +542,10 @@ namespace Hell
         /// key = keyboard shortcut. A disabled button is drawn grey and never fires.
         public static bool Button(Rect r, string s, int size = 16, KeyCode key = KeyCode.None, bool enabled = true)
         {
-            if (!enabled) { Frame(r, Color.black, Color.gray); Label(r, s, size, Color.gray, TextAnchor.MiddleCenter); return false; }
-            bool h = Hover(r); Frame(r, h ? new Color(.45f, .08f, .16f, .95f) : new Color(.16f, .04f, .08f, .92f), h ? new Color(1, .82f, .45f) : new Color(.55f, .2f, .25f));
-            Label(r, s, size, Color.white, TextAnchor.MiddleCenter);
+            if (!enabled) { if (!Skin(r, "ui_button", new Color(.45f, .42f, .45f))) Frame(r, Color.black, Color.gray); Label(r, s, size, Color.gray, TextAnchor.MiddleCenter); return false; }
+            bool h = Hover(r);
+            if (!Skin(r, h ? "ui_button_hover" : "ui_button")) Frame(r, h ? new Color(.45f, .08f, .16f, .95f) : new Color(.16f, .04f, .08f, .92f), h ? new Color(1, .82f, .45f) : new Color(.55f, .2f, .25f));
+            Label(r, s, size, h ? new Color(1, .86f, .55f) : Color.white, TextAnchor.MiddleCenter);
             var e = Event.current;
             if (!Click(h) && !(key != KeyCode.None && e.type == EventType.KeyDown && e.keyCode == key)) return false;
             e.Use(); return true;
@@ -577,7 +639,7 @@ namespace Hell
         void OnGUI()
         {
             Ui.Begin();
-            if (G.room != null && !G.P.dead && !Bosses.Intro) foreach (var t in Draw.texts) { var p = Ui.WorldToUi(t.p); Ui.Label(new Rect(p.x - 150, p.y - 12, 300, 24), t.s, t.size, t.c, TextAnchor.MiddleCenter); }
+            if (G.room != null && !G.P.dead && !Bosses.Intro) foreach (var t in Draw.texts) { var p = Ui.WorldToUi(t.p); if (t.bubble) Ui.Bubble(p, t.s, t.size, t.c); else Ui.Label(new Rect(p.x - 150, p.y - 12, 300, 24), t.s, t.size, t.c, TextAnchor.MiddleCenter); }
             Hud.OnGUI(); Props.OnGUI(); NodeMap.OnGUI(); Reticle.OnGUI();
         }
     }

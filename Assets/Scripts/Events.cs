@@ -138,7 +138,7 @@ namespace Hell
                     var s = p + Vector2.up * (22 + Mathf.Round(Mathf.Sin(t * 2) * 3));
                     Art.Disc(s, 18, Pal.Cyan.A(.18f), 9); Art.Sprite("pk_soul", 0, s, flip, 10, tint, scale: 2); break;
             }
-            if (!used && near) Art.Text(p + Vector2.up * 84, Row(id).line, Color.white);
+            if (!used && near) Art.Text(p + Vector2.up * 84, Row(id).line, Color.white, 12, true);
         }
     }
 }

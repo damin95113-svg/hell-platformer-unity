@@ -234,6 +234,7 @@ namespace Hell
         static readonly Dictionary<string, (int up, int lv, List<string> mods)> saved = new();
         static readonly Dictionary<string, int> MI = Map(RELIC_MODS, m => m.id);
         static (int, int, int, int) key; static List<Option> shop; static bool atShop;
+        public static bool AtShop => atShop; // Hud draws the broker's dialogue on the shop modal
         static readonly HashSet<string> shardPaid = new(); // relics already turned into shards once (no drop / pick-up farming)
 
         public static void Init() { Rebuild(); }

@@ -99,7 +99,7 @@ namespace Hell
                     if (G.Chance(.08f)) Fx.Spark(p + new Vector2(G.Range(-30, 30), 2), new Vector2(0, 26), new Color(.75f, .5f, 1), .9f, 1);
                     Art.Sprite("mage_move", Art.Anim("mage_move", 4, t), p + Vector2.up * Mathf.Round(2 + Mathf.Sin(t * 2) * 2), flip, 10); break;
             }
-            if (near) Art.Text(p + Vector2.up * (id == "collector" ? 132 : 76), Who(id).line, Color.white);
+            if (near) Art.Text(p + Vector2.up * (id == "collector" ? 132 : 76), Who(id).line, Color.white, 12, true);
         }
 
         // ---------- screens (G.modal == Modal.Town) ----------

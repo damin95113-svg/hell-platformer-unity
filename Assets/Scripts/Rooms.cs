@@ -637,7 +637,7 @@ namespace Hell
         static bool FightComplete(Room room)
         {
             if (room.type == RoomType.Fight) Enemies.ReinforceMeleeEncounter(room);
-            if (G.enemies.Exists(e => !e.dead)) return false;
+            if (Enemies.WavePending(room) || G.enemies.Exists(e => !e.dead)) return false;
             if (room.type == RoomType.Event) return true; // a duel
             if (room.type != RoomType.Fight) return Bosses.Done;
 

@@ -383,7 +383,7 @@ namespace Hell
                             }
                             Art.Sprite(npc, Art.Anim(npc, 2, q.age), p, G.P.b.p.x < p.x, 10);
                             if ((G.P.b.p - p).sqrMagnitude < 90 * 90 && G.modal == null)
-                                Art.Text(p + Vector2.up * (q.kind == "shop" ? 112 : 69), q.speech, Color.white);
+                                Art.Text(p + Vector2.up * (q.kind == "shop" ? 112 : 69), q.speech, Color.white, 12, true);
                             break;
                     }
                 }

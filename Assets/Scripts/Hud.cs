@@ -87,6 +87,7 @@ namespace Hell
             entered = Now;
             page = 0;
             shop = false;
+            infoSel = null;
             if (G.modal is Modal.Dead or Modal.Win) Hub.Bank(G.modal == Modal.Win);
         }
 
@@ -147,25 +148,41 @@ namespace Hell
         static void Label(Rect r, string text, int size, Color color, TextAnchor anchor = Center)
             => Ui.Label(r, text ?? "", size, color, anchor);
 
-        // Draw the border separately so the translucent panel still shows the world behind it.
-        static void Panel(Rect r, Color edge, float alpha = 1)
+        // The kit frame (ui_panel for windows, ui_tooltip for small boxes); a non-gold edge is drawn as a thin highlight over it.
+        // Without the kit art: the old translucent fill with a 1 px border.
+        static void Panel(Rect r, Color edge, float alpha = 1, bool window = false)
         {
+            if (Ui.Skin(r, window ? "ui_panel" : "ui_tooltip", White.A(alpha)))
+            {
+                if (edge != Gold) Ui.Outline(r, edge.A(edge.a * alpha * .8f));
+                return;
+            }
             Color fill = Wine;
             fill.a *= alpha;
             edge.a *= alpha;
             Ui.Box(r, fill);
-            Ui.Box(new Rect(r.x, r.y, r.width, 1), edge);
-            Ui.Box(new Rect(r.x, r.yMax - 1, r.width, 1), edge);
-            Ui.Box(new Rect(r.x, r.y, 1, r.height), edge);
-            Ui.Box(new Rect(r.xMax - 1, r.y, 1, r.height), edge);
+            Ui.Outline(r, edge);
         }
 
-        static bool Button(Rect r, string text)
+        /// A title on the carved plaque (falls back to a panel).
+        static void Plaque(Rect r, string text, int size, Color color, float alpha = 1, bool crest = false)
         {
-            Panel(r, Gold);
-            Label(r, text, 16, Ui.Hover(r) ? Gold : White);
-            return Ui.Click(Ui.Hover(r));
+            if (!Ui.Skin(r, "ui_plaque", White.A(alpha), crest)) Panel(r, Gold, alpha);
+            Label(r, text, size, color.A(color.a * alpha));
         }
+
+        /// One item slot with its icon; a count badge when count > 1 (or always for tarot stacks).
+        static void Slot(Rect r, Option o, int count, bool lit)
+        {
+            if (!Ui.Skin(r, "ui_slot")) Ui.Frame(r, Wine, Gold, 1);
+            float pad = Mathf.Max(3, r.width * .16f);
+            if (o != null) Icon(new Rect(r.x + pad, r.y + pad, r.width - 2 * pad, r.height - 2 * pad), o);
+            if (o != null && o.grade > 0) Ui.Box(new Rect(r.x + 3, r.yMax - 4, r.width - 6, 1), Items.GradeCol(o.grade).A(.9f));
+            if (count > 1) Label(new Rect(r.x, r.y + r.height * .45f, r.width - 3, r.height * .55f), "×" + count, 11, White, TextAnchor.LowerRight);
+            if (lit) Ui.Outline(r, Gold.A(.9f));
+        }
+
+        static bool Button(Rect r, string text) => Ui.Button(r, text);
 
         public static void OnGUI()
         {
@@ -193,10 +210,10 @@ namespace Hell
             {
                 float w = Mathf.Min(280, Ui.W - 16);
                 Rect r = new Rect(Mathf.Clamp(Ui.Mouse.x + 12, 8, Ui.W - w - 8),
-                    Mathf.Min(Ui.Mouse.y + 10, 454), w, 78);
+                    Mathf.Min(Ui.Mouse.y + 10, 448), w, 84);
                 Panel(r, Gold);
-                Label(new Rect(r.x + 9, r.y + 4, w - 18, 23), tooltip.name, 15, Gold, Left);
-                Label(new Rect(r.x + 9, r.y + 28, w - 18, 46), tooltip.desc, 13, White, Left);
+                Label(new Rect(r.x + 12, r.y + 9, w - 24, 23), tooltip.name, 15, Gold, Left);
+                Label(new Rect(r.x + 12, r.y + 32, w - 24, 46), tooltip.desc, 13, White, Left);
             }
         }
 
@@ -228,7 +245,7 @@ namespace Hell
             float width = Mathf.Min(252, Ui.W * .54f);
             int souls = (G.P.maxHp + 1) / 2;
             float step = Mathf.Min(22, (width - 130) / Mathf.Max(1, souls));
-            Panel(new Rect(10, 10, width, 120), Gold);
+            Panel(new Rect(4, 4, width + 12, 132), Gold); // the frame's stone sits outside the old 10 px layout
             for (int i = 0; i < souls; i++)
             {
                 int halves = Mathf.Clamp(G.P.hp - i * 2, 0, 2);
@@ -309,11 +326,9 @@ namespace Hell
             {
                 var o = Items.Info(kind, pair.Key);
                 Rect r = new Rect(10 + (i % cols) * 24, y + (i / cols) * 23, 23, 22);
-                Ui.Box(r, Wine);
-                Icon(new Rect(r.x + 2, r.y + 1, 19, 20), o);
-                if (pair.Value > 1 || kind == "tarot")
-                    Label(new Rect(r.x + 6, r.y + 9, 17, 14), pair.Value.ToString(), 10, White, TextAnchor.LowerRight);
-                if (Ui.Hover(r)) tooltip = o;
+                bool hover = Ui.Hover(r);
+                Slot(r, o, pair.Value, hover);
+                if (hover) tooltip = o;
                 i++;
             }
             y += ((i + cols - 1) / cols) * 23 + 3;
@@ -332,14 +347,17 @@ namespace Hell
 
         static void BossBar()
         {
-            Rect r = Ui.Mid(491, Mathf.Min(480, Ui.W - 32), 39);
-            Panel(r, Gold);
-            Label(new Rect(r.x, r.y + 1, r.width, 23),
-                $"{boss.name}   {Mathf.CeilToInt(boss.hp)} / {Mathf.CeilToInt(boss.maxHp)}", 14, White);
-            Rect bar = new Rect(r.x + 10, r.y + 26, r.width - 20, 6);
-            Ui.Box(bar, Color.black);
-            Ui.Box(new Rect(bar.x, bar.y, bar.width * trail, bar.height), Gold);
+            Rect r = Ui.Mid(484, Mathf.Min(520, Ui.W - 32), 48);
+            Label(new Rect(r.x + 24, r.y, r.width - 24, 20), boss.name, 15, Gold, Left);
+            Label(new Rect(r.x, r.y, r.width - 18, 20), $"{Mathf.CeilToInt(boss.hp)} / {Mathf.CeilToInt(boss.maxHp)}", 12, White.A(.8f), TextAnchor.MiddleRight);
+            Rect frame = new Rect(r.x, r.y + 20, r.width, 20); // the art's own height: its track is rows 8-13, x 18 to width-14
+            bool kit = Ui.Skin(frame, "ui_bar");
+            Rect bar = kit ? new Rect(frame.x + 18, frame.y + 8, frame.width - 32, 6) : new Rect(frame.x + 10, frame.y + 8, frame.width - 20, 6);
+            if (!kit) { Panel(frame, Gold); Ui.Box(bar, Color.black); }
+            Ui.Box(new Rect(bar.x, bar.y, bar.width * trail, bar.height), new Color(1, .88f, .62f));
             Ui.Box(new Rect(bar.x, bar.y, bar.width * Health(boss), bar.height), Red);
+            Ui.Box(new Rect(bar.x, bar.y, bar.width * Health(boss), 1), new Color(1, .6f, .55f)); // a lit top edge
+            for (int k = 1; k < 10; k++) Ui.Box(new Rect(bar.x + bar.width * k / 10f, bar.y, 1, bar.height), new Color(0, 0, 0, .45f)); // segments
         }
 
         static void Announcements()
@@ -348,10 +366,9 @@ namespace Hell
             if (!string.IsNullOrEmpty(bannerTitle) && age < 2.2f)
             {
                 float a = Mathf.Clamp01(Mathf.Min(age / .16f, (2.2f - age) / .25f));
-                Rect r = Ui.Mid(121 - 12 * (1 - a), Mathf.Min(430, Ui.W - 24), bannerSub == null ? 42 : 65);
-                Panel(r, Gold, a);
-                Label(new Rect(r.x, r.y, r.width, 42), bannerTitle, 25, White.A(a));
-                if (bannerSub != null) Label(new Rect(r.x, r.y + 39, r.width, 22), bannerSub, 14, White.A(a));
+                Rect r = Ui.Mid(121 - 12 * (1 - a), Mathf.Min(460, Ui.W - 24), 46);
+                Plaque(r, bannerTitle, 24, White, a, true);
+                if (bannerSub != null) Label(new Rect(r.x, r.yMax + 2, r.width, 22), bannerSub, 14, Gold.A(a));
             }
             float bottom = boss == null ? 523 : 483;
             for (int i = notices.Count - 1; i >= 0; i--)
@@ -360,41 +377,52 @@ namespace Hell
                 if (n.end <= Now) { notices.RemoveAt(i); continue; }
                 float width = Mathf.Clamp(32 + n.message.Length * 14, 100, Mathf.Min(560, Ui.W - 16));
                 Rect r = Ui.Mid(bottom - 28, width, 28);
-                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Wine, 0, 14);
-                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Gold, 1, 14);
+                if (!Ui.Skin(r, "ui_tooltip"))
+                {
+                    GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Wine, 0, 14);
+                    GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Gold, 1, 14);
+                }
                 Label(r, n.message, 14, White);
                 bottom -= 32;
             }
         }
+
+        static readonly string[] BrokerLines = {
+            "골드만 있으면 천국 물건도 지옥에 와.", "구경은 공짜야, 꼬마 악마.",
+            "천계 창고에서 잠깐 '빌려온' 물건들이지.", "망설이면 다음 층엔 없을지도 몰라.",
+        };
+        static Option pickHover;
 
         static void Pick()
         {
             Ui.Box(Ui.Full, Dim);
             foreach (var opt in Items.pick)
                 if (opt.kind == "shop" || opt.price > 0) { shop = true; break; }
-            Label(Ui.Mid(22, Ui.W - 32, 46), Items.pickTitle, 28, White);
-            if (shop) Blood(Ui.Mid(68, 80, 24), G.P.blood, White);
+            shop |= Items.AtShop;
+            Plaque(Ui.Mid(14, Mathf.Min(560, Ui.W - 32), 46), Items.pickTitle, 21, White, 1, true);
 
             int pages = Mathf.Max(1, (Items.pick.Count + 2) / 3);
             page = Mathf.Clamp(page, 0, pages - 1);
             int first = page * 3, n = Mathf.Min(3, Items.pick.Count - first);
-            float spacing = Mathf.Min(222, (Ui.W - 36) / Mathf.Max(1, n));
-            float width = Mathf.Min(212, spacing - 10);
+            float spacing = Mathf.Min(226, (Ui.W - 110) / Mathf.Max(1, n));
+            float width = Mathf.Min(212, spacing - 12);
+            pickHover = null;
             for (int i = 0; i < n; i++)
             {
                 float offset = V.Mid(i, n);
-                Rect r = Ui.Mid(112 + Mathf.Abs(offset) * 10, width, 309);
+                Rect r = Ui.Mid(84 + Mathf.Abs(offset) * 8, width, 309);
                 r.x += spacing * offset;
-                float angle = offset * 4;
+                float angle = offset * 3;
                 var old = GUI.matrix;
                 Vector2 pivot = r.center;
                 GUIUtility.RotateAroundPivot(angle, pivot);
                 // Map the logical pointer into the tilted card before testing its raised and resting bounds.
                 Vector2 localMouse = (Vector2)(Quaternion.Euler(0, 0, -angle) * (Ui.Mouse - pivot)) + pivot;
-                Rect hit = new Rect(r.x, r.y - 12, r.width, r.height + 12);
+                Rect hit = new Rect(r.x, r.y - 10, r.width, r.height + 10);
                 bool hover = hit.Contains(localMouse);
-                if (hover) r.y -= 12;
+                if (hover) r.y -= 10;
                 Option o = Items.pick[first + i];
+                if (hover) pickHover = o;
                 Card(r, o, i + 1, hover);
                 bool clicked = Ui.Click(hover);
                 GUI.matrix = old;
@@ -402,25 +430,49 @@ namespace Hell
             }
             if (n == 0) Label(Ui.Mid(210, Ui.W - 32, 48), "남은 상품이 없습니다", 20, White);
             if (pages > 1)
-            {
-                if (page > 0 && Button(Ui.Mid(440, 76, 30), "이전")) { page--; return; }
-                if (page < pages - 1 && Button(Ui.Mid(477, 76, 30), "다음")) { page++; return; }
+            {   // arrows beside the row, the page count under it
+                float half = spacing * n / 2 + 26;
+                if (page > 0 && Button(new Rect(Ui.W / 2 - half - 34, 220, 34, 44), "◀")) { page--; return; }
+                if (page < pages - 1 && Button(new Rect(Ui.W / 2 + half, 220, 34, 44), "▶")) { page++; return; }
+                Label(Ui.Mid(398, 120, 18), $"{page + 1} / {pages}", 13, White.A(.7f));
             }
+            float bottom = 418;
+            if (shop) BrokerTalk(Ui.Mid(bottom, Mathf.Min(640, Ui.W - 24), 92));
             if (!Items.pickForced)
             {
-                Rect exit = pages > 1 ? new Rect(Ui.W - 138, 471, 118, 36) : Ui.Mid(471, 118, 36);
-                if (Button(exit, shop ? "나가기" : "넘기기")) Items.Choose(-1);
+                Rect exit = shop ? new Rect(Ui.W / 2 + Mathf.Min(640, Ui.W - 24) / 2 - 130, bottom + 50, 118, 34) : Ui.Mid(470, 132, 36);
+                if (Button(exit, shop ? "나가기  Esc" : "넘기기  Esc")) Items.Choose(-1);
             }
+        }
+
+        /// The broker's side of the trade: portrait, name, a line that answers what the pointer is on, the purse.
+        static void BrokerTalk(Rect r)
+        {
+            Panel(r, Gold, 1, true);
+            Rect face = new Rect(r.x + 12, r.y + 12, 68, 68);
+            if (!Ui.Skin(face, "ui_slot")) Ui.Frame(face, Wine, Gold, 1);
+            Ui.Sprite(new Rect(face.center.x - 24, face.y + 4, 48, 60), "npc_broker", Mathf.FloorToInt(Now * 2) % 2);
+            Label(new Rect(r.x + 92, r.y + 10, 220, 22), "천계 브로커", 15, Gold, Left);
+            string line = pickHover == null ? BrokerLines[Mathf.Abs((int)(entered * 7)) % BrokerLines.Length]
+                : G.P.blood < pickHover.price ? "골드가 모자라는데? 외상은 안 받아."
+                : $"{pickHover.name}? 눈이 좋네. {pickHover.price}골드야.";
+            Label(new Rect(r.x + 92, r.y + 34, r.width - 240, 48), line, 14, White, TextAnchor.UpperLeft);
+            Blood(new Rect(r.xMax - 128, r.y + 12, 110, 24), G.P.blood, White);
         }
 
         static void Card(Rect r, Option o, int number, bool hover)
         {
             bool affordable = G.P.blood >= o.price;
             Color ink = affordable ? White : Color.gray;
-            Panel(r, hover && affordable ? White : Gold);
-            Label(new Rect(r.x + 7, r.y + 6, 20, 21), number.ToString(), 13, Gold);
-            float faceW = Mathf.Min(96, r.width - 20);
-            Rect face = new Rect(r.center.x - faceW / 2, r.y + 22, faceW, faceW * 208 / 128);
+            Color tint = !affordable ? new Color(.55f, .52f, .55f) : White;
+            if (!Ui.Skin(r, "ui_card", tint, true)) Panel(r, hover && affordable ? White : Gold);
+            if (hover && affordable) Ui.Outline(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), o.grade > 0 ? Items.GradeCol(o.grade) : Gold);
+            Rect badge = new Rect(r.x + 10, r.y + 10, 22, 22);
+            if (!Ui.Skin(badge, "ui_slot")) Ui.Frame(badge, Wine, Gold, 1);
+            Label(badge, number.ToString(), 12, Gold);
+            if (o.grade > 0) Label(new Rect(r.xMax - 92, r.y + 10, 80, 22), Items.Graded(o.grade, "").Trim(), 12, affordable ? Items.GradeCol(o.grade) : ink, TextAnchor.MiddleRight);
+            float faceW = Mathf.Min(92, r.width - 24);
+            Rect face = new Rect(r.center.x - faceW / 2, r.y + 30, faceW, faceW * 208 / 128);
             if (o.kind == "tarot")
             {
                 if (!Face(face, o.id, o.reversed))
@@ -429,80 +481,146 @@ namespace Hell
                     Label(face, o.name, 15, ink);
                 }
             }
-            else Icon(new Rect(r.center.x - 32, face.center.y - 32, 64, 64), o);
-            Label(new Rect(r.x + 6, r.y + 182, r.width - 12, 30), o.name, 18, o.grade > 0 && affordable ? Items.GradeCol(o.grade) : ink);
-            Label(new Rect(r.x + 9, r.y + 212, r.width - 18, 53), o.desc, 13, ink);
+            else
+            {
+                Rect well = new Rect(r.center.x - 44, face.center.y - 44, 88, 88);
+                if (!Ui.Skin(well, "ui_slot", tint)) Ui.Frame(well, Wine, Gold, 1);
+                Icon(new Rect(r.center.x - 32, face.center.y - 32, 64, 64), o);
+            }
+            Plaque(new Rect(r.x + 8, r.y + 182, r.width - 16, 30), o.name, 16, o.grade > 0 && affordable ? Items.GradeCol(o.grade) : ink);
+            Label(new Rect(r.x + 12, r.y + 214, r.width - 24, 46), o.desc, 13, ink);
             if (o.curse != null)
             {   // the price in red, what it pays in gold
-                Label(new Rect(r.x + 5, r.y + 257, r.width - 10, 22), o.curse, 13, Red);
-                Label(new Rect(r.x + 5, r.y + 278, r.width - 10, 22), o.gain, 14, Gold);
+                Label(new Rect(r.x + 8, r.y + 252, r.width - 16, 20), o.curse, 12, Red);
+                Label(new Rect(r.x + 8, r.y + 270, r.width - 16, 20), o.gain, 13, Gold);
             }
             if (o.price > 0 && o.kind != "event") // an event names its stake in the title
-                Blood(new Rect(r.center.x - 26, r.yMax - 25, 70, 23), o.price, ink);
-            if (!affordable) Ui.Box(r, new Color(.15f, .15f, .15f, .36f));
+            {
+                Rect tag = new Rect(r.center.x - 40, r.yMax - 32, 80, 24);
+                if (!Ui.Skin(tag, "ui_tooltip")) Panel(tag, Gold);
+                Blood(new Rect(tag.x + 14, tag.y, tag.width - 14, tag.height), o.price, affordable ? Gold : Red);
+            }
         }
+
+        // ---------- the inventory (Tab): equipped and stats on the left, owned items as a grid on the right, the details of one below it
+        static Option infoSel;
 
         static void BuildInfo()
         {
             Ui.Box(Ui.Full, Dim);
-            Rect panel = Ui.Mid(22, Mathf.Min(640, Ui.W - 24), 496);
-            Panel(panel, Gold);
-            Label(new Rect(panel.x, 34, panel.width, 40), "보유 장비", 25, White);
-            Label(new Rect(panel.x, 66, panel.width, 20), $"골드 {G.P.blood}     조각 ◆ {Items.shards}" + (Town.Blessing == null ? "" : "     축복 · " + Town.BlessingText(Town.Blessing)), 14, Gold);
-            Label(new Rect(panel.x, 497, panel.width, 20), "Tab / Esc  닫기", 13, White);
-            Rect view = new Rect(panel.x + 16, 92, panel.width - 32, 402);
-            float width = view.width - 22;
-            // Measure wrapped rows with the same font and width used by Ui.Label.
-            float height = BuildRows(width, false);
-            scroll = GUI.BeginScrollView(view, scroll, new Rect(0, 0, width, height));
-            BuildRows(width, true);
-            GUI.EndScrollView();
+            Rect panel = Ui.Mid(34, Mathf.Min(800, Ui.W - 24), 480);
+            Panel(panel, Gold, 1, true);
+            Plaque(new Rect(panel.center.x - 120, panel.y - 18, 240, 40), "인벤토리", 20, Gold, 1, true);
+            Option hover = null;
+            float lx = panel.x + 24, lw = Mathf.Min(250, panel.width * .34f), top = panel.y + 34;
+
+            // left: what is equipped
+            Heading(new Rect(lx, top, lw, 20), "장착");
+            float y = top + 24;
+            var relic = Items.Info("relic", Items.relicId);
+            Equip(relic, Items.Relic(Items.relicId).s + " · 주 성물", Items.relicUp, 44);
+            if (Items.benchId != null) Equip(Items.Info("relic", Items.benchId), Items.Relic(Items.benchId).s + " · 예비 (Q 교체)", Items.benchUp, 34);
+            else Equip(null, "빈 성물 칸 · Q 교체", 0, 34);
+            if (Actives.id != null) Equip(Items.Info("active", Actives.id), Actives.cd > 0 ? $"액티브 (R) · {Mathf.CeilToInt(Actives.cd)}초" : "액티브 (R) · 준비", 0, 34, true);
+            else Equip(null, "액티브 없음", 0, 34);
+
+            // left: stats
+            y += 6;
+            Heading(new Rect(lx, y, lw, 20), "능력치");
+            y += 24;
+            var S = Items.S;
+            Stat("영혼", $"{G.P.hp * .5f:0.#} / {G.P.maxHp * .5f:0.#}");
+            Stat("피해", Pct(S.dmg));
+            Stat("공격 속도", Pct(S.atkSpd));
+            Stat("이동 속도", Pct(S.moveSpd));
+            Stat("치명타", $"{S.crit * 100:0}% · ×{S.critMul:0.#}");
+            Stat("사거리", Pct(S.range));
+            Stat("대시 대기", Pct(S.dashCdMul));
+            Stat("공중 점프", S.airJumps.ToString());
+
+            // left bottom: currencies
+            float fy = panel.yMax - 54;
+            Ui.Box(new Rect(lx, fy - 6, lw, 1), Gold.A(.5f));
+            Blood(new Rect(lx, fy, 90, 22), G.P.blood, White);
+            Label(new Rect(lx + 96, fy, 90, 22), "◆ " + Items.shards, 15, Items.GradeCol(3), Left);
+            if (Town.Blessing != null) Label(new Rect(lx, fy + 22, lw, 20), "축복 · " + Town.BlessingText(Town.Blessing), 12, Gold, Left);
+
+            // right: owned items, slot size shrinks until every section fits
+            float rx = lx + lw + 26, rw = panel.xMax - 24 - rx, infoH = 112, gridTop = top, gridH = panel.yMax - 30 - infoH - 14 - gridTop;
+            Ui.Box(new Rect(rx - 13, top, 1, panel.yMax - 30 - top), Gold.A(.35f));
+            var sections = new (string title, string kind, List<string> ids)[] { ("타로", "tarot", Items.tarots), ("지옥 아이템", "hell", Items.hells), ("네거티브", "curse", Items.curses) };
+            float size = 36;
+            for (; size > 22; size -= 2) if (GridHeight(size) <= gridH) break;
+            float gy = gridTop;
+            foreach (var sec in sections)
+            {
+                Count(sec.ids);
+                Heading(new Rect(rx, gy, rw, 20), sec.title, counts.Count == 0 ? null : sec.ids.Count.ToString());
+                gy += 24;
+                if (counts.Count == 0) { Label(new Rect(rx + 4, gy, rw, 18), "없음", 12, Color.gray, Left); gy += 24; continue; }
+                int cols = Cols(size), k = 0;
+                foreach (var pair in counts)
+                {
+                    var o = Items.Info(sec.kind, pair.Key);
+                    Rect r = new Rect(rx + k % cols * (size + 4), gy + k / cols * (size + 4), size, size);
+                    bool on = Ui.Hover(r);
+                    if (on) hover = o;
+                    if (on && Ui.Click(true)) infoSel = o;
+                    Slot(r, o, pair.Value, on || (infoSel != null && infoSel.kind == o.kind && infoSel.id == o.id));
+                    k++;
+                }
+                gy += (k + cols - 1) / cols * (size + 4) + 8;
+            }
+
+            // right bottom: the details of the hovered item (or the last one clicked, or the relic)
+            Rect info = new Rect(rx, panel.yMax - 30 - infoH, rw, infoH);
+            Panel(info, Gold);
+            var show = hover ?? infoSel ?? relic;
+            Rect big = new Rect(info.x + 12, info.y + 12, 52, 52);
+            Slot(big, show, 1, false);
+            Label(new Rect(info.x + 76, info.y + 10, rw - 90, 22), show.name, 17, show.grade > 0 ? Items.GradeCol(show.grade) : Gold, Left);
+            string kindName = show.kind switch { "relic" => "성물", "active" => "액티브", "tarot" => show.reversed ? "역방향 타로" : "타로", "hell" => "지옥 아이템", "curse" => "네거티브", _ => "" };
+            Label(new Rect(info.x + 76, info.y + 32, rw - 90, 18), show.grade > 0 ? Items.Graded(show.grade, kindName) : kindName, 12, White.A(.6f), Left);
+            Label(new Rect(info.x + 76, info.y + 52, rw - 92, infoH - 58), show.desc, 13, White, TextAnchor.UpperLeft);
+            Label(new Rect(panel.x, panel.yMax - 26, panel.width - 24, 20), "Tab / Esc  닫기", 12, White.A(.6f), TextAnchor.MiddleRight);
+
+            void Equip(Option o, string sub, int up, float s, bool active = false)
+            {
+                Rect slot = new Rect(lx, y, s, s);
+                bool on = o != null && Ui.Hover(new Rect(lx, y, lw, s));
+                if (on) hover = o;
+                Slot(slot, o, 1, on);
+                if (active && Actives.Cd01 > 0) Ui.Box(new Rect(slot.x + 3, slot.y + 3, s - 6, (s - 6) * Actives.Cd01), new Color(0, 0, 0, .6f));
+                Label(new Rect(lx + s + 9, y + (s > 40 ? 3 : 0), lw - s - 9, 20), o?.name ?? "—", s > 40 ? 16 : 14, o == null ? Color.gray : up > 0 ? Items.GradeCol(up) : o.grade > 0 ? Items.GradeCol(o.grade) : White, Left);
+                Label(new Rect(lx + s + 9, y + (s > 40 ? 22 : 17), lw - s - 9, 18), sub, 11, White.A(.6f), Left);
+                if (up > 0) for (int i = 0; i < Items.UP_MAX; i++) Ui.Box(new Rect(lw + lx - 40 + i * 9, y + 9, 6, 6), i < up ? Gold : new Color(.3f, .25f, .3f));
+                y += s + 6;
+            }
+            void Stat(string name, string value)
+            {
+                Label(new Rect(lx + 4, y, lw - 8, 19), name, 13, White.A(.75f), Left);
+                Label(new Rect(lx + 4, y, lw - 8, 19), value, 13, Gold, TextAnchor.MiddleRight);
+                Ui.Box(new Rect(lx + 4, y + 19, lw - 8, 1), new Color(1, 1, 1, .05f));
+                y += 21;
+            }
+            int Cols(float s) => Mathf.Max(1, (int)((rw + 4) / (s + 4)));
+            float GridHeight(float s)
+            {
+                float h = 0;
+                foreach (var sec in sections) { Count(sec.ids); h += 24 + (counts.Count == 0 ? 24 : (counts.Count + Cols(s) - 1) / Cols(s) * (s + 4) + 8); }
+                return h;
+            }
         }
 
-        static GUIStyle measure;
-        static float BuildRows(float width, bool draw)
+        static string Pct(float mul) => Mathf.Approximately(mul, 1) ? "기본" : $"{(mul - 1) * 100:+0;-0}%";
+
+        /// A section title with a gold rule after it and an optional count on the right.
+        static void Heading(Rect r, string title, string count = null)
         {
-            if (measure == null) measure = new GUIStyle { font = Ui.font, fontSize = 14, wordWrap = true, richText = true };
-            float y = 0;
-            Section("성물", null, "relic");
-            if (Actives.id != null) Section("액티브 (R)", new List<string> { Actives.id }, "active");
-            Section("타로", Items.tarots, "tarot");
-            Section("지옥 아이템", Items.hells, "hell");
-            Section("네거티브", Items.curses, "curse");
-            return y;
-
-            void Section(string heading, List<string> ids, string kind)
-            {
-                if (draw) Label(new Rect(4, y, width - 8, 26), heading, 16, Gold, Left);
-                y += 29;
-                if (ids == null) { Row(Items.relicId, Items.relicUp); if (Items.benchId != null) Row(Items.benchId, Items.benchUp); }
-                else
-                {
-                    Count(ids);
-                    if (counts.Count == 0)
-                    {
-                        if (draw) Label(new Rect(10, y, width - 20, 22), "없음", 13, White, Left);
-                        y += 24;
-                    }
-                    foreach (var entry in counts) Row(entry.Key, entry.Value);
-                }
-                y += 8;
-
-                void Row(string id, int count)
-                {
-                    Option o = Items.Info(kind, id);
-                    float textWidth = width - 58;
-                    float h = Mathf.Max(20, measure.CalcHeight(new GUIContent(o.desc ?? ""), textWidth));
-                    if (draw)
-                    {
-                        Icon(new Rect(8, y + 4, 31, 31), o);
-                        string suffix = kind == "relic" ? $" · {count}단계" : $" ×{count}";
-                        Label(new Rect(48, y, textWidth, 22), o.name + suffix, 15, o.grade > 0 ? Items.GradeCol(o.grade) : White, Left);
-                        Label(new Rect(48, y + 23, textWidth, h), o.desc, 14, White, Left);
-                    }
-                    y += 31 + h;
-                }
-            }
+            Label(r, title, 15, Gold, Left);
+            float w = Ui.TextWidth(title, 15) + 8;
+            Ui.Box(new Rect(r.x + w, r.center.y, r.width - w - (count == null ? 0 : 28), 1), Gold.A(.4f));
+            if (count != null) Label(r, count, 12, White.A(.7f), TextAnchor.MiddleRight);
         }
 
         static void Title()
@@ -513,7 +631,7 @@ namespace Hell
             float h = G.VH * logicalScale;
             Ui.Sprite(Ui.Mid((Ui.H - h) / 2, G.VW * logicalScale, h), "title");
             float w = Mathf.Min(500, Ui.W - 24);
-            Panel(Ui.Mid(65, w, 124), Gold);
+            Panel(Ui.Mid(65, w, 124), Gold, 1, true);
             Label(Ui.Mid(71, w, 70), "HELL COUP", 54, Gold);
             Label(Ui.Mid(143, w, 31), "졸병 악마의 지옥 쿠데타", 21, White);
             float blink = .68f + .32f * Mathf.Cos(Now * 4);
@@ -528,7 +646,7 @@ namespace Hell
         {
             Ui.Box(Ui.Full, Dim);
             float w = Mathf.Min(304, Ui.W - 24);
-            Panel(Ui.Mid(124, w, 286), Gold);
+            Panel(Ui.Mid(124, w, 286), Gold, 1, true);
             Label(Ui.Mid(145, w, 48), "잠시 멈춤", 28, Gold);
             if (Button(Ui.Mid(211, w - 64, 44), "계속")) G.modal = null;
             else if (Button(Ui.Mid(267, w - 64, 44), "다시 시작")) NewRun(false);
@@ -540,7 +658,7 @@ namespace Hell
             bool won = G.modal == Modal.Win;
             Ui.Box(Ui.Full, Dim);
             float w = Mathf.Min(420, Ui.W - 24);
-            Panel(Ui.Mid(50, w, 440), Gold);
+            Panel(Ui.Mid(50, w, 440), Gold, 1, true);
             Label(Ui.Mid(62, w, 60), won ? "지옥의 새 왕" : "영혼이 다했다", 36, won ? Gold : White);
             int seconds = Mathf.FloorToInt(G.time);
             Label(Ui.Mid(126, w, 56), $"도달 층  {G.floor}층     처치  {Hub.kills}마리\n플레이 시간  {seconds / 60:00}:{seconds % 60:00}", 17, White);

@@ -20,7 +20,18 @@ namespace Hell
             ["guard"] = (18, 16, 22, .5f, false, false, 1),
             [Rider.Kind] = (85, 34, 46, Rider.AXE_WIND, false, true, 1), // the elite rooms' rider, see Rider.cs
             ["brute"] = (18, 26, 34, .6f, false, true, 4), ["slime"] = (8, 14, 10, .4f, false, false, 1),
+            // drawn kinds by size class (cell): small ghoul and spitter (24x24), medium cultist (32x40) and ram (48x40), large behemoth (72x64)
+            ["ram"] = (22, 28, 26, .7f, false, false, 1), ["ghoul"] = (9, 10, 15, .3f, false, false, 1),
+            ["spitter"] = (11, 14, 12, .6f, false, false, 1), ["cultist"] = (12, 12, 28, .9f, false, false, 2),
+            ["behemoth"] = (45, 40, 52, 1.1f, false, true, 2), // the large melee: slow, a long two-fist slam
         };
+        /// Kinds that fight from range; a wave keeps them near RANGED_SHARE and never has more than RANGED_ALIVE alive.
+        static readonly HashSet<string> RANGED = new() { "archer", "mage", "eye", "spitter", "cultist" };
+        const float RANGED_SHARE = .3f, TRICKLE_GAP = .35f;
+        const int WAVE_BASE = 11, ALIVE_MAX = 7, RANGED_ALIVE = 3, BIG_ALIVE = 1;
+        static readonly Queue<string> queue = new(); // the rest of the current wave, sent in as the field thins
+        static Room queueRoom; static bool queueInner; static float trickle;
+        static readonly Color BILE = new(1, .62f, .12f), FIRE = new(1, .42f, .12f);
         public static readonly string[] KINDS = K.Keys.Where(k => k != Rider.Kind).ToArray(); // the kinds ordinary waves pick from
         const float SNIPE_WIND = .95f, SNIPE_LOCK = .25f, SNIPE_SPEED = 360, SNIPE_RANGE = 400; // the archer: aims, holds still, then looses one fast arrow
         static readonly float[] HARD = { 1, 1, 1.4f, 1.8f, 2.2f };
@@ -49,6 +60,9 @@ namespace Hell
             Puff(e, .45f);
             G.enemies.Add(e); return e;
         }
+        static string Silhouette(string kind) => kind == "guard" ? "brute" : kind == "blade" ? "imp" : kind;
+        // shortcut: a kind whose sheet is missing is left out of waves instead of drawn as a placeholder box; drop once all art is in
+        static bool HasArt(string kind) => Draw.Has(Silhouette(kind) + "_move");
         static void Puff(Enemy e, float life) => Fx.Burst(e.C, SMOKE, 10, 60, life, 3, -40);
         /// A spawn point lifted to hover height when it sits on the floor (flyers).
         static Vector2 Hover(Vector2 p) => Phys.FloorAt(p.x, p.y) ? p + Vector2.up * 28 : p;
@@ -66,7 +80,7 @@ namespace Hell
             preyRoom = G.room;
             var points = BattlePoints(G.room, G.room.fightWave == 2);
             if (points.Length == 0) return;
-            SpawnElite(G.Pick(KINDS), G.Pick(points));
+            SpawnElite(G.Pick(KINDS.Where(k => HasArt(k) && k != "behemoth").ToArray()), G.Pick(points)); // a crowned behemoth would be a second boss
             Hud.Toast("사냥감이 쫓긴다");
         }
 
@@ -119,15 +133,55 @@ namespace Hell
                 3 => new[] { "hound", "blade", "imp" },
                 _ => null
             };
-            var kinds = fixedKinds ?? KINDS.Where(k => K[k].floor <= G.floor).ToArray();
-            int count = fixedKinds?.Length ?? Mathf.Clamp(3 + (G.floor >= 3 ? 1 : 0), 3, 5);
             if (elite && inner) SpawnElite(Rider.Kind, Rider.Roomiest(points), 1);
-            count = Mathf.Min(count, points.Length);
-            for (int i = 0; i < count; i++)
+            if (fixedKinds != null)
             {
-                int point = fixedKinds != null ? i : Mathf.RoundToInt(i * (points.Length - 1f) / Mathf.Max(1, count - 1));
-                SpawnAt(fixedKinds != null ? kinds[i] : G.Pick(kinds), points[point]);
+                for (int i = 0; i < Mathf.Min(fixedKinds.Length, points.Length); i++) SpawnAt(fixedKinds[i], points[i]);
+                return;
             }
+            var pool = KINDS.Where(k => K[k].floor <= G.floor && HasArt(k)).ToArray();
+            var ranged = pool.Where(RANGED.Contains).ToArray(); var melee = pool.Where(k => !RANGED.Contains(k)).ToArray();
+            int total = WAVE_BASE + G.floor - 1, shooters = ranged.Length == 0 ? 0 : Mathf.RoundToInt(total * RANGED_SHARE);
+            queue.Clear(); queueRoom = room; queueInner = inner; trickle = 0;
+            for (int i = 0; i < total; i++) // the shooters spread evenly through the wave
+                queue.Enqueue((i + 1) * shooters / total > i * shooters / total ? G.Pick(ranged) : G.Pick(melee));
+            // the opening group: up to ALIVE_MAX, two to a spawn point, nudged apart and fading in one after another
+            for (int i = 0; i < ALIVE_MAX && NextKind() is string kind; i++)
+            {
+                int lap = i / points.Length;
+                var e = SpawnAt(kind, kind == "behemoth" ? Rider.Roomiest(points) : points[i % points.Length] + Vector2.right * (lap % 2 == 0 ? 1 : -1) * 14 * lap);
+                e.f[7] = .5f + .2f * lap;
+            }
+        }
+
+        /// Takes the next queued kind that may come in now (shooters and the behemoth have alive caps), or null if none may.
+        static string NextKind()
+        {
+            int shooting = 0, big = 0;
+            foreach (var e in G.enemies) if (!e.dead) { if (RANGED.Contains(e.kind)) shooting++; if (e.kind == "behemoth") big++; }
+            for (int i = 0; i < queue.Count; i++) // held kinds go to the back
+            {
+                var k = queue.Dequeue();
+                if (RANGED.Contains(k) ? shooting < RANGED_ALIVE : k != "behemoth" || big < BIG_ALIVE) return k;
+                queue.Enqueue(k);
+            }
+            return null;
+        }
+
+        /// Forgets the rest of the wave (QA's kill-all).
+        public static void DropWave() => queue.Clear();
+        /// Sends in the rest of the wave as the field thins; true while kinds are still waiting (the room is not clear yet).
+        public static bool WavePending(Room room)
+        {
+            if (queueRoom != room) { queue.Clear(); queueRoom = null; return false; }
+            if (queue.Count == 0) return false;
+            trickle -= G.DT;
+            if (trickle > 0 || G.enemies.Count(e => !e.dead) >= ALIVE_MAX) return true;
+            var far = BattlePoints(room, queueInner).Where(p => (p - G.P.b.p).sqrMagnitude > 90 * 90).ToArray();
+            if (far.Length == 0 || NextKind() is not string kind) return true;
+            SpawnAt(kind, kind == "behemoth" ? Rider.Roomiest(far) : G.Pick(far)); // the big body needs floor room, like the rider
+            trickle = TRICKLE_GAP;
+            return true;
         }
 
         public static void InterruptAttack(Enemy enemy)
@@ -159,6 +213,20 @@ namespace Hell
         internal static Vector2 Front(Enemy e) => new(e.b.p.x + e.face * (e.b.w / 2 + 2), e.b.p.y + e.b.h * .5f);
         /// Recover state: stand still, then back to moving with a new cooldown in f0.
         internal static void Recover(Enemy e, float time, float cdMin, float cdMax) { Steer(e, 0); if (e.st > time) { Go(e, 0); e.f[0] = G.Range(cdMin, cdMax); } }
+        /// Run at the player: jump a wall or a gap ahead (unless the player is below), and now and then leap toward a player above.
+        internal static void Chase(Enemy e, Vector2 d, float sp)
+        {
+            var b = e.b;
+            if (Mathf.Abs(d.x) > 4) e.face = d.x > 0 ? 1 : -1;
+            if (b.ground)
+            {
+                float ahead = b.p.x + e.face * (b.w / 2 + 3);
+                bool wall = G.room.Solid(new Vector2(ahead, b.p.y + 4)), gap = !Phys.FloorAt(ahead, b.p.y);
+                if (wall || (gap && d.y > -8) || (d.y > 24 && Mathf.Abs(d.x) < 70 && G.Chance(1.5f * G.DT)))
+                { b.v.y = 330; b.ground = false; }
+            }
+            Steer(e, Mathf.Abs(d.x) > 6 ? e.face * sp : 0);
+        }
         /// End of a hopper's wind-up: leap forward (straight up if there is no floor ahead).
         static void Hop(Enemy e, float wind, float vx, float vy, float reach) { Steer(e, 0); if (e.st >= wind) { Go(e, 2); e.b.v = new Vector2(Clear(e, reach) && Clear(e, reach / 2) ? e.face * vx : 0, vy); } }
 
@@ -176,7 +244,7 @@ namespace Hell
                     e.f[0] -= G.DT;
                     if (e.state == 0)
                     {
-                        Walk(e, 32);
+                        if (Sees(e, 260)) Chase(e, d, 58); else Walk(e, 32);
                         if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.x) < 96 && Mathf.Abs(d.y) < 28 && Sees(e, 120)) { e.face = e.ToPlayer; Go(e, 1); }
                     }
                     else if (e.state == 1) Hop(e, W, 150, 170, 52);
@@ -233,7 +301,7 @@ namespace Hell
                     e.f[0] -= G.DT;
                     if (e.state == 0)
                     {
-                        Walk(e, 28);
+                        if (Sees(e, 300)) Chase(e, d, 50); else Walk(e, 28);
                         if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.y) < 30 && Mathf.Abs(d.x) < 200 && Sees(e, 210)) { e.face = e.ToPlayer; Go(e, 1); }
                     }
                     else if (e.state == 1)
@@ -294,7 +362,7 @@ namespace Hell
                     e.f[0] -= G.DT;
                     if (e.state == 0)
                     {
-                        if (Sees(e, 220)) { e.face = e.ToPlayer; Walk(e, 22, false); } else Walk(e, 18);
+                        if (Sees(e, 300)) Chase(e, d, 34); else Walk(e, 18);
                         if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.x) < 52 && Mathf.Abs(d.y) < 30) { e.face = e.ToPlayer; Go(e, 1); }
                     }
                     else if (e.state == 1)
@@ -311,22 +379,126 @@ namespace Hell
                     else Recover(e, .5f, .8f, .8f);
                     break;
 
+                case "ram": // f0 cooldown; f2 1 once it has turned for a second charge; f3 this wind-up's length
+                    e.f[0] -= G.DT;
+                    if (e.state == 0)
+                    {
+                        if (Sees(e, 300)) Chase(e, d, 40); else Walk(e, 26);
+                        if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.y) < 30 && Mathf.Abs(d.x) < 220 && Sees(e, 240)) { e.face = e.ToPlayer; e.f[2] = 0; e.f[3] = W; Go(e, 1); }
+                    }
+                    else if (e.state == 1) // paws the ground, still turning to the player
+                    {
+                        Steer(e, 0); e.face = e.ToPlayer;
+                        if (Mathf.FloorToInt(e.st * 60) % 5 == 0) Fx.Spark(new Vector2(b.p.x - e.face * 10, b.p.y + 1), new Vector2(-e.face * G.Range(30, 70), G.Range(20, 60)), DUST, .3f, 2, 200);
+                        if (e.st >= e.f[3]) Go(e, 2);
+                    }
+                    else if (e.state == 2)
+                    {
+                        if (e.st > .05f && (e.face > 0 ? b.wallR : b.wallL)) { e.Stun(1); Cam.Shake(3); Fx.Burst(Front(e), DUST, 12, 90); b.v.x = 0; Go(e, 3); break; }
+                        b.v.x = e.face * 300 * Spd; Touch(e, e.R);
+                        if (e.f[2] == 0 && d.x * e.face < -40 && Mathf.Abs(d.y) < 40) // ran past: skid, turn, charge again
+                        { e.f[2] = 1; e.f[3] = .3f; b.v.x *= .3f; Fx.Burst(Front(e), DUST, 6, 60); Go(e, 1); }
+                        else if (e.st > 1.1f) Go(e, 3);
+                    }
+                    else Recover(e, .5f, 1f, 1.4f);
+                    break;
+
+                case "ghoul": // f0 cooldown
+                    e.f[0] -= G.DT;
+                    if (e.state == 0)
+                    {
+                        if (Sees(e, 320)) Chase(e, d, 90); else Walk(e, 40);
+                        if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.x) < 70 && Mathf.Abs(d.y) < 30 && Sees(e, 100)) { e.face = e.ToPlayer; Go(e, 1); }
+                    }
+                    else if (e.state == 1) Hop(e, W, 220, 180, 60);
+                    else if (e.state == 2) { Touch(e, e.R); if (e.st > .1f && b.ground) Go(e, 3); }
+                    else Recover(e, .3f, .5f, .9f);
+                    break;
+
+                case "spitter": // f0 cooldown; keeps 120-200 px away and lobs bile
+                case "cultist": // f0 cooldown; f1,f2 the marked floor spot of the fire pillar
+                    e.f[0] -= G.DT;
+                    bool cult = e.kind == "cultist";
+                    if (e.state == 0)
+                    {
+                        float ax = Mathf.Abs(d.x);
+                        if (ax < (cult ? 110 : 120)) { e.face = -e.ToPlayer; Walk(e, 36, false); }
+                        else if (ax > (cult ? 220 : 200) && Sees(e, 360)) Chase(e, d, 38);
+                        else { e.face = e.ToPlayer; Steer(e, 0); }
+                        if (e.f[0] <= 0 && b.ground && Sees(e, cult ? 320 : 300)) { e.face = e.ToPlayer; if (cult) Mark(e); Go(e, 1); }
+                    }
+                    else if (e.state == 1)
+                    {
+                        Steer(e, 0); e.face = e.ToPlayer;
+                        if (cult && e.st < W - .3f) Mark(e); // the mark follows the player, then holds for the last .3 s
+                        if (e.st >= W) { if (cult) { Cam.Shake(1.5f); Fx.Burst(new Vector2(e.f[1], e.f[2] + 6), FIRE, 16, 140, .45f, 3, -120); } else Spit(e); Go(e, 2); }
+                    }
+                    else if (e.state == 2)
+                    {
+                        Steer(e, 0);
+                        if (cult && e.st < .25f) Player.HurtIn(PillarRect(e), 1, new Vector2(e.f[1], e.f[2]));
+                        if (e.st > (cult ? .3f : .15f)) Go(e, 3);
+                    }
+                    else Recover(e, .4f, cult ? 1.8f : 1.6f, cult ? 2.6f : 2.3f);
+                    break;
+
+                case "behemoth": // f0 cooldown
+                    e.f[0] -= G.DT;
+                    if (e.state == 0)
+                    {
+                        if (Sees(e, 320)) Chase(e, d, 24); else Walk(e, 16);
+                        if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.x) < 70 && Mathf.Abs(d.y) < 40) { e.face = e.ToPlayer; Go(e, 1); }
+                    }
+                    else if (e.state == 1) { Steer(e, 0); if (e.st >= W) { Go(e, 2); Slam(e); } }
+                    else if (e.state == 2) { Steer(e, 0); if (e.st < .12f) Player.HurtIn(SlamRect(e), 2, e.C); if (e.st > .3f) Go(e, 3); }
+                    else Recover(e, .8f, 1.4f, 2f);
+                    break;
+
                 case Rider.Kind: Rider.Think(e, d); break;
 
                 case "slime": // f0 wait between hops
                     if (e.state == 0)
                     {
                         Steer(e, 0); e.f[0] -= G.DT;
-                        if (b.ground && e.f[0] <= 0 && Sees(e, 200)) { e.face = e.ToPlayer; Go(e, 1); }
+                        if (b.ground && e.f[0] <= 0 && Sees(e, 300)) { e.face = e.ToPlayer; Go(e, 1); }
                     }
                     else if (e.state == 1) Hop(e, W, 90, 210, 40);
                     else if (e.state == 2) { Touch(e, e.R); if (e.st > .1f && b.ground) Go(e, 3); }
-                    else Recover(e, .25f, .4f, .9f);
+                    else Recover(e, .25f, .25f, .6f);
                     break;
             }
             Phys.Move(b);
         }
 
+        /// A glob on a fixed-time arc that comes down on the player's feet.
+        static void Spit(Enemy e)
+        {
+            Vector2 from = e.C + new Vector2(e.face * 6, 2), to = G.P.b.p + Vector2.up * 4, dd = to - from;
+            float t = Mathf.Clamp(Mathf.Abs(dd.x) / 150, .55f, 1.1f) / Spd, g = 500;
+            var s = Bullet(from, new Vector2(dd.x / t, dd.y / t + .5f * g * t), 1, 4);
+            s.grav = g; s.rot = false; s.col = BILE; s.life = 3;
+            s.onDie = q => Fx.Burst(q.p, BILE, 8, 70, .35f, 2); // effects only: onDie may run inside Shots.Erase's foreach
+        }
+        /// The floor under the player (up to 12 tiles down), where the cultist's pillar will rise.
+        static void Mark(Enemy e)
+        {
+            float x = G.P.b.p.x, y = G.P.b.p.y;
+            for (int i = 0; i < 12 && !Phys.FloorAt(x, y); i++) y -= Room.T;
+            e.f[1] = x; e.f[2] = (Mathf.Floor((y - 2) / Room.T) + 1) * Room.T;
+        }
+        static Rect PillarRect(Enemy e) => new(e.f[1] - 9, e.f[2], 18, 72);
+        /// The fists land: a wide hit in front (SlamRect, from the strike state) and three arcing chunks of floor.
+        static Rect SlamRect(Enemy e) => new(e.face > 0 ? e.b.p.x : e.b.p.x - 64, e.b.p.y, 64, 30);
+        static void Slam(Enemy e)
+        {
+            var at = new Vector2(e.b.p.x + e.face * 34, e.b.p.y + 4);
+            Cam.Shake(4); Fx.Burst(at, DUST, 18, 120, .5f, 3);
+            for (int i = 0; i < 3; i++)
+            {
+                var s = Bullet(at + Vector2.up * 6, new Vector2(e.face * G.Range(40, 170), G.Range(230, 320)), 1, 4);
+                s.grav = 700; s.rot = false; s.col = DUST; s.life = 2.5f;
+            }
+        }
         static Vector2 Bow(Enemy e) => e.C + new Vector2(e.face * 6, 3);
         static void AimBow(Enemy e) { var a = (G.PC - Bow(e)).normalized; e.f[1] = a.x; e.f[2] = a.y; }
         /// Where the arrow will fly: a thin sight that widens into the full lane and flashes once it is locked.
@@ -417,11 +589,10 @@ namespace Hell
         {
             if (e.kind == Rider.Kind) { Rider.Show(e); return; }
             bool atk = e.state >= 1 && e.state <= 3;
-            string silhouette = e.kind == "guard" ? "brute" : e.kind == "blade" ? "imp" : e.kind;
-            string sh = silhouette + (atk ? "_atk" : "_move");
+            string sh = Silhouette(e.kind) + (atk ? "_atk" : "_move");
             int fr = atk ? e.state - 1 : Draw.Anim(sh, 8, e.t);
             float sc = e.f[6] > 0 ? .7f : 1, k = Mathf.Clamp01(e.flash / .1f); // hit squash: wide and short for the 0.1 s of the flash
-            float prep = e.state == 1 ? e.st / K[e.kind].wind : 0;
+            float prep = e.state == 1 ? e.st / (e.kind == "ram" ? e.f[3] : K[e.kind].wind) : 0;
             float pull = WindupWeight(prep);
             var col = e.f[7] > 0 ? Color.white.A(Mathf.Clamp01(1 - e.f[7] / .5f)) : Color.white;
             Vector2 pose = e.b.p + new Vector2(-e.face * 3 * pull, e.flying ? 3 * pull : 0);
@@ -447,8 +618,26 @@ namespace Hell
                     Draw.Line(hand + Vector2.up * 4, hand + Vector2.right * e.face * (guard ? 28 : 16), 2, Pal.Gold, 22);
             }
             if (e.kind == "archer" && e.state == 1) DrawSight(e);
+            if (e.kind == "cultist" && e.state is 1 or 2) DrawPillar(e);
             if (e.kind == "eye" && e.state == 1)
                 Draw.Line(e.C, e.C + new Vector2(e.f[1], e.f[2]) * 320, 1, new Color(1, .3f, .2f, .25f + .6f * e.st / K["eye"].wind), 45);
+        }
+
+        /// The cultist's mark: a red floor line and a faint column while it aims, then the pillar of fire.
+        static void DrawPillar(Enemy e)
+        {
+            var r = PillarRect(e);
+            if (e.state == 1)
+            {
+                float k = Mathf.Clamp01(e.st / K["cultist"].wind); bool locked = e.st >= K["cultist"].wind - .3f;
+                bool blink = locked && (int)(e.st * 30) % 2 == 0;
+                Draw.Rect(new Rect(r.x, r.y, r.width, r.height), new Color(1, .2f, .1f, .05f + .12f * k), 44);
+                Draw.Rect(new Rect(r.x - 2, r.y, r.width + 4, 2), blink ? Color.white : new Color(1, .3f, .15f, .5f + .5f * k), 45);
+                return;
+            }
+            float f = 1 - Mathf.Clamp01(e.st / .3f), w = r.width * (.6f + .4f * f);
+            Draw.Rect(new Rect(r.center.x - w / 2, r.y, w, r.height), FIRE.A(.85f * f), 45);
+            Draw.Rect(new Rect(r.center.x - w / 4, r.y, w / 2, r.height), new Color(1, .9f, .6f, f), 46);
         }
 
         static void OnKill(Enemy e)

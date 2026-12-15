@@ -85,7 +85,7 @@ namespace Hell
             GUI.matrix = Matrix4x4.identity;
         }
         static void Go() { if (G.room == null || G.modal == Modal.Title || G.modal == Modal.Dead || G.modal == Modal.Win) G.NewRun(); G.modal = null; }
-        static void KillAll() { foreach (var e in G.enemies.ToArray()) e.Hurt(1e9f, Vector2.zero); }
+        static void KillAll() { Enemies.DropWave(); foreach (var e in G.enemies.ToArray()) e.Hurt(1e9f, Vector2.zero); }
         static void Shot(string name)
         {
             lastShot = Time.frameCount;
@@ -472,16 +472,14 @@ namespace Hell
                 yield return null;
                 if (theme != 1) continue;
                 god = true;
-                CheckMelee(DepthScenery.HasSeparatedScenery, "bridge and close stonework are separate sprites");
-                var offsets = DepthScenery.LayerScreenX;
+                float offset = DepthScenery.PlateScreenX;
                 float startX = G.P.b.p.x, cameraX = Cam.pos.x;
                 Inp.bot = () => { Inp.x = 1; G.P.aim = Vector2.right; };
                 yield return Frames("parallax", 120);
-                Vector3 travel = offsets - DepthScenery.LayerScreenX;
+                float travel = offset - DepthScenery.PlateScreenX;
                 CheckMelee(G.P.b.p.x - startX > 150,
                     "the vertical room still has room for horizontal movement");
-                CheckMelee(travel.x > travel.y && travel.y > travel.z && travel.z > 2,
-                    $"screen travel far={travel.x:F1}, middle={travel.y:F1}, near={travel.z:F1}");
+                CheckMelee(travel > 2, $"backdrop plate drifts with the player: {travel:F1} px");
                 Inp.bot = null;
             }
             yield return null;
