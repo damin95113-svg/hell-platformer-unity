@@ -85,7 +85,7 @@ namespace Hell
             float height = G.VH;
             Vector2 framing = theme == 1 ? new Vector2(11, -10) : Vector2.down * 4;
             Vector2 center = camera - Shift(FarTravel) + framing, size = new(width + 2 * (FarTravel + 23), height + 66);
-            Draw.Bitmap(Plates[palette], center, size, -100, Color.white);
+            Draw.Bitmap(Plates[palette], center, size, -100, Hub.on ? new Color(1, .9f, .8f) : Color.white); // home: the palace plate in warm lamplight, not the storm
             Life(theme, center, size);
             return true;
         }
