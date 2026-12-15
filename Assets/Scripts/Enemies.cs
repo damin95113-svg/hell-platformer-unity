@@ -22,7 +22,7 @@ namespace Hell
             ["brute"] = (18, 26, 34, .6f, false, true, 4), ["slime"] = (8, 14, 10, .4f, false, false, 1),
             // drawn kinds by size class (cell): small ghoul and spitter (24x24), medium cultist (32x40) and ram (48x40), large behemoth (72x64)
             ["ram"] = (22, 28, 26, .7f, false, false, 1), ["ghoul"] = (9, 10, 15, .3f, false, false, 1),
-            ["spitter"] = (11, 14, 12, .6f, false, false, 1), ["cultist"] = (12, 12, 28, .9f, false, false, 2),
+            ["spitter"] = (11, 20, 14, .6f, false, false, 1), ["cultist"] = (12, 12, 28, .9f, false, false, 2),
             ["behemoth"] = (45, 40, 52, 1.1f, false, true, 2), // the large melee: slow, a long two-fist slam
         };
         /// Kinds that fight from range; a wave keeps them near RANGED_SHARE and never has more than RANGED_ALIVE alive.

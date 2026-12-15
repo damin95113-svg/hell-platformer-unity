@@ -17,3 +17,11 @@ npc_broker 32 40
 #   2 frames at ~2 fps (breath; hood, vial)
 npc_orobas 40 48
 #   2 frames at ~2 fps (shakes the dice cup)
+npc_smith 40 48
+#   2 frames at ~2 fps (hammer raised, hammer down on the anvil)
+npc_collector 32 40
+#   2 frames at ~2 fps (hands apart, hands rubbed)
+npc_priest 32 48
+#   2 frames at ~2 fps (censer low, censer swung; floats)
+npc_duelist 40 48
+#   2 frames at ~2 fps (cape stirs, eyes glow)

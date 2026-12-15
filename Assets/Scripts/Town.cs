@@ -85,19 +85,26 @@ namespace Hell
             {
                 case "smith": // an anvil between two fires
                     for (int s = -1; s <= 1; s += 2) Art.Sprite("brazier", Art.Anim("brazier", 8, t + s), p + Vector2.right * s * 46, layer: 5);
-                    var a = p + Vector2.right * 26;
-                    Art.Rect(new Rect(a.x - 6, a.y, 12, 3), new Color32(62, 56, 70, 255), 11); Art.Rect(new Rect(a.x - 3, a.y + 3, 6, 5), new Color32(62, 56, 70, 255), 11);
-                    Art.Rect(new Rect(a.x - 10, a.y + 8, 20, 5), new Color32(104, 96, 116, 255), 11); Art.Rect(new Rect(a.x - 10, a.y + 12, 20, 1), new Color32(170, 160, 180, 255), 11);
+                    var a = p + Vector2.right * 26; bool own = Art.Has("npc_smith"); // own art carries its anvil; the drawn anvil and brute are the fallback
+                    if (!own)
+                    {
+                        Art.Rect(new Rect(a.x - 6, a.y, 12, 3), new Color32(62, 56, 70, 255), 11); Art.Rect(new Rect(a.x - 3, a.y + 3, 6, 5), new Color32(62, 56, 70, 255), 11);
+                        Art.Rect(new Rect(a.x - 10, a.y + 8, 20, 5), new Color32(104, 96, 116, 255), 11); Art.Rect(new Rect(a.x - 10, a.y + 12, 20, 1), new Color32(170, 160, 180, 255), 11);
+                    }
                     if (Mathf.Repeat(t, 1.4f) < G.DT) Fx.Burst(a + Vector2.up * 14, Pal.Gold, 5, 60, .3f);
-                    Art.Sprite("brute_move", Art.Anim("brute_move", 3, t), p, flip, 10, new Color(1, .86f, .7f)); break;
+                    if (own) Art.Sprite("npc_smith", Art.Anim("npc_smith", 2, t), p, flip, 10);
+                    else Art.Sprite("brute_move", Art.Anim("brute_move", 3, t), p, flip, 10, new Color(1, .86f, .7f)); break;
                 case "collector":
                     Art.Sprite("stall", 0, p, layer: 9, col: new Color(.72f, .7f, 1));
-                    Art.Sprite("imp_move", Art.Anim("imp_move", 4, t), p, flip, 10, new Color(.8f, .85f, 1)); break;
+                    if (Art.Has("npc_collector")) Art.Sprite("npc_collector", Art.Anim("npc_collector", 2, t), p, flip, 10);
+                    else Art.Sprite("imp_move", Art.Anim("imp_move", 4, t), p, flip, 10, new Color(.8f, .85f, 1)); break;
                 case "priest":
                     Art.Sprite("circle", Art.Anim("circle", 4, t), p, layer: 9);
                     Art.Disc(p + Vector2.up * 14, 22, new Color(.65f, .35f, 1, .12f), 9);
                     if (G.Chance(.08f)) Fx.Spark(p + new Vector2(G.Range(-30, 30), 2), new Vector2(0, 26), new Color(.75f, .5f, 1), .9f, 1);
-                    Art.Sprite("mage_move", Art.Anim("mage_move", 4, t), p + Vector2.up * Mathf.Round(2 + Mathf.Sin(t * 2) * 2), flip, 10); break;
+                    var hov = p + Vector2.up * Mathf.Round(2 + Mathf.Sin(t * 2) * 2);
+                    if (Art.Has("npc_priest")) Art.Sprite("npc_priest", Art.Anim("npc_priest", 2, t), hov, flip, 10);
+                    else Art.Sprite("mage_move", Art.Anim("mage_move", 4, t), hov, flip, 10); break;
             }
             if (near) Art.Text(p + Vector2.up * (id == "collector" ? 132 : 76), Who(id).line, Color.white, 12, true);
         }

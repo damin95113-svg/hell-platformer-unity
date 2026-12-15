@@ -380,6 +380,8 @@ namespace Hell
             sheets[name] = s; return s;
         }
         public static bool Has(string sheet) => Get(sheet) != null;
+        /// Width of one frame in texels (the manifest's cellW), 0 when the sheet is missing.
+        public static int CellW(string sheet) => Get(sheet)?.cw ?? 0;
         public static int Frames(string sheet) => Get(sheet)?.fr.Length ?? 1;
         public static Texture2D Tex(string sheet, int frame, out Rect uv) { var s = Get(sheet); if (s == null) { uv = default; return null; } var sp = s.fr[Mod(frame, s.fr.Length)]; var tx = sp.texture; uv = new Rect(sp.rect.x / tx.width, sp.rect.y / tx.height, sp.rect.width / tx.width, sp.rect.height / tx.height); return tx; }
         /// Looping frame index for a time in seconds.

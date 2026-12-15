@@ -125,7 +125,10 @@ namespace Hell
             switch (id)
             {
                 case "devil": if (!used) Art.Sprite("npc_orobas", Art.Anim("npc_orobas", 2, t), p, flip, 10, new Color(1, .5f, .5f)); break;
-                case "duel": if (!used) Art.Sprite("brute_move", Art.Anim("brute_move", 3, t), p, flip, 10, new Color(1, .7f, .6f)); break;
+                case "duel":
+                    if (used) break;
+                    if (Art.Has("npc_duelist")) Art.Sprite("npc_duelist", Art.Anim("npc_duelist", 2, t), p, flip, 10);
+                    else Art.Sprite("brute_move", Art.Anim("brute_move", 3, t), p, flip, 10, new Color(1, .7f, .6f)); break;
                 case "mirror":
                     Art.Rect(new Rect(p.x - 17, p.y, 34, 4), Pal.Wine, 9);
                     Art.Rect(new Rect(p.x - 14, p.y + 4, 28, 50), used ? SPENT : Pal.Gold, 9);

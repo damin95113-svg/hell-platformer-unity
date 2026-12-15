@@ -30,13 +30,13 @@ shot_arrow 18 7 c
 # a blow that landed (Fx.Hit): small, and big for crits and kills
 fx_burst 32 32 c
 fx_burst_big 44 44 c
-# Nano Banana creatures (Enemies.cs: small ghoul, spitter; medium cultist, ram; large behemoth); _move x4 loop, _atk x3; built by _art/minions_new/wire.py
+# Nano Banana creatures (Enemies.cs: ghoul, spitter, cultist, ram, behemoth); _move x4 loop, _atk x3; built by _art/minions_new/wire.py, or snap.py for the house tiers (normal 32x32/8 colours, elite 64x64/12)
 ram_move 48 40
 ram_atk 48 40
 ghoul_move 24 24
 ghoul_atk 24 24
-spitter_move 24 24
-spitter_atk 24 24
+spitter_move 32 32
+spitter_atk 32 32
 cultist_move 32 40
 cultist_atk 32 40
 behemoth_move 72 64

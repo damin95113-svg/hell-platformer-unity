@@ -42,7 +42,7 @@ namespace Hell
         static Sprite Decode(byte[] png)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
-                { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; // pixel-art plates: keep the pixels sharp
             if (texture.LoadImage(png, true)) return MakeSprite(texture);
             Object.Destroy(texture);
             return null;

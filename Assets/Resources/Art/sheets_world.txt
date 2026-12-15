@@ -1,7 +1,7 @@
 # world art (pixelcore scenes, lit; tiles + parallax + title). tiles index: 0 fill,1 top,2 TL,3 TR,4 L,5 R,6 bottom,7 BL,8 BR,9 plat mid,10 plat L,11 plat R,12 spikes,13-14 fill var,15 top var
-tiles_1 16 16
-tiles_2 16 16
-tiles_3 16 16
+tiles_1 32 32
+tiles_2 32 32
+tiles_3 32 32
 bg_1_0 480 270
 bg_1_1 480 270
 bg_1_2 480 270
