@@ -126,6 +126,7 @@ namespace Hell
                 if (lunge != 0 && hurtT <= 0 && b.v.x * Mathf.Sign(lunge) < Mathf.Abs(lunge)) b.v.x = lunge;
             }
 
+            if (!P.dashing && b.v.y > 0) CornerNudge(b);
             float vyBefore = b.v.y;
             Phys.Move(b);
             if (b.ground && !wasGround && !P.dashing && vyBefore < -100) { squash = -Mathf.Clamp(-vyBefore * .0006f, .1f, .3f); if (vyBefore < -150) Dust(b); }
@@ -159,6 +160,20 @@ namespace Hell
             Dust(b);
         }
         static void Dust(Body b) => Fx.Burst(b.p + Vector2.up * 2, DUST, 5, 50, .25f, 2, 100);
+
+        /// A jump that only clips a ceiling corner by up to 4 px slides past it instead of bonking.
+        static void CornerNudge(Body b)
+        {
+            float head = b.p.y + b.h + b.v.y * G.DT;
+            if (!Blocked(b, b.p.x, head)) return;
+            for (int d = 1; d <= 4; d++)
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    float x = b.p.x + sg * d;
+                    if (!Blocked(b, x, head) && !Blocked(b, x, b.p.y + 1) && !Blocked(b, x, b.p.y + b.h / 2) && !Blocked(b, x, b.p.y + b.h - 1)) { b.p.x = x; return; }
+                }
+        }
+        static bool Blocked(Body b, float x, float y) => G.room.AtW(x - b.w / 2 + .01f, y) == Room.SOLID || G.room.AtW(x + b.w / 2 - .01f, y) == Room.SOLID;
 
         static bool OnPlatform(Body b)
         {
