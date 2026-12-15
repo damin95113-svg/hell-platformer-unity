@@ -49,3 +49,12 @@ behemoth_atk 72 64
 smallimp_move 44 36
 smallimp_hit 44 36
 smallimp_atk 44 36
+# elite skull goblin (SkullGoblin.cs): idle x1, run x6, slam x4 = raise, swing, impact, rise; 40x40 cells from the supplied atlas, built by _art/skull_goblin/build.py
+goblin_idle 40 40
+goblin_run 40 40
+goblin_slam 40 40
+# its evolution into Meganar the troll (x6), and the troll: idle x1, walk x6, atk x6 = crouch, leap, fists up, dive, impact, stand; built by _art/skull_goblin/build_troll.py
+goblin_evolve 64 77
+troll_idle 74 78
+troll_walk 72 77
+troll_atk 86 106

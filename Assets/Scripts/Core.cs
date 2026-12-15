@@ -157,8 +157,9 @@ namespace Hell
         {
             if (dead || dmg <= 0) return;
             if (mark > 0) dmg *= 1.2f;
+            if (kind == SkullGoblin.Kind && (dmg = SkullGoblin.Damage(this, dmg)) <= 0) return; // no damage while it evolves; phase 1 stops at half
             hp -= dmg; flash = .1f;
-            if (hp > 0 && !boss && kind is not (Rider.Kind or FireSkull.Kind) && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
+            if (hp > 0 && !boss && kind is not (Rider.Kind or FireSkull.Kind or SkullGoblin.Kind) && (state == 1 || state == 2)) Enemies.InterruptAttack(this);
             Fx.Hit(this, dir, src, hp <= 0);
             if (knock > 0) Push(dir.normalized * knock);
             Fx.Num(C + Vector2.up * (b.h / 2 + 4), Mathf.CeilToInt(dmg).ToString(), src != null && src.crit ? new Color(1, .85f, .3f) : Color.white, src != null && src.crit);
