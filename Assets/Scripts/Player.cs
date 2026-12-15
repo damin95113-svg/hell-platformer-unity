@@ -13,11 +13,13 @@ namespace Hell
         const float MOM_T = 2, MOM_STEP = .06f, MOM_DASH = .15f; const int MOM_MAX = 3; // kill momentum: +6% move/attack speed per kill (cap 3), 2 s, each kill shaves the dash cooldown
         const float INV = 1f, HURT_T = .25f, DEATH_BEAT = .75f, DEATH_ZOOM = 1.8f, THROW_T = .15f;
         internal const float DEATH_SLOW = .3f; // speed of the world while dying: the beat above lasts 2.5 s on the clock
+        const float BEAT = .9f; // low-soul heartbeat period
         static readonly Color PINK = Pal.Pink, DUST = new(.55f, .45f, .5f);
 
         static float coyote, jumpBuf, dashBuf, fireBuf, dashT, dashCd, dashCdMax = DASH_CD, dropT, hurtT, deathT, throwT, throwCd, fireFace, animT;
         static float momT; static int momN;
-        static bool dashFrame;
+        static bool dashFrame, dashReady = true, skid;
+        static float squash; // feel only: > 0 tall (jump), < 0 wide (land); decays back to 1:1
         static Vector2 dashStepStart;
         static int airLeft; static bool airDash, cutDone = true, wasGround; static Vector2 dashDir;
         struct Ghost { public Vector2 p; public bool flip; public float t; }
@@ -41,7 +43,7 @@ namespace Hell
         public static void Reset()
         {
             coyote = jumpBuf = dashBuf = fireBuf = dashT = dashCd = dropT = hurtT = deathT = throwT = throwCd = fireFace = animT = 0;
-            dashFrame = false; dashCdMax = DASH_CD; momT = 0; momN = 0; airLeft = 0; airDash = true; cutDone = true; wasGround = false; ghosts.Clear(); Melee.Reset();
+            dashFrame = false; dashCdMax = DASH_CD; momT = 0; momN = 0; airLeft = 0; airDash = true; cutDone = true; wasGround = false; dashReady = true; skid = false; squash = 0; ghosts.Clear(); Melee.Reset();
         }
 
         public static void Tick()
@@ -60,6 +62,8 @@ namespace Hell
             animT += dt;
             if (P.inv > 0) P.inv = Mathf.Max(0, P.inv - dt);
             hurtT -= dt; coyote -= dt; jumpBuf -= dt; dashBuf -= dt; fireBuf -= dt; dashCd -= dt; dropT -= dt; throwT -= dt; throwCd -= dt; fireFace -= dt;
+            squash *= Mathf.Exp(-14 * dt);
+            bool ready = dashCd <= 0; if (ready && !dashReady) Fx.Burst(b.C, PINK, 6, 45, .3f, 1, 0); dashReady = ready; // dash is back: a pink pop on the body
             if (Inp.jump) jumpBuf = JUMP_BUF;
             if (Inp.dash) dashBuf = DASH_BUF;
             if (Inp.fireDown) { fireBuf = Weapons.UsesDeliberateTiming ? .18f : FIRE_BUF; throwCd = 0; }
@@ -80,12 +84,13 @@ namespace Hell
                 P.dashing = true; dashT = DASH_T; dashBuf = 0; jumpBuf = 0; cutDone = true;
                 dashCdMax = DASH_CD * S.dashCdMul; dashCd = dashCdMax; ghostTick = 0;
                 if (dashDir.x != 0) P.face = dashDir.x > 0 ? 1 : -1;
+                squash = .25f * Mathf.Abs(dashDir.y) - .2f * Mathf.Abs(dashDir.x); // stretched along the dash
                 Fx.Burst(b.p + Vector2.up * 4, DUST, 6, 60, .25f, 2, 100);
                 Weapons.OnDashStart(); // ends a dagger combo; a maul wind-up survives the dash
                 Melee.Cancel(); // dash cancels the swing; a swing pressed during the dash is buffered by Melee
             }
 
-            if (Melee.Tick()) { throwT = THROW_T; fireFace = .3f; }
+            if (Melee.Tick()) { throwT = THROW_T; fireFace = .3f; squash = -.12f; } // the body leans into the swing
 
             if (P.dashing)
             {
@@ -93,7 +98,7 @@ namespace Hell
                 b.g = 0; b.v = dashDir * DASH_V; b.drop = false;
                 if (ghostTick++ % 2 == 0) ghosts.Add(new Ghost { p = b.p, flip = P.face < 0, t = .2f });
                 dashT -= dt;
-                if (dashT <= 0) { P.dashing = false; b.v *= .4f; G.OnDashEnd?.Invoke(); }
+                if (dashT <= 0) { P.dashing = false; b.v *= .4f; squash = -.1f; Fx.Burst(b.C, DUST, 4, 40, .2f, 2, 0); G.OnDashEnd?.Invoke(); }
             }
             else
             {
@@ -101,6 +106,9 @@ namespace Hell
                 if (hurtT <= 0)
                 {
                     float acc = run / (b.ground ? ACC_GROUND : ACC_AIR);
+                    bool turning = b.ground && ix * b.v.x < -60; // reversing at speed kicks up a skid puff, once per turn
+                    if (turning && !skid) Fx.Burst(b.p + new Vector2(Mathf.Sign(b.v.x) * 4, 2), DUST, 3, 40, .2f, 2, 100);
+                    skid = turning;
                     b.v.x = Mathf.MoveTowards(b.v.x, ix * run, acc * dt);
                 }
                 // jump / drop / air jump
@@ -118,10 +126,12 @@ namespace Hell
                 if (lunge != 0 && hurtT <= 0 && b.v.x * Mathf.Sign(lunge) < Mathf.Abs(lunge)) b.v.x = lunge;
             }
 
+            if (!P.dashing && b.v.y > 0) CornerNudge(b);
             float vyBefore = b.v.y;
             Phys.Move(b);
-            if (b.ground && !wasGround && vyBefore < -150) Dust(b);
+            if (b.ground && !wasGround && !P.dashing && vyBefore < -100) { squash = -Mathf.Clamp(-vyBefore * .0006f, .1f, .3f); if (vyBefore < -150) Dust(b); }
             wasGround = b.ground;
+            if (P.hp <= 2 && Mathf.Repeat(animT, BEAT) < dt) Fx.Spark(b.C + Vector2.up * 6, new Vector2(0, 25), PINK, .4f, 2); // low souls: a pink mote on each heartbeat
             if (momN > 0 && G.Chance(.15f * momN)) Fx.Spark(b.p + new Vector2(G.Range(-5, 5), G.Range(2, 16)), new Vector2(-b.v.x * .2f, 30), Pal.Gold, .25f, 1); // momentum: gold motes off the body
 
             // spikes
@@ -146,10 +156,24 @@ namespace Hell
 
         static void DoJump(Body b)
         {
-            b.v.y = JUMP_V; jumpBuf = 0; cutDone = false; b.ground = false;
+            b.v.y = JUMP_V; jumpBuf = 0; cutDone = false; b.ground = false; squash = .25f;
             Dust(b);
         }
         static void Dust(Body b) => Fx.Burst(b.p + Vector2.up * 2, DUST, 5, 50, .25f, 2, 100);
+
+        /// A jump that only clips a ceiling corner by up to 4 px slides past it instead of bonking.
+        static void CornerNudge(Body b)
+        {
+            float head = b.p.y + b.h + b.v.y * G.DT;
+            if (!Blocked(b, b.p.x, head)) return;
+            for (int d = 1; d <= 4; d++)
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    float x = b.p.x + sg * d;
+                    if (!Blocked(b, x, head) && !Blocked(b, x, b.p.y + 1) && !Blocked(b, x, b.p.y + b.h / 2) && !Blocked(b, x, b.p.y + b.h - 1)) { b.p.x = x; return; }
+                }
+        }
+        static bool Blocked(Body b, float x, float y) => G.room.AtW(x - b.w / 2 + .01f, y) == Room.SOLID || G.room.AtW(x + b.w / 2 - .01f, y) == Room.SOLID;
 
         static bool OnPlatform(Body b)
         {
@@ -161,9 +185,11 @@ namespace Hell
         public static void Draw()
         {
             var P = G.P; var b = P.b; bool flip = P.face < 0;
-            foreach (var gh in ghosts) Hell.Draw.Sprite("player_dash", 0, gh.p, gh.flip, 29, PINK.A(gh.t / .2f * .5f));
+            var trail = momN > 0 ? Pal.Gold : PINK; // a gold trail while kill momentum runs
+            foreach (var gh in ghosts) Hell.Draw.Sprite("player_dash", 0, gh.p, gh.flip, 29, trail.A(gh.t / .2f * .5f));
             Melee.Draw();
-            if (!P.dead && P.inv > 0 && G.Blink(P.inv, 20)) return; // blink
+            bool flash = !P.dead && hurtT > HURT_T - .08f; // white the moment a hit lands, then the blink
+            if (!P.dead && !flash && P.inv > 0 && G.Blink(P.inv, 20)) return; // blink
             string s; int f;
             if (P.dead) { s = "player_dead"; f = Hell.Draw.Once(s, 6, deathT); }
             else if (P.dashing) { s = "player_dash"; f = Hell.Draw.Anim(s, 16, DASH_T - dashT); }
@@ -174,7 +200,9 @@ namespace Hell
             else { s = "player_idle"; f = Hell.Draw.Anim(s, 4, animT); }
             if (P.dead) // everything but the body goes dark
                 Hell.Draw.Rect(new Rect(b.C.x - 600, b.C.y - 400, 1200, 800), Color.black.A(.94f * Mathf.Clamp01(deathT / (DEATH_BEAT * .8f))), 28);
-            Hell.Draw.Sprite(s, f, b.p, flip, 30);
+            float ph = Mathf.Repeat(animT, BEAT), beat = P.hp <= 2 && !P.dead ? Mathf.Max(0, 1 - Mathf.Abs(ph - .05f) / .07f) + .6f * Mathf.Max(0, 1 - Mathf.Abs(ph - .25f) / .07f) : 0; // lub-dub
+            float sq = P.dead ? 0 : squash;
+            Hell.Draw.Sprite(s, f, b.p, flip, 30, Color.Lerp(Color.white, new Color(1, .35f, .45f), beat * .7f), 0, 1 - sq * .7f, flash, 1 + sq);
         }
 
         /// Damage in half souls. from = where the hit came from (knockback away from it). Ignored (false) while dead, invulnerable or dashing.

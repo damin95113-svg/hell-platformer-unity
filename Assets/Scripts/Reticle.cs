@@ -26,6 +26,8 @@ namespace Hell
                 Bar(m.x - W / 2, m.y - gap - ARM, W, ARM, o, c); Bar(m.x - W / 2, m.y + gap, W, ARM, o, c);
                 Bar(m.x - W / 2, m.y - W / 2, W, W, o, pass == 0 ? INK : Color.white);
             }
+            float cd = Player.DashCd01; // dash cooldown under the cursor, where the eyes are; gone when the dash is ready
+            if (cd < 1) { var r = new Rect(m.x - 8, m.y + GAP + KICK + ARM + 3, 16, 2); Bar(r.x, r.y, r.width, r.height, 1, INK); Ui.Box(new Rect(r.x, r.y, Mathf.Round(r.width * cd), r.height), Pal.Pink); }
         }
         static void Bar(float x, float y, float w, float h, float outline, Color c) => Ui.Box(new Rect(x - outline, y - outline, w + 2 * outline, h + 2 * outline), c);
     }
