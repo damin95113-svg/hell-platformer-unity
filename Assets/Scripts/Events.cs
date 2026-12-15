@@ -31,7 +31,8 @@ namespace Hell
         const int SCALE_MIN = 30;                          // the scale's tarot pack costs all the gold, never less than this
         static int AngelGold => 35 + 7 * G.floor;
         static int IdolGold => 30 + 6 * G.floor;
-        const int SLOT_PULLS = 3, PAWN_TAROT = 20;
+        const int SLOT_PULLS = 3;
+        static int PawnTarot => Mathf.CeilToInt(25 * Items.S.shopMul); // priced like the shop pack: tarot is scarce
         static int PawnGold => 20 + 6 * G.floor;
         static int RedeemCost => 40 + 10 * G.floor;
         static int CoffinGold => 15 + 3 * G.floor;
@@ -51,7 +52,7 @@ namespace Hell
         /// The next event of the run: none repeats until all were met, and none shows up that could not be used.
         public static string Next()
         {
-            bool Fits(string id) => id switch { "mirror" => Items.MirrorCards.Any(), "devil" => G.P.maxHp > 2 && Items.HellLeft(3), "duel" or "coffin" => Items.HellLeft(3), "scale" => Items.HellLeft(2), "idol" => Items.HellLeft(1), _ => true };
+            bool Fits(string id) => id switch { "mirror" => Items.MirrorCards.Any(), "devil" => G.P.maxHp > 2 && Items.HellLeft(3), "duel" or "coffin" => Items.HellLeft(3), "scale" => Items.HellLeft(2), "angel" => Items.curses.Count > 0, "idol" => Items.HellLeft(1), _ => true };
             if (!left.Any(Fits)) { left.Clear(); left.AddRange(ALL.Select(e => e.id).Where(id => id != last)); } // never twice in a row
             string pick = G.Pick(left.Where(Fits).ToArray()); left.Remove(pick); return last = pick;
         }
@@ -120,7 +121,7 @@ namespace Hell
                         opts.Add(Offer("영혼 한 칸을 맡긴다", "골드 " + PawnGold + "개 · 지금 영혼에서 한 칸을 뗀다", "ui_gold", 0, () =>
                         { done(); G.P.hp -= 2; G.P.blood += PawnGold; Cam.Shake(2); Fx.Burst(G.PC, Pal.Gold, 20, 120); Hud.Banner("거래 완료", "골드 +" + PawnGold); }, "영혼 -1칸", "골드 " + PawnGold));
                     opts.Add(Offer("먼지 쌓인 타로를 산다", "무슨 카드인지는 사 봐야 안다", "pk_tarot", 0, () =>
-                    { done(); Items.Give("tarot", null); Fx.Burst(G.PC, new Color(.7f, .45f, 1), 18, 120); }, null, "무작위 타로 한 장", PAWN_TAROT));
+                    { done(); Items.Give("tarot", null); Fx.Burst(G.PC, new Color(.7f, .45f, 1), 18, 120); }, null, "무작위 타로 한 장", PawnTarot));
                     break;
                 case "scale": // tarot is scarce: the pack takes every coin; the other pan takes a soul for a rare item
                     {
@@ -133,15 +134,14 @@ namespace Hell
                             "영혼 -1칸", "희귀급 이상 아이템"));
                     }
                     break;
-                case "angel":
+                case "angel": // only met while a curse is bound (Fits)
                     {
-                        string newest = Items.curses.LastOrDefault();
-                        opts.Add(Offer("사슬을 끊는다", newest != null ? "천사가 저주 하나를 거둬 간다" : "천사가 영혼을 가득 채워 준다", newest != null ? "icon_curse" : "pk_soul", 0, () =>
+                        string newest = Items.curses.Last(), cn = Items.Info("curse", newest).name;
+                        opts.Add(Offer("사슬을 끊는다", "천사가 저주 하나를 거둬 간다", "icon_curse", 0, () =>
                         {
                             done(); G.P.hp = Mathf.Max(1, G.P.hp - 1); Fx.Burst(p + Vector2.up * 30, new Color(1, .95f, .75f), 30, 160); Cam.Shake(2);
-                            if (newest != null) { string n = Items.Info("curse", newest).name; Items.curses.Remove(newest); Items.Rebuild(); Hud.Banner("천사가 날아올랐다", n + " 저주가 풀렸다"); }
-                            else { Player.Heal(G.P.maxHp); Hud.Banner("천사가 날아올랐다", "영혼이 가득 찼다"); }
-                        }, "성스러운 사슬에 데어 영혼 반 칸", newest != null ? Items.Info("curse", newest).name + " 해제" : "영혼 가득 회복"));
+                            Items.curses.Remove(newest); Items.Rebuild(); Hud.Banner("천사가 날아올랐다", cn + " 저주가 풀렸다");
+                        }, "성스러운 사슬에 데어 영혼 반 칸", cn + " 해제"));
                         opts.Add(Offer("악마들에게 넘긴다", "골드 " + AngelGold + "개 · 천사가 저주를 남긴다", "ui_gold", 0, () =>
                         {
                             done(); G.P.blood += AngelGold; Fx.Burst(p + Vector2.up * 20, Pal.Gold, 24, 140); Items.Give("curse", null);
@@ -150,14 +150,17 @@ namespace Hell
                     }
                     break;
                 case "idol": // feed it an item, it spits out one a grade higher; or buy an item with gold
-                    if (Items.hells.Count > 0)
+                    // the cheapest item owned below legendary, so reopening cannot pick the sacrifice; only while that next grade still drops
+                    string eat = Items.hells.Where(h => Items.Info("hell", h).grade < 4).OrderBy(h => Items.Info("hell", h).grade).FirstOrDefault();
+                    int g = eat == null ? 0 : Items.Info("hell", eat).grade + 1;
+                    if (eat != null && Items.HellLeft(g))
                     {
-                        string eat = G.Pick(Items.hells); var food = Items.Info("hell", eat); int g = Mathf.Min(4, food.grade + 1);
+                        var food = Items.Info("hell", eat);
                         opts.Add(Offer(food.name + " 먹이기", "삼킨 것보다 한 등급 위의 아이템을 토해 낸다", "icon_hell", 0, () =>
                         {
                             done(); Items.hells.Remove(eat); Items.Rebuild(); Cam.Shake(3); Fx.Burst(p + Vector2.up * 30, Pal.Ember, 26, 150);
                             Props.Spawn("hell", p + Vector2.right * 36, Items.HellAt(g, min: g)); Hud.Banner("우상이 토해 냈다", food.name + "은(는) 돌아오지 않는다");
-                        }, food.name + "을(를) 잃는다", "등급 " + g + " 아이템"));
+                        }, food.name + "을(를) 잃는다", Items.Graded(g, "아이템")));
                     }
                     opts.Add(Offer("금화를 먹인다", "우상이 삼킨 것 중 하나를 뱉는다", "ui_gold", 0, () =>
                     { done(); Fx.Burst(p + Vector2.up * 30, Pal.Gold, 20, 120); Props.Spawn("hell", p + Vector2.right * 36, Items.RandomHell(2)); Hud.Toast("우상이 트림을 했다"); }, null, "무작위 아이템", IdolGold));
