@@ -18,13 +18,14 @@ namespace Hell
             public Func<float, bool> run;  // t = seconds since the strike; returns true when done
             public int kind; public float hold; // BossFurfur: which attack, and when its recovery starts
             public bool warnRun;           // keep drawing the warnings while running
+            public float punish;           // after a big committed move: the boss stands dazed this long (a free window for the player)
         }
-        class B { public Def d; public Act act; public bool p2, hidden; public string head; public int last = -1, n; public float tele, dying; public Vector2 deathPos; public int force = -1; public readonly FurPose pose = new(); }
+        class B { public Def d; public Act act; public bool p2, hidden; public string head; public int last = -1, n; public float tele, dying, rage, daze; public Vector2 deathPos; public int force = -1; public readonly FurPose pose = new(); }
         delegate Act Pat(Enemy e, B s);
         class Def { public string id, name, sub; public bool fly; public float hpMul = 1, rest = 1.3f, tele = .8f, speed = 45; public Pat[] pats; public Pat combo; public string[] heads; }
         class Beam { public Vector2 a, b; public float w, warn, live; public Color col; public bool hit; }
 
-        static readonly Color WARN = new(1, .15f, .1f, .45f), EMBER = new(.91f, .39f, .24f), GOLD = new(.96f, .76f, .35f),
+        static readonly Color HOT = new(1, .9f, .7f, .85f), WARN = new(1, .15f, .1f, .45f), EMBER = new(.91f, .39f, .24f), GOLD = new(.96f, .76f, .35f),
             HOLY = new(1, .97f, .8f), POISON = new(.55f, .85f, .3f, .85f), VIOLET = new(.6f, .3f, .8f);
 
         // ---------- boss table (themes from the lore; numbers from the source's Enemies.cs / Debt.cs) ----------
@@ -60,8 +61,8 @@ namespace Hell
             new() { id = "belial", name = "가짜 왕 벨리알", sub = "불 전차의 지옥 왕", hpMul = .6f, rest = 2.2f, tele = .9f, speed = 30,
                 pats = new Pat[] { (e, s) => Charge(e, s, 160, false, true), (e, s) => Fan(e, s, 5, 60, 80), (e, s) => Rain(e, s, 90) },
                 combo = (e, s) => Both(Charge(e, s, 170, false, true), Fan(e, s, 3, 40, 80)) },
-            // final 2: x3 HP, hardest
-            new() { id = "angel", name = "타락천사", fly = true, hpMul = 3, rest = .9f, tele = .7f,
+            // final 2: hardest; x1.5 HP (provisional, was x3 on the old curve)
+            new() { id = "angel", name = "타락천사", fly = true, hpMul = 1.5f, rest = .9f, tele = .7f,
                 pats = new Pat[] { (e, s) => Pillars(e, s, 4), (e, s) => Fan(e, s, 7, 70, 150, 2, true), (e, s) => DashSlash(e, s) },
                 combo = (e, s) => G.Chance(.5f) ? Both(Pillars(e, s, 5), Fan(e, s, 9, 90, 130)) : Both(DashSlash(e, s), Pillars(e, s, 3)) },
         };
@@ -69,7 +70,9 @@ namespace Hell
         // ---------- state ----------
         static readonly string[] SOL = { "bael", "paimon", "asmodeus", "astaroth", "amon", "stolas", "barbatos", "gremory" };
         static readonly List<string> pool = new(SOL);
-        static readonly float[] BOSS_MUL = { 1, 5, 10, 15, 20 };
+        // provisional: was {1,5,10,15,20} with floor 5 x2 (about 39 s on floor 1, 106 s+ on floor 2). Aimed at about 60-75 s a boss
+        // for a player whose damage grows about like the minion HP curve (Enemies.HpScale); retune after playtests. Index 5 = floor 6.
+        static readonly float[] BOSS_MUL = { 1.5f, 3.5f, 5, 7, 9, 9 };
         const float BASE_HP = 255 * 2.5f * 6;  // source floor-1 boss: hp 255 x 2.5 x HP_UP 6
         static readonly List<Enemy> minions = new();
         static readonly List<Beam> beams = new();
@@ -92,7 +95,7 @@ namespace Hell
         public static void Init()
         {
             G.OnNewRun += () => { pool.Clear(); pool.AddRange(SOL); cur = null; done = true; };
-            G.OnRoomEnter += () => { beams.Clear(); FurClear(); corpse = null; minions.Clear(); cur = null; intro = IntroK = 0; };
+            G.OnRoomEnter += () => { beams.Clear(); FurClear(); corpse = null; fall = null; minions.Clear(); cur = null; intro = IntroK = 0; };
             G.OnKill += OnKill; G.OnHit += OnHit;
         }
 
@@ -113,7 +116,7 @@ namespace Hell
         /// Spawns the boss of G.floor at feet: floor 1 Furfur, floors 2-5 a random Solomon demon not yet met this run, floor 6 Belial then the fallen angel.
         public static Enemy Spawn(Vector2 feet)
         {
-            Arena(feet); done = false; corpse = null; beams.Clear(); FurClear(); minions.Clear();
+            Arena(feet); done = false; corpse = null; fall = null; beams.Clear(); FurClear(); minions.Clear();
             string id = "belial";
             if (G.floor == 1) id = FURFUR;
             else if (G.floor < G.LAST) { if (pool.Count == 0) pool.AddRange(SOL); id = G.Pick(pool); pool.Remove(id); }
@@ -125,7 +128,7 @@ namespace Hell
         static Enemy Make(string id, Vector2 feet)
         {
             var d = Array.Find(DEFS, x => x.id == id); bool big = id == "angel";
-            float hp = BASE_HP * BOSS_MUL[Mathf.Clamp(G.floor - 1, 0, BOSS_MUL.Length - 1)] * (G.floor == 5 ? 2 : 1) * d.hpMul;
+            float hp = BASE_HP * BOSS_MUL[Mathf.Clamp(G.floor - 1, 0, BOSS_MUL.Length - 1)] * d.hpMul;
             var e = new Enemy { kind = "boss_" + id, boss = true, noKnock = true, name = d.name, hp = hp, maxHp = hp, flying = d.fly, tick = Tick, draw = DrawBoss, data = new B { d = d } };
             e.b = new Body { p = feet, w = big ? 40 : 34, h = big ? 56 : 40, g = d.fly ? 0 : 1, drop = true }; // ground bosses never stand on one-way platforms
             if (d.fly) e.b.p.y = top - e.b.h - 4;  // flyers drift down into the arena
@@ -150,17 +153,18 @@ namespace Hell
             var s = (B)e.data;
             if (s.dying > 0) { DyingBelial(e, s); return; }
             TickBeams();
-            if (!s.p2 && e.hp < e.maxHp * .5f) { s.p2 = true; Hud.Toast(e.name + " 격노!"); Fx.Burst(e.C, EMBER, 24, 160); Cam.Shake(3); }
-            if (e.state == 0)
+            if (!s.p2 && e.hp < e.maxHp * .5f) Enrage(e, s);
+            if (s.rage > 0) Raging(e, s);
+            else if (e.state == 0)
             {
-                Idle(e, s);
+                if (s.daze > 0) { s.daze -= G.DT; Damp(e, s); Dazed(e); } else Idle(e, s);
                 if ((e.st -= G.DT) <= 0) { s.tele = s.p2 ? Mathf.Max(.6f, s.d.tele - .15f) : s.d.tele; s.act = Pick(e, s); e.state = 1; e.st = s.act.tele; }
             }
             else if (e.state == 1) { Damp(e, s); s.act.prep?.Invoke(); if ((e.st -= G.DT) <= 0) { e.state = 2; e.f[0] = 0; } }
             else
             {
                 Damp(e, s);
-                if (s.act.run(e.f[0])) { e.state = 0; e.st = s.d.rest * (s.p2 ? .55f : 1) * .85f /* tempo: shorter rest, telegraphs untouched */; s.act = null; s.hidden = false; }
+                if (s.act.run(e.f[0])) { e.state = 0; s.daze = s.act.punish; e.st = s.d.rest * (s.p2 ? .55f : 1) * .85f /* tempo: shorter rest, telegraphs untouched */ + s.daze; s.act = null; s.hidden = false; }
                 e.f[0] += G.DT;
             }
             if (s.d.fly)
@@ -194,6 +198,28 @@ namespace Hell
                 e.b.v.x = Mathf.MoveTowards(e.b.v.x, want, 300 * G.DT);
             }
         }
+        /// Phase 2 begins with a roar: everything in the air is wiped, the boss can't be hurt for RAGE seconds, then it comes back faster.
+        const float RAGE = 1.2f;
+        static void Enrage(Enemy e, B s)
+        {
+            s.p2 = true; s.rage = RAGE; s.daze = 0; s.act = null; s.hidden = false; e.state = 0;
+            beams.Clear(); bolts.Clear(); if (circle != null && circle.gone < 0) circle.gone = circle.age; // Furfur's circle still dissolves
+            Shots.Erase(null, EMBER);
+            Hud.Banner(e.name + " 격노!", "패턴이 빨라진다");
+            Cam.Shake(6); Fx.Flash(e.C, 140, EMBER, .5f); Fx.Burst(e.C, EMBER, 30, 220, .6f, 3); Fx.Burst(e.C, GOLD, 14, 120, .5f, 2);
+        }
+        static void Raging(Enemy e, B s)
+        {
+            float was = s.rage; s.rage -= G.DT; Damp(e, s); e.face = e.ToPlayer;
+            if ((int)(was / .3f) != (int)(s.rage / .3f)) { e.flash = .1f; Cam.Shake(3); Fx.Burst(e.C, EMBER, 10, 170, .4f, 2); } // roars in pulses
+            if (s.rage <= 0) e.st = .4f; // a short breath before the first faster pattern
+        }
+        /// Gold sparks circling over its head while it is dazed.
+        static void Dazed(Enemy e)
+        {
+            float a = e.t * 9; var h = e.b.p + new Vector2(0, e.b.h + 8);
+            for (int i = 0; i < 2; i++) Fx.Spark(h + new Vector2(Mathf.Cos(a + i * Mathf.PI) * 12, Mathf.Sin(a + i * Mathf.PI) * 4), Vector2.zero, GOLD, .12f, 2);
+        }
         static void Damp(Enemy e, B s) { if (s.d.fly) e.b.v *= s.d.id == FURFUR ? .93f : .85f; else e.b.v.x *= .8f; }
 
         // ---------- death ----------
@@ -201,19 +227,42 @@ namespace Hell
         {
             if (e != cur) return;
             if (e.data is B { d: { id: FURFUR } } s) { cur = null; FurDie(e, s); return; } // the fight ends with its death scene
-            cur = null; done = true; EndFight(e.C);
-            if (G.floor < G.LAST) Props.SpawnChoice(new Vector2(e.b.p.x, floorY), L, R);
+            cur = null; var b = (B)e.data; Quiet();
+            fall = new Fall { sheet = "boss_" + b.d.id + "_atk", p = e.b.p, h = e.b.h, left = e.face < 0 };
+            Fx.Flash(e.C, 120, HOLY, .3f); Fx.Burst(e.C, HOLY, 16, 170, .4f, 2); Cam.Shake(5);
+        }
+        // The death of the other bosses: it shudders, blinks and cracks with light for FALL seconds, then bursts; only then the reward.
+        class Fall { public string sheet; public Vector2 p; public float h, t; public bool left; }
+        static Fall fall; const float FALL = 1.1f;
+        static void TickFall()
+        {
+            var f = fall; if (f == null) return; float was = f.t; f.t += G.DT; var c = f.p + Vector2.up * f.h / 2;
+            if ((int)(was / .18f) != (int)(f.t / .18f)) { Fx.Burst(c + new Vector2(G.Range(-16, 16), G.Range(-14, 14)), G.Chance(.5f) ? GOLD : EMBER, 8, 130, .35f, 2); Cam.Shake(2); }
+            if (f.t < FALL) return;
+            fall = null; done = true; EndFight(c);
+            if (G.floor < G.LAST) Props.SpawnChoice(new Vector2(f.p.x, floorY), L, R);
+        }
+        static void DrawFall()
+        {
+            var f = fall; if (f == null) return; float u = f.t / FALL;
+            var at = f.p + new Vector2(Mathf.Sin(f.t * 70) * 2.5f * (1 - u), 0);
+            Draw.Sprite(f.sheet, 1, at, f.left, 20, Color.white.A(1 - u * u), Mathf.Sin(f.t * 40) * 3 * u, 1 + .12f * u, G.Blink(f.t, 8 + 10 * u), 1 - .2f * u);
+            Draw.Light(f.p + Vector2.up * f.h / 2, 30 + 60 * u, HOLY.A(.5f * u));
         }
         // Belial must not leave the enemy list (nothing else ticks us), so his fatal hit is caught here: he stays at 1 hp,
         // plays a short fall, then spawns the angel from his own tick.
         // shortcut: during the 1.4 s beat his body is parked off-map at size 0; a weapon with unlimited-range auto-aim could point there briefly.
         static void OnHit(Enemy e, float dmg, Shot src)
         {
-            if (e.hp > 0 || !(e.data is B s)) return;
+            if (!(e.data is B s)) return;
+            // shortcut: the damage number still pops while it roars; hiding it would need a Core hook
+            if (s.rage > 0) { e.hp = Mathf.Min(e.maxHp, e.hp + dmg); return; }
+            if (e.hp > 0) return;
             if (s.dying > 0) { e.hp = 1; return; }
             if (e != cur || s.d.id != "belial") return;
             e.hp = 1; e.burn = 0; s.dying = 1.4f; s.deathPos = e.b.p; e.boss = false; cur = null; s.act = null; s.hidden = false;
             EndFight(e.C);
+            Props.Spawn("soul", new Vector2(e.b.p.x, floorY), null, 2); Hud.Toast("벨리알이 영혼 하나를 떨궜다"); // a breather before the real final fight
             e.b.p = new Vector2(-9999, -9999); e.b.w = e.b.h = 0;
         }
         static void DyingBelial(Enemy e, B s)
@@ -227,11 +276,16 @@ namespace Hell
             Hud.Toast("상인: 수고했어, 꼬마 악마. 왕좌는 내가 가져갈게.");
             Cam.Shake(6); Fx.Burst(a.C, HOLY, 40, 220, .8f, 3);
         }
-        static void EndFight(Vector2 p)
+        /// Stops the fight at once: enemy bullets, beams, bolts and summons go.
+        static void Quiet()
         {
             Shots.Clear(true); beams.Clear(); FurClear();
             foreach (var m in minions) m.dead = true;  // quiet removal: no drops for summons
             minions.Clear();
+        }
+        static void EndFight(Vector2 p)
+        {
+            Quiet();
             Fx.Burst(p, GOLD, 40, 240, .9f, 3); Fx.Burst(p, EMBER, 30, 160, .7f, 2); Fx.Burst(p, HOLY, 20, 120, 1f, 2, 0); Cam.Shake(6);
         }
 
@@ -241,25 +295,28 @@ namespace Hell
             var s = (B)e.data; string id = s.d.id;
             if (s.dying > 0) { Draw.Sprite("boss_" + id + "_idle", 0, s.deathPos, e.face < 0, 20, Color.white.A(s.dying / 1.4f), 0, 1, G.Blink(s.dying, 12)); return; }
             if (id == FURFUR) { ShowFurfur(e, s); return; }
-            float k = .3f + .2f * Mathf.Sin(G.time * 30);
-            var wl = WARN.A(k); var wd = WARN.A(k * .5f);
+            float prep = e.state == 1 && s.act != null && s.act.tele > 0 ? 1 - e.st / s.act.tele : 0;
+            // the marks grow bolder as the strike nears and flash hot in its last instant, so the timing reads as well as the place
+            float k = (e.state == 1 ? .3f + .25f * prep : .35f) + .1f * Mathf.Sin(G.time * 30);
+            bool now = e.state == 1 && e.st < .12f;
+            var wl = now ? HOT : WARN.A(k); var wd = now ? HOT.A(.3f) : WARN.A(k * .5f);
             if (s.act != null && (e.state == 1 || s.act.warnRun))
             {
-                foreach (var (a, b) in s.act.lines) Draw.Line(a, b, 2, wl, 15);
+                foreach (var (a, b) in s.act.lines) Draw.Line(a, b, 2 + prep, wl, 15);
                 foreach (var (c, r) in s.act.discs) Draw.Disc(c, r, wd, 15);
             }
             foreach (var bm in beams)
             {
-                if (bm.warn > 0) { Draw.Line(bm.a, bm.b, 2, wl, 15); Draw.Disc(bm.b, bm.w / 2, wd, 15); }
+                if (bm.warn > 0) { bool go = bm.warn < .12f; Draw.Line(bm.a, bm.b, go ? 3 : 2, go ? HOT : WARN.A(.35f + .1f * Mathf.Sin(G.time * 30)), 15); Draw.Disc(bm.b, bm.w / 2, go ? HOT.A(.3f) : wd, 15); }
                 else Draw.Line(bm.a, bm.b, bm.w * Mathf.Clamp01(bm.live / .15f + .3f), bm.col, 45);
             }
             bool atk = e.state > 0; string sh = "boss_" + id + (atk ? "_atk" : "_idle");
             int fr = e.state == 1 ? 0 : e.state == 2 ? 1 : Draw.Anim(sh, 2, e.t);
-            float prep = e.state == 1 && s.act != null && s.act.tele > 0 ? 1 - e.st / s.act.tele : 0;
             float pull = Enemies.WindupWeight(prep);
             Vector2 pos = e.b.p + new Vector2(-e.face * 4 * pull, e.flying ? 4 * pull : 0);
+            float wob = s.daze > 0 ? Mathf.Sin(e.t * 14) * 5 : 0; // reeling
             Draw.Sprite(sh, fr, pos, e.face < 0, 20, s.hidden ? Color.white.A(.12f) : Color.white,
-                -e.face * 3 * pull, 1 + .04f * pull, e.flash > 0, 1 - .07f * pull);
+                -e.face * 3 * pull + wob, 1 + .04f * pull, e.flash > 0, 1 - .07f * pull);
             if (!s.hidden && e.state == 1) Enemies.DrawWindupMark(e, prep);
             if (s.head != null && !s.hidden) Draw.Text(new Vector2(e.b.p.x, e.b.p.y + e.b.h + 30), s.head, GOLD, 10);
         }
@@ -293,7 +350,7 @@ namespace Hell
         /// Two patterns at once (phase-2 combined move): one that moves the boss + one that shoots.
         static Act Both(Act a, Act b)
         {
-            var c = new Act { tele = Mathf.Max(a.tele, b.tele), prep = a.prep + b.prep };
+            var c = new Act { tele = Mathf.Max(a.tele, b.tele), prep = a.prep + b.prep, punish = Mathf.Max(a.punish, b.punish) };
             c.lines.AddRange(a.lines); c.lines.AddRange(b.lines); c.discs.AddRange(a.discs); c.discs.AddRange(b.discs);
             bool da = false, db = false;
             c.run = t => { if (!da) da = a.run(t); if (!db) db = b.run(t); return da && db; };
@@ -324,7 +381,7 @@ namespace Hell
         /// Leap onto the player's spot; landing shakes the room and sends two floor shockwaves.
         static Act Slam(Enemy e, B s)
         {
-            var a = New(s); float tx = X(G.PC.x), vx = 0; bool up = false;
+            var a = New(s); float tx = X(G.PC.x), vx = 0; bool up = false; a.punish = .6f;
             a.discs.Add((new Vector2(tx, floorY), 34)); a.lines.Add((new Vector2(tx - 44, floorY + 1), new Vector2(tx + 44, floorY + 1)));
             a.run = t =>
             {
@@ -341,7 +398,7 @@ namespace Hell
         /// Ground charge across the arena (slams into the wall) or a dash that stops past the player (toPlayer). Jump over it or dash through.
         static Act Charge(Enemy e, B s, float spd, bool toPlayer = false, bool fire = false)
         {
-            var a = New(s); int dir = e.ToPlayer; e.face = dir;
+            var a = New(s); int dir = e.ToPlayer; e.face = dir; a.punish = toPlayer ? 0 : .8f; // a wall slam leaves it reeling
             float stop = toPlayer ? X(G.PC.x + dir * 60) : dir > 0 ? R - e.b.w / 2 - 1 : L + e.b.w / 2 + 1;
             for (int k = 0; k < 2; k++) { float y = e.b.p.y + 4 + k * (e.b.h - 8); a.lines.Add((new Vector2(e.b.p.x, y), new Vector2(stop, y))); }
             a.run = t =>
@@ -509,7 +566,7 @@ namespace Hell
         /// Angel: moves to the far side at the player's height, then slashes across the whole arena. Dash through it.
         static Act DashSlash(Enemy e, B s)
         {
-            var a = New(s); float y = Mathf.Clamp(G.PC.y - e.b.h / 2, floorY, top - e.b.h);
+            var a = New(s); float y = Mathf.Clamp(G.PC.y - e.b.h / 2, floorY, top - e.b.h); a.punish = .5f;
             int dir = G.PC.x >= (L + R) / 2 ? 1 : -1;
             float sx = dir > 0 ? L + 30 : R - 30, ex = dir > 0 ? R - 30 : L + 30, ly = y + e.b.h / 2;
             a.lines.Add((new Vector2(L, ly), new Vector2(R, ly)));
