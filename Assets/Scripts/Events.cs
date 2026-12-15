@@ -33,7 +33,7 @@ namespace Hell
         public static string Verb(string id) => Row(id).verb;
 
         static readonly List<string> left = new(); static string last; // events not met yet this run, and the latest one
-        static bool duel, hurt; static Vector2 ring; static int pulls; // pulls: slot levers used in this room
+        static bool duel, hurt; static Vector2 ring; static string won; static int pulls; // won: the banner of a fight won with a wound; pulls: slot levers used in this room
 
         public static void Init()
         {
@@ -69,7 +69,7 @@ namespace Hell
                 case "duel":
                     opts.Add(Offer("받아들인다", "이길 때까지 문이 잠긴다", "sign", 0, () =>
                     {
-                        done(); Wake(new[] { "blade", "brute", "guard" }, p);
+                        done(); Wake(new[] { "blade", "brute", "guard" }, p, "결투 승리");
                         Hud.Banner("피의 결투", "한 대도 맞지 않으면 보상이 커진다");
                     }, "체력 3배 정예와 1대1", "맞지 않고 이기면 영웅급 아이템"));
                     break;
@@ -101,7 +101,7 @@ namespace Hell
                     {
                         done(); Cam.Shake(3); Fx.Burst(p + Vector2.up * 16, new Color(.5f, .45f, .55f), 26, 150);
                         if (G.Chance(.5f)) { Props.Spawn("hell", p, Items.RandomHell(2, min: 3)); Hud.Banner("관 속의 보물", "주인은 이미 떠난 뒤였다"); }
-                        else { Wake(new[] { "ghoul", "ram", "blade" }, p); Hud.Banner("관 주인이 깨어났다!", "한 대도 맞지 않으면 보물을 내놓는다"); }
+                        else { Wake(new[] { "ghoul", "ram", "blade" }, p, "관 주인을 다시 눕혔다"); Hud.Banner("관 주인이 깨어났다!", "한 대도 맞지 않으면 보물을 내놓는다"); }
                     }, "반반 · 체력 3배 정예가 깨어난다", "반반 · 영웅급 아이템"));
                     opts.Add(Offer("뚜껑의 동전만 줍는다", "골드 " + CoffinGold + "개 · 관은 그대로 둔다", "ui_gold", 0, () =>
                     { done(); G.P.blood += CoffinGold; Fx.Burst(p + Vector2.up * 20, Pal.Gold, 12, 100); Hud.Toast("골드 +" + CoffinGold + " · 긁는 소리가 멎었다"); }));
@@ -121,9 +121,9 @@ namespace Hell
         }
 
         /// The far side of the room from the player: an elite with DUEL_HP times its life; the door stays shut until it falls.
-        static void Wake(string[] kinds, Vector2 p)
+        static void Wake(string[] kinds, Vector2 p, string title)
         {
-            duel = true; hurt = false; ring = p; G.room.cleared = false;
+            won = title; duel = true; hurt = false; ring = p; G.room.cleared = false;
             float side = G.PC.x > G.room.PxW / 2 ? -1 : 1;
             Enemies.SpawnElite(G.Pick(kinds), new Vector2(Mathf.Clamp(G.PC.x + side * DUEL_GAP, 40, G.room.PxW - 40), p.y), DUEL_HP);
         }
@@ -162,7 +162,7 @@ namespace Hell
         {
             if (!duel || !G.room.cleared) return;
             duel = false;
-            if (hurt) { Props.DropBlood(ring + Vector2.up * 8, DUEL_GOLD); Hud.Banner("결투 승리", "골드 " + DUEL_GOLD + "개"); return; }
+            if (hurt) { Props.DropBlood(ring + Vector2.up * 8, DUEL_GOLD); Hud.Banner(won, "상처를 입어 골드 " + DUEL_GOLD + "개뿐"); return; }
             Props.Spawn("hell", ring, Items.RandomHell(2, min: 3)); Hud.Banner("완벽한 승리", "귀한 아이템이 떨어졌다");
         }
 
