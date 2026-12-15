@@ -11,6 +11,7 @@
 //   -qafloor 15 = map and staging checks: 15 rows, Esc back, heal room, the five events, boss entrance, death.
 //   -qafloor 19 = Furfur checks: floor 1 boss, hover, thunder, summoning circle and homing bullets, blending, with stills.
 //   -qafloor 17 = elite rider checks: both attacks, poise, blending, elite rooms, with stills.
+//   -qafloor 20 = elite fire-wing skull checks: hover, gather, one homing fireball with its tail, poise, elite rooms, with stills.
 //   -qafloor 16 = town checks: people, unlocks and the pools they gate, blessings, save.
 // WebGL: the same flags as a URL query (index.html?autoshot=web&qafloor=12). Stills are offscreen 960x540 and go to the console as "QA png <file> <base64>"; Application.Quit does nothing there.
 // F9 (debug): panel to jump to any floor or room type.
@@ -837,6 +838,46 @@ namespace Hell
             yield return Wait(.3f); CheckMelee(Props.Count("hell") == 5 && Bosses.CircleK == 0, "then leaves the reward"); yield return Wait(.5f); CheckMelee(G.room.cleared, "and opens the way"); yield return null; Application.Quit();
         }
 
+        IEnumerator SkullFlow()
+        {
+            G.NewRun(); god = true; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
+            foreach (var sheet in new[] { "skull_move", "skull_atk" }) CheckMelee(Draw.Has(sheet) && Draw.Frames(sheet) == 6, $"{sheet} has 6 frames");
+            CheckMelee(Draw.Has("shot_fireball"), "the fireball has its sprite");
+            float y = G.room.spawn.y, x = G.room.PxW / 2f; Stand(new Vector2(x + 60, y));
+            var e = Enemies.SpawnElite(FireSkull.Kind, FireSkull.Lift(new Vector2(x - 80, y)), 1); e.f[0] = 99; yield return Wait(1.2f);
+            float low = 1e9f; for (int i = 0; i < 90; i++) { low = Mathf.Min(low, e.b.p.y - y); if (i % 8 == 0) Shot("hover" + (i / 8).ToString("00")); yield return null; }
+            CheckMelee(!e.b.ground && low > 30, $"it stays in the air (lowest {low:F0} px over the floor)");
+            // the throw: stills on every pose change, then the ball is followed as the player moves
+            e.f[0] = 0; god = false; G.P.inv = 0; G.P.hp = G.P.maxHp; string last = "", path = ""; int n = 0;
+            for (int i = 0; i < 160 && Shots.all.Count == 0; i++)
+            {
+                string now = FireSkull.Frame(e); if (now != last && e.state > 0) { path += now.Replace("skull_", "") + " "; Shot("throw" + n++.ToString("00")); last = now; }
+                if (e.state == 1 && e.st > .3f && e.st < .32f) { e.Hurt(1, Vector2.right); CheckMelee(e.state == 1, "a hit does not break the gather"); }
+                yield return null;
+            }
+            CheckMelee(Shots.all.Count == 1 && Shots.all[0].sheet == "shot_fireball" && Shots.all[0].homing > 0, "one homing fireball: " + path);
+            var ball = Shots.all.Count > 0 ? Shots.all[0] : null; Vector2 v0 = ball?.v ?? Vector2.zero;
+            Stand(new Vector2(x + 140, y)); god = true; // the player moves away: the ball must turn after them
+            for (int i = 0; i < 50 && ball != null && !ball.dead; i++) { if (i % 10 == 5) Shot("ball" + (i / 10).ToString("00")); yield return null; }
+            CheckMelee(ball != null && Vector2.Angle(v0, ball.v) > 8, $"the ball turns after the player ({(ball == null ? 0 : Vector2.Angle(v0, ball.v)):F0} deg)");
+            CheckMelee(ball != null && ball.past != null && ball.past.Count == FireSkull.TAIL, "the ball drags its tail");
+            god = false; G.P.inv = 0; int hp = G.P.hp; for (int i = 0; i < 300 && ball != null && !ball.dead; i++) yield return null;
+            CheckMelee(G.P.hp < hp || ball == null || ball.age >= ball.life - .05f, $"the ball lands on the player or burns out ({hp} -> {G.P.hp})"); god = true; Shots.Clear();
+            e.Hurt(e.maxHp * .4f, Vector2.right); yield return Wait(.05f); Shot("bar"); yield return null;
+            e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the skull can be killed"); yield return Wait(.3f);
+            CheckMelee(System.Array.IndexOf(Enemies.KINDS, FireSkull.Kind) < 0, "ordinary waves never pick the skull");
+            int seen = 0, stuck = 0;
+            for (int f = 1; f <= 6; f++) for (int k = 0; k < 6; k++)
+            {
+                G.floor = f; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, true, true);
+                var s = G.enemies.Find(q => q.kind == FireSkull.Kind); if (s == null) continue; seen++; s.f[0] = 99;
+                var body = s.R; for (float px = body.xMin + 1; px < body.xMax; px += 6) for (float py = body.yMin + 2; py < body.yMax; py += 6) if (G.room.Solid(new Vector2(px, py))) { stuck++; px = 1e9f; break; }
+                if (seen == 1) { Stand(s.b.p + new Vector2(-90, -60)); yield return Wait(1f); Shot("room"); yield return null; }
+            }
+            CheckMelee(seen > 0, $"elite rooms bring the skull too ({seen}/36)"); CheckMelee(stuck == 0, $"no skull starts inside a wall ({stuck})");
+            yield return null; Application.Quit();
+        }
+
         IEnumerator RiderFlow()
         {
             G.NewRun(); god = true; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
@@ -875,10 +916,10 @@ namespace Hell
             for (int f = 1; f <= 6; f++) for (int k = 0; k < 4; k++)
             {
                 G.floor = f; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); tries++;
-                Enemies.SpawnWave(G.room, true, true); var r = G.enemies.Find(q => q.kind == Rider.Kind); if (r == null) continue; good++;
+                Enemies.SpawnWave(G.room, true, true); var r = G.enemies.Find(q => q.kind is Rider.Kind or FireSkull.Kind); if (r == null) continue; good++;
                 r.f[0] = 99; var body = r.R; for (float px = body.xMin + 1; px < body.xMax; px += 6) for (float py = body.yMin + 2; py < body.yMax; py += 6) if (G.room.Solid(new Vector2(px, py))) { stuck++; px = 1e9f; break; }
             }
-            CheckMelee(good == tries, $"every elite second wave brings a rider ({good}/{tries})"); CheckMelee(stuck == 0, $"no rider starts inside a wall ({stuck})");
+            CheckMelee(good == tries, $"every elite second wave brings an elite, rider or skull ({good}/{tries})"); CheckMelee(stuck == 0, $"no elite starts inside a wall ({stuck})");
             G.floor = 3; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, true, true); var boss = G.enemies.Find(q => q.kind == Rider.Kind);
             if (boss != null) { Stand(boss.b.p + Vector2.left * 60); yield return Wait(1f); Shot("room"); yield return null; }
             yield return null; Application.Quit();
@@ -890,6 +931,7 @@ namespace Hell
             if (qfloor == 10) { yield return MeleePrototype(); yield break; }
             if (qfloor == 19) { yield return FurfurFlow(); yield break; }
             if (qfloor == 17) { yield return RiderFlow(); yield break; }
+            if (qfloor == 20) { yield return SkullFlow(); yield break; }
             if (qfloor == 16) { yield return TownFlow(); yield break; }
             if (qfloor == 15) { yield return MapAndStage(); yield break; }
             if (qfloor == 14) { yield return ItemFlow(); yield break; }
