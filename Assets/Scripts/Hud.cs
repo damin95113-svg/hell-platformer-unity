@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace Hell
@@ -25,9 +26,11 @@ namespace Hell
         {
             atlas = LoadAtlas("tarot_atlas_1x");
             cursedAtlas = LoadAtlas("tarot_atlas_cursed_1x");
-            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; goldEarned = 0; healAt = goldAt = actAt = momAt = -9; actWas = 0; };
+            Array.Fill(setSeen, -1);
+            G.OnNewRun += () => { Array.Fill(setSeen, -1); spare = dashWas = readyWas = featherUp = wardSpent = goldSpent = false; featherT = 4; invWas = 0; timeWas = 0; boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; goldEarned = 0; healAt = goldAt = actAt = momAt = -9; actWas = 0; };
             G.OnPlayerHurt += () => hurtAt = Now;
             G.OnKill += _ => momAt = G.time;
+            G.OnRoomEnter += () => wardSpent = goldSpent = false;
             G.OnRoomClear += () => { if (G.room?.type == RoomType.Fight) Banner("정화 완료", "출구가 열렸다"); };
         }
 
@@ -40,6 +43,16 @@ namespace Hell
         static float healAt = -9, goldAt = -9, actAt = -9, momAt = -9, bossHitAt = -9, bossHp, actWas;
         static void Track()
         {
+            // shortcut: mirrors Weapons' private guard / wardUsed / goldUsed: only Absorb gives .6 s of grace without losing hp (parry .5, active .4); public getters would make it exact
+            float dt = Mathf.Max(0, G.time - timeWas); timeWas = G.time;
+            if (!featherUp && Items.HasHell("featherguard") && (featherT -= dt) <= 0) featherUp = true;
+            if (G.P.inv > invWas && G.P.inv > .5f && G.P.inv <= .6f && hpSeen >= 0 && G.P.hp >= hpSeen)
+            {   // the same order Absorb tries them in
+                if (featherUp && Items.HasHell("featherguard")) { featherUp = false; featherT = 4; }
+                else if (!wardSpent && Items.HasHell("ward")) wardSpent = true;
+                else goldSpent = true;
+            }
+            invWas = G.P.inv;
             if (hpSeen >= 0 && G.P.hp > hpSeen) healAt = Now;
             if (goldSeen >= 0 && G.P.blood > goldSeen)
             {
@@ -50,6 +63,45 @@ namespace Hell
             float a = Actives.id == null ? 0 : Actives.Cd01; // 0 = ready
             if (Actives.id != null && a <= 0 && actWas > 0) actAt = Now;
             actWas = a;
+            for (int i = 0; i < setSeen.Length; i++) // a set turning on: its banner, once
+            {
+                string t = Items.TAGS[i]; int n = Items.SetN(t), was = setSeen[i]; setSeen[i] = n;
+                int need = was < 0 ? 0 : was < 5 && n >= 5 ? 5 : was < 3 && n >= 3 ? 3 : 0; // -1 = first look of the run: only record
+                if (need == 0) continue;
+                var s = Items.SETS[t]; Banner($"{t} 세트 {need}", need == 5 ? s.five : s.three); Look.Flash(TagCol(t).A(.25f), .4f);
+            }
+            // shortcut: mirrors Player's private dashSpare (refilled by a ready cooldown, spent by a dash begun mid-cooldown); a public getter would make it exact
+            bool ready = Player.DashCd01 >= 1;
+            if (G.P.dashing && !dashWas && !readyWas) spare = false;
+            if (ready && Items.HasHell("twinshadow")) spare = true;
+            dashWas = G.P.dashing; readyWas = ready;
+        }
+        static readonly int[] setSeen = new int[Items.TAGS.Length];
+        static bool spare, dashWas, readyWas, featherUp, wardSpent, goldSpent;
+        static float featherT = 4, invWas, timeWas;
+        static int Charges => (Player.DashCd01 >= 1 ? 1 : 0) + (spare ? 1 : 0);
+
+        // ---------- hell item tags: colour, "불꽃 2/3", the orb an item without its icon shows
+        static readonly Dictionary<string, Color> TagCols = new()
+        {
+            ["불꽃"] = new(1, .45f, .15f), ["번개"] = new(.5f, .8f, 1), ["피"] = new(.92f, .16f, .26f), ["그림자"] = new(.66f, .5f, .96f),
+            ["탐욕"] = new(1, .82f, .25f), ["운명"] = new(1, .5f, .82f), ["사냥"] = new(.5f, .9f, .4f), ["철벽"] = new(.74f, .8f, .88f),
+        };
+        static Color TagCol(string t) => TagCols.TryGetValue(t, out var c) ? c : White;
+        static string TagOf(Option o) => o == null ? "" : o.kind == "hell" ? Items.TagOf(o.id) : o.kind == "set" ? o.id : "";
+        /// Distinct owned / the next set size, as Items words it.
+        static string Progress(string t) { int n = Items.SetN(t); return $"{t} {n}/{(n >= 3 ? 5 : 3)}"; }
+        /// The desc without the " · 불꽃 2/3" Items bakes in; the HUD draws it as a coloured chip instead.
+        static string Untagged(Option o) { string t = o.kind == "hell" ? TagOf(o) : ""; return t == "" || o.desc == null ? o.desc : Regex.Replace(o.desc, $" · {t} \\d+/[35]", ""); }
+        static void TagChip(Rect r, Option o, int size, TextAnchor a) { string t = o.kind == "hell" ? TagOf(o) : ""; if (t != "") Label(r, Progress(t), size, TagCol(t), a); }
+        static void Orb(Rect r, Color c, string letter)
+        {
+            float rad = Mathf.Min(r.width, r.height) / 2;
+            if (Draw.Soft == null) Ui.Box(new Rect(r.center.x - rad * .7f, r.center.y - rad * .7f, rad * 1.4f, rad * 1.4f), c.A(.8f));
+            Ui.Halo(r.center, rad * 1.1f, c);
+            Ui.Halo(r.center, rad * .6f, Color.Lerp(c, White, .35f));
+            Ui.Halo(r.center - Vector2.one * rad * .3f, rad * .3f, White.A(.55f)); // the glint
+            Label(r, letter, Mathf.Clamp(Mathf.RoundToInt(r.height * .5f), 9, 26), White);
         }
         static Color Tone(Option o) => o.kind == "curse" ? Red : o.grade > 0 ? Items.GradeCol(o.grade) : Pal.Cyan;
         public static void Get(Option o)
@@ -81,8 +133,9 @@ namespace Hell
                 Slot(slot, o, 1, false); GUI.matrix = old;
                 string tag = o.kind switch { "hell" => "지옥 아이템", "relic" => "성물", "tarot" => o.reversed ? "역방향 타로" : "타로", "curse" => "네거티브", "active" => "액티브", _ => "" };
                 Label(new Rect(r.x + 66, r.y + 6, W - 74, 16), "획득 · " + tag, 11, c, Left);
+                TagChip(new Rect(r.x + 66, r.y + 6, W - 78, 16), o, 11, TextAnchor.MiddleRight);
                 Label(new Rect(r.x + 66, r.y + 21, W - 74, 20), Short(o.name, 18), 15, White, Left);
-                Label(new Rect(r.x + 66, r.y + 41, W - 74, 16), Short(o.desc, 26), 11, White.A(.7f), Left);
+                Label(new Rect(r.x + 66, r.y + 41, W - 74, 16), Short(Untagged(o), 26), 11, White.A(.7f), Left);
                 float sweep = Ease.T(age - .1f, .45f); // a glint runs across once
                 if (sweep > 0 && sweep < 1) Ui.Box(new Rect(r.x + 4 + (W - 22) * Ease.Out(sweep), r.y + 4, 14, H - 8), White.A(.2f * (1 - sweep)));
                 y += H + 6;
@@ -280,7 +333,8 @@ namespace Hell
                     Mathf.Min(Ui.Mouse.y + 10, 448), w, 84);
                 Panel(r, Gold);
                 Label(new Rect(r.x + 12, r.y + 9, w - 24, 23), tooltip.name, 15, Gold, Left);
-                Label(new Rect(r.x + 12, r.y + 32, w - 24, 46), tooltip.desc, 13, White, Left);
+                TagChip(new Rect(r.x + 12, r.y + 9, w - 24, 23), tooltip, 12, TextAnchor.MiddleRight);
+                Label(new Rect(r.x + 12, r.y + 32, w - 24, 46), Untagged(tooltip), 13, White, Left);
             }
         }
 
@@ -289,6 +343,9 @@ namespace Hell
             if (o.kind == "relic" && o.id == "light" && Crescent(r)) return;
             if (Ui.Sprite(r, o.sheet, o.frame)) return;
             if (o.kind == "tarot" && Face(r, o.id, o.reversed)) return;
+            string t = TagOf(o);
+            if (t != "") { Orb(r, TagCol(t), t.Substring(0, 1)); return; }
+            if (o.kind == "hell" && o.grade > 0 && !string.IsNullOrEmpty(o.name)) { Orb(r, Items.GradeCol(o.grade), o.name.Substring(o.name.IndexOf(' ') + 1, 1)); return; } // untagged: the grade's colour, the name's first letter
             Panel(r, Gold);
             if (!string.IsNullOrEmpty(o.name)) Label(r, o.name.Substring(0, 1), 12, White);
         }
@@ -384,7 +441,27 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             Rect progress = new Rect(Ui.W - 128, 10, 118, 32);
             Panel(progress, Gold);
             Label(progress, $"{G.floor}층  {Rooms.roomNo}/{Rooms.roomCount}", 16, White);
-            Momentum(width + 26);
+            Momentum(Guards(width + 22) + 4);
+        }
+
+        static readonly string[] GUARDS = { "featherguard", "ward", "goldarmor", "twinshadow" };
+        /// The owned guards beside the souls; returns the x after them.
+        static float Guards(float x)
+        {
+            foreach (string id in GUARDS)
+            {
+                if (!Items.HasHell(id)) continue;
+                var o = Items.Info("hell", id); Rect r = new Rect(x, 15, 22, 22);
+                bool twin = id == "twinshadow";
+                float off = id switch { "featherguard" => featherUp ? 0 : Mathf.Clamp01(featherT / 4), "ward" => wardSpent ? 1 : 0, "goldarmor" => goldSpent || G.P.blood < 15 ? 1 : 0, _ => Charges == 0 ? 1 : 0 }; // 1 = spent; the feather fills back from the bottom
+                Slot(r, o, 1, false);
+                if (off > 0) Ui.Box(new Rect(r.x, r.y, r.width, r.height * off), new Color(0, 0, 0, .6f));
+                else if (!twin) Ui.Outline(r, Gold.A(.5f + .3f * Mathf.Sin(Now * 4))); // ready: a soft gold rim
+                if (twin) Label(new Rect(r.x, r.y + 8, r.width - 1, 16), Charges.ToString(), 11, Charges > 0 ? White : Color.gray, TextAnchor.LowerRight);
+                if (Ui.Hover(r)) tooltip = o;
+                x += 25;
+            }
+            return x;
         }
 
         /// Kill momentum (Player.Haste): the bonus beside the status frame, a bar draining over its 2 s, a pop on each kill.
@@ -606,8 +683,9 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
                 if (!Ui.Skin(well, "ui_slot", tint)) Ui.Frame(well, Wine, Gold, 1);
                 Icon(new Rect(r.center.x - 32, face.center.y - 32, 64, 64), o);
             }
+            TagChip(new Rect(r.x + 8, r.y + 156, r.width - 16, 22), o, 13, Center);
             Plaque(new Rect(r.x + 8, r.y + 182, r.width - 16, 30), o.name, 16, o.grade > 0 && affordable ? Items.GradeCol(o.grade) : ink);
-            Label(new Rect(r.x + 12, r.y + 214, r.width - 24, 46), o.desc, 13, ink);
+            Label(new Rect(r.x + 12, r.y + 214, r.width - 24, 46), Untagged(o), 13, ink);
             if (o.curse != null)
             {   // the price in red, what it pays in gold
                 Label(new Rect(r.x + 8, r.y + 252, r.width - 16, 20), o.curse, 12, Red);
@@ -667,9 +745,13 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             // right: owned items, slot size shrinks until every section fits
             float rx = lx + lw + 26, rw = panel.xMax - 24 - rx, infoH = 112, gridTop = top, gridH = panel.yMax - 30 - infoH - 14 - gridTop;
             Ui.Box(new Rect(rx - 13, top, 1, panel.yMax - 30 - top), Gold.A(.35f));
+            var tags = Array.FindAll(Items.TAGS, t => Items.SetN(t) > 0); // the sets this build has begun take a strip above the details
+            int setCols = tags.Length > 4 ? 2 : 1, setRows = (tags.Length + setCols - 1) / setCols;
+            float setH = tags.Length == 0 ? 0 : 30 + setRows * 17;
+            gridH -= setH;
             var sections = new (string title, string kind, List<string> ids)[] { ("타로", "tarot", Items.tarots), ("지옥 아이템", "hell", Items.hells), ("네거티브", "curse", Items.curses) };
             float size = 36;
-            for (; size > 22; size -= 2) if (GridHeight(size) <= gridH) break;
+            for (; size > 18; size -= 2) if (GridHeight(size) <= gridH) break;
             float gy = gridTop;
             foreach (var sec in sections)
             {
@@ -691,6 +773,23 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
                 gy += (k + cols - 1) / cols * (size + 4) + 8;
             }
 
+            // right, over the details: per set a dot, the count, pips for 3 and 5, the bonus it holds (or the 3 it reaches for); hover for both
+            if (tags.Length > 0)
+            {
+                float sy = panel.yMax - 38 - infoH - setH, cw = (rw - 10 * (setCols - 1)) / setCols;
+                Heading(new Rect(rx, sy, rw, 20), "세트");
+                for (int i = 0; i < tags.Length; i++)
+                {
+                    string t = tags[i]; int n = Items.SetN(t); var b = Items.SETS[t]; Color c = TagCol(t);
+                    Rect row = new Rect(rx + i % setCols * (cw + 10), sy + 24 + i / setCols * 17, cw, 16);
+                    Orb(new Rect(row.x, row.y + 1, 14, 14), c, "");
+                    Label(new Rect(row.x + 18, row.y, 56, 16), $"{t} {n}", 12, c, Left);
+                    Pip(row.x + 74, row.y, "3", n >= 3, c); Pip(row.x + 88, row.y, "5", n >= 5, c);
+                    Label(new Rect(row.x + 106, row.y, cw - 106, 16), Short(n >= 5 ? b.five : b.three, (int)((cw - 106) / 11)), 11, n >= 3 ? White : White.A(.45f), Left);
+                    if (Ui.Hover(row)) hover = new Option { kind = "set", id = t, name = $"{t} 세트 · {n}종", desc = $"3종 · {b.three}\n5종 · {b.five}" };
+                }
+            }
+
             // right bottom: the details of the hovered item (or the last one clicked, or the relic)
             Rect info = new Rect(rx, panel.yMax - 30 - infoH, rw, infoH);
             Panel(info, Gold);
@@ -698,9 +797,10 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             Rect big = new Rect(info.x + 12, info.y + 12, 52, 52);
             Slot(big, show, 1, false);
             Label(new Rect(info.x + 76, info.y + 10, rw - 90, 22), show.name, 17, show.grade > 0 ? Items.GradeCol(show.grade) : Gold, Left);
-            string kindName = show.kind switch { "relic" => "성물", "active" => "액티브", "tarot" => show.reversed ? "역방향 타로" : "타로", "hell" => "지옥 아이템", "curse" => "네거티브", _ => "" };
+            string kindName = show.kind switch { "set" => "세트 효과", "relic" => "성물", "active" => "액티브", "tarot" => show.reversed ? "역방향 타로" : "타로", "hell" => "지옥 아이템", "curse" => "네거티브", _ => "" };
             Label(new Rect(info.x + 76, info.y + 32, rw - 90, 18), show.grade > 0 ? Items.Graded(show.grade, kindName) : kindName, 12, White.A(.6f), Left);
-            Label(new Rect(info.x + 76, info.y + 52, rw - 92, infoH - 58), show.desc, 13, White, TextAnchor.UpperLeft);
+            TagChip(new Rect(info.x + 76, info.y + 32, rw - 90, 18), show, 12, TextAnchor.MiddleRight);
+            Label(new Rect(info.x + 76, info.y + 52, rw - 92, infoH - 58), Untagged(show), 13, White, TextAnchor.UpperLeft);
             Label(new Rect(panel.x, panel.yMax - 26, panel.width - 24, 20), "Tab / Esc  닫기", 12, White.A(.6f), TextAnchor.MiddleRight);
 
             void Equip(Option o, string sub, int up, float s, bool active = false)
@@ -723,6 +823,12 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
                 y += 21;
             }
             int Cols(float s) => Mathf.Max(1, (int)((rw + 4) / (s + 4)));
+            void Pip(float x, float y, string s, bool on, Color c)
+            {
+                Rect p = new Rect(x, y + 2, 12, 12);
+                if (on) Ui.Box(p, c); else Ui.Outline(p, White.A(.35f));
+                Label(p, s, 9, on ? Color.black : White.A(.5f));
+            }
             float GridHeight(float s)
             {
                 float h = 0;
@@ -757,7 +863,7 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             Label(Ui.Mid(383, w, 47), "아무 키나 눌러 시작", 23, White.A(blink));
             Panel(Ui.Mid(463, Mathf.Min(730, Ui.W - 16), 55), Gold);
             Label(Ui.Mid(464, Mathf.Min(712, Ui.W - 28), 53),
-                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · E 상호작용 · Tab 인벤토리", 15, White);
+                "A/D 이동 · Space 점프 · Shift 대시 · 마우스 조준/공격 · E 상호작용 · Tab 인벤토리\n공중에서 아래+F(휠 클릭) 내려찍기 · 대시 중 점프로 대시 점프 · 적 탄을 대시로 뚫으면 완벽 회피", 13, White);
             if (Ui.Click(Ui.Hover(Ui.Full), true)) NewRun();
         }
 
