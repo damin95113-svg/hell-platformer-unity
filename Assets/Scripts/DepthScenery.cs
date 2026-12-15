@@ -84,9 +84,46 @@ namespace Hell
             float width = halfWidth * 2f;
             float height = G.VH;
             Vector2 framing = theme == 1 ? new Vector2(11, -10) : Vector2.down * 4;
-            Draw.Bitmap(Plates[palette], camera - Shift(FarTravel) + framing,
-                new Vector2(width + 2 * (FarTravel + 23), height + 66), -100, Color.white);
+            Vector2 center = camera - Shift(FarTravel) + framing, size = new(width + 2 * (FarTravel + 23), height + 66);
+            Draw.Bitmap(Plates[palette], center, size, -100, Color.white);
+            Life(theme, center, size);
             return true;
+        }
+
+        // Light that lives in the plate (layer -99: over the art, under Look's haze and the tiles). Points are plate px from its top-left (512x288).
+        static void Life(int theme, Vector2 center, Vector2 size)
+        {
+            float t = G.time, k = size.x / 512;
+            Vector2 At(float x, float y) => center + new Vector2((x / 512 - .5f) * size.x, (.5f - y / 288) * size.y);
+            float Flick(float seed) => .75f + .15f * Mathf.Sin(t * 11 + seed * 3.1f) + .1f * Mathf.Sin(t * 23 + seed);
+            switch (theme)
+            {
+                case 1: // the eclipse's corona breathes, the far horizon smoulders
+                    Draw.Glow(At(137, 59), 44 * k * (1 + .07f * Mathf.Sin(t * .9f)), new Color(1, .34f, .12f, .32f), -99);
+                    Draw.Glow(At(300, 140), 230 * k, new Color(1, .4f, .15f, .1f + .03f * Mathf.Sin(t * .5f)), -99);
+                    break;
+                case 2: // gold through the rose window; the nave's candles and censers flicker
+                    Draw.Glow(At(257, 48), 48 * k, new Color(1, .8f, .45f, .16f + .04f * Mathf.Sin(t * .7f)), -99);
+                    Draw.Glow(At(258, 192), 26 * k, new Color(1, .7f, .3f, .22f * Flick(1)), -99);
+                    Draw.Glow(At(80, 200), 14 * k, new Color(1, .62f, .25f, .3f * Flick(2)), -99);
+                    Draw.Glow(At(432, 200), 14 * k, new Color(1, .62f, .25f, .3f * Flick(3)), -99);
+                    Draw.Glow(At(80, 136), 12 * k, new Color(1, .45f, .18f, .28f * Flick(4)), -99);
+                    Draw.Glow(At(428, 136), 12 * k, new Color(1, .45f, .18f, .28f * Flick(5)), -99);
+                    break;
+                case 3: // embers in the hanging censers; now and then lightning behind the throne's stair (not at home)
+                    Draw.Glow(At(80, 138), 12 * k, new Color(.85f, .6f, 1, .22f * Flick(6)), -99);
+                    Draw.Glow(At(428, 138), 12 * k, new Color(.85f, .6f, 1, .22f * Flick(7)), -99);
+                    if (Hub.on) break;
+                    const float EVERY = 6.5f;
+                    float slot = Mathf.Floor(t / EVERY), s = t - slot * EVERY - 3 * Mathf.Repeat(Mathf.Sin(slot * 12.9898f) * 43758.55f, 1);
+                    float flash = s >= 0 && s < .08f ? 1 : s >= .16f && s < .34f ? .6f * (1 - (s - .16f) / .18f) : 0; // a strike, then a fading echo
+                    if (flash > 0)
+                    {
+                        Draw.Glow(At(256, 70), 190 * k, new Color(.8f, .75f, 1, .32f * flash), -99);
+                        Draw.Light(At(256, 40), 300 * k, new Color(.75f, .72f, 1, .3f * flash)); // the strike lights the scenery for a blink
+                    }
+                    break;
+            }
         }
     }
 }
