@@ -1,6 +1,7 @@
 # sheets_items: name cellW cellH [c]  (c = centre pivot, else bottom-centre)
 # icon_relic order: light feather halo lance censer bell sword cherub water shield harp trumpet
-# icon_hell order: horn ember hoof eye wing fang tail pouch lamp leash chalice die13 twins thorns cloak vamp hourglass archhorn crown maw fallen heart receipt
+# icon_hell order: horn ember hoof eye wing fang tail pouch lamp leash chalice die13 twins thorns cloak vamp hourglass archhorn crown maw fallen heart receipt sulfur soot kindling wire stormjar staticfur bloodbag bandage smoke coupon luckycoin nail blackcandle sleeve trophy musk whistle scab thornneck buckle brand ash wick rod staticcloak conductor batwing afterimage interest bounty mirror orb bonesaw firstblood ward parry furnace stormcrown overload martyr pact paper twinshadow goldarmor thread axe headhunter scales maiden throne trident devourer shadowlord greedking corruptgrail ledger featherguard
+# icon_tag order: fire lightning blood shadow greed fate hunt iron
 # icon_curse order: rust shackle hwing crack myopia leak tax back dizzy shaky dark thirteen grudge prey fly
 rift 96 144
 altar 256 224 x2
@@ -24,6 +25,7 @@ pk_tarot 16 20 c
 pk_relic 16 16 c
 icon_relic 16 16 c
 icon_hell 16 16 c
+icon_tag 16 16 c
 icon_curse 16 16 c
 ui_soul 12 12 c
 ui_blood 10 10 c

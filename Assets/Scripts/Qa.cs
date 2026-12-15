@@ -600,6 +600,8 @@ namespace Hell
             G.enemies.Clear(); Items.Reset(); Rooms.DebugEnter(RoomType.Fight); yield return Wait(.5f);
             for (int i = 0; i < 300; i++) { var e = Enemies.Spawn("imp", G.room.spawn); e.Hurt(1e9f, Vector2.zero); }
             CheckMelee(Props.Count("hell") == 0 && Props.Count("tarot") == 0 && Props.Count("relic") == 0, "300 minions drop no items"); G.enemies.Clear();
+            Items.Reset(); Rooms.DebugEnter(RoomType.Chest); yield return Wait(.3f);
+            CheckMelee(Props.Count("chest") == 2, $"the treasure room offers {Props.Count("chest")} chests, one to open");
 
             Items.Reset(); G.floor = 2; Rooms.DebugEnter(RoomType.Boss); yield return Wait(.6f); KillAll(); yield return Wait(1.4f);
             CheckMelee(Props.Count("hell") == 5 && Props.Count("relic") == 0, $"the boss leaves {Props.Count("hell")} items");
@@ -608,6 +610,8 @@ namespace Hell
 
             Items.Reset(); float dmg = Items.S.dmg, rate = Items.S.atkSpd; int hp = G.P.maxHp;
             Items.Give("curse", "crack"); CheckMelee(G.P.maxHp == Mathf.Max(2, hp - 4) && Items.S.dmg > dmg * 1.5f, $"glass heart: souls {hp}->{G.P.maxHp}, attack {dmg:F2}->{Items.S.dmg:F2}");
+            Items.Reset(); int mh = G.P.maxHp; foreach (var id in new[] { "lamp", "bloodbag", "bandage" }) Items.Give("hell", id);
+            CheckMelee(Items.Set("피", 3) && G.P.maxHp == mh + 2, $"three blood items open the blood set: souls {mh}->{G.P.maxHp}");
             Items.Reset(); Items.Give("curse", "rust"); CheckMelee(Items.S.atkSpd < rate * .8f && Items.S.dmg > dmg * 1.6f, $"rust: rate {rate:F2}->{Items.S.atkSpd:F2}, attack {Items.S.dmg:F2}");
             Items.Reset(); int price = Items.RiftCost; Items.Give("curse", "tax"); CheckMelee(Items.RiftCost > price && Items.S.bloodMul >= 2, $"tax: upgrade {price}->{Items.RiftCost}, gold x{Items.S.bloodMul}");
             Items.Reset(); god = false; G.P.inv = 0; G.P.hp = 6; Player.Hurt(1, G.PC); CheckMelee(G.P.hp == 5, "a hit costs half a soul");
@@ -642,7 +646,7 @@ namespace Hell
                 return false;
             }
             var relics = Items.Codex("relic"); var hells = Items.Codex("hell");
-            CheckMelee(relics.FindAll(Town.Has).Count == 6 && hells.FindAll(Town.Has).Count == 15 && relics.Count == 14 && hells.Count == 23, $"at first {relics.FindAll(Town.Has).Count} of {relics.Count} relics and {hells.FindAll(Town.Has).Count} of {hells.Count} items are open");
+            CheckMelee(relics.FindAll(Town.Has).Count == 6 && hells.FindAll(Town.Has).Count == 50 && relics.Count == 14 && hells.Count == 80, $"at first {relics.FindAll(Town.Has).Count} of {relics.Count} relics and {hells.FindAll(Town.Has).Count} of {hells.Count} items are open");
             bool leak = false; foreach (string id in relics) if (!Town.Has(id)) leak |= Pool(true, id); foreach (string id in hells) if (!Town.Has(id)) leak |= Pool(false, id);
             CheckMelee(!leak, "nothing locked turns up"); CheckMelee(!Town.Unlock("lance"), "no unlock without crowns");
             Hub.M.crowns = 200;

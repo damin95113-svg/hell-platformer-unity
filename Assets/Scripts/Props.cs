@@ -17,7 +17,8 @@ namespace Hell
             public float age, fill, opened = -1;
             public Option info;
             public List<Option> stock;
-            public List<(string kind, int amount)> loot;
+            public List<(string kind, int amount, string id)> loot;
+            public string box; public int grade; // chest kind ("gold" | "item" | "tarot" | "rtarot" | "relic") and an item chest's grade 1-4
         }
 
         static readonly List<Prop> props = new();
@@ -68,7 +69,7 @@ namespace Hell
         {
             switch (G.room.type)
             {
-                case RoomType.Chest: Spawn("chest", Slot, "vault"); break;
+                case RoomType.Chest: Vault(); break;
                 case RoomType.Start: if (!Hub.on) Spawn("forge", Slot); break; // the floor's rest room
                 case RoomType.Shop: Spawn("shop", Slot); Spawn("forge", G.room.slots[^1]); break;
                 case RoomType.Altar: Spawn("altar", Slot); break;
@@ -83,7 +84,10 @@ namespace Hell
         {
             if (G.room?.type != RoomType.Fight || rewarded) return;
             rewarded = true;
-            Spawn("chest", Slot, "clear");
+            // the fight's chest: mostly gold, often an item of a rolled grade, rarely a tarot pack (the first fight of a run always one)
+            float r = G.Rand; string box = firstFight ? "tarot" : r < .05f ? "tarot" : r < .08f ? "rtarot" : r < .10f ? "relic" : r < .32f ? "item" : "gold";
+            firstFight = false;
+            Chest(Slot, box, "clear", box == "item" ? Items.RollGrade(0) : 0);
             if (G.room.meleeEncounter == 1) Items.OpenMeleePick();
             Fx.Burst(Slot + Vector2.up * 6, red, 10);
         }
@@ -100,27 +104,7 @@ namespace Hell
                     q.info = Items.Info("hell", q.id);
                     break;
                 case "relic": if (id != null) q.info = Items.Info(kind, id); break;
-                case "chest":
-                    q.loot = new();
-                    if (id == "vault" || (id == null && G.room?.type == RoomType.Chest))
-                    {
-                        q.id = "vault";
-                        q.loot.Add(("tarot", 1));
-                        q.loot.Add(("hell", 1));
-                        int blood = G.rng.Next(15, 26);
-                        for (int i = 0; i < 5; i++) q.loot.Add(("blood", Share(blood, 5, i)));
-                    }
-                    else
-                    {
-                        float roll = G.Rand, soul = .06f * Items.S.soulDropMul;
-                        if (roll < .08f) q.loot.Add(("tarot", 1));
-                        else if (roll < .53f) AddCoins(q, G.rng.Next(2, 4));
-                        else if (roll < .53f + soul) q.loot.Add(("soul", 1));
-                        else if (roll < .65f + soul) q.loot.Add(("hell", 1));
-                        if (id == "clear" && firstFight) { q.loot.Add(("tarot", 1)); firstFight = false; }
-                        if (q.loot.Count == 0) AddCoins(q, G.rng.Next(3, 7));
-                    }
-                    break;
+                case "chest": q.loot = new(); q.box = "gold"; break;
                 case "shop":
                     q.stock = Items.ShopStock();
                     q.speech = G.floor switch {
@@ -138,6 +122,42 @@ namespace Hell
             }
             props.Add(q);
         }
+
+        /// A chest of a kind with its loot rolled now, so its look tells what is inside. id: "clear" (a fight's, opens after a beat) or "vault" (a treasure room's, one of two).
+        static Prop Chest(Vector2 feet, string box, string id, int grade = 0)
+        {
+            Spawn("chest", feet, id); var q = props[^1]; q.box = box; q.grade = grade;
+            int luck = 1 + Items.Count("luckycoin"); // the lucky coin doubles a chest's gold, per copy
+            switch (box)
+            {
+                case "item": { string hid = Items.HellAt(grade, min: grade); q.grade = Items.Info("hell", hid).grade; q.loot.Add(("hell", 1, hid)); AddCoins(q, G.rng.Next(1, 3) * luck); break; } // the label shows the grade really inside
+                case "tarot": q.loot.Add(("tarot", 1, null)); break;
+                case "rtarot": q.loot.Add(("tarot", 1, "cursed")); AddCoins(q, 3 * luck); break; // three reversed cards, one must be taken
+                case "relic": q.loot.Add(("relic", 1, null)); break;
+                default: AddCoins(q, G.rng.Next(3, 7) * luck); if (G.Rand < .1f * Items.S.soulDropMul) q.loot.Add(("soul", 1, null)); break;
+            }
+            return q;
+        }
+        /// The treasure room: two chests and only one may be opened, an item of 희귀 or better against a tarot pack (30% a reversed one).
+        static void Vault()
+        {
+            var a = G.room.slots[0]; var b = G.room.slots.Count > 1 && Mathf.Abs(G.room.slots[^1].x - a.x) > 100 ? G.room.slots[^1] : a + Vector2.right * 110;
+            bool left = G.Chance(.5f);
+            var item = Chest(left ? a : b, "item", "vault", Mathf.Max(2, Items.RollGrade(1)));
+            var card = Chest(left ? b : a, G.Chance(.3f) ? "rtarot" : "tarot", "vault");
+            int gold = G.rng.Next(15, 26); // the old vault gold rides in whichever chest is opened
+            foreach (var q in new[] { item, card }) for (int i = 0; i < 3; i++) q.loot.Add(("blood", Share(gold, 3, i), null));
+            Hud.Toast("상자 하나만 열 수 있다");
+        }
+        static readonly Color VIOLET = new(.8f, .6f, 1), CURSED = new(.95f, .3f, .38f);
+        /// Tint and light of a chest by its kind (item chests by grade).
+        static Color BoxCol(Prop q) => q.box switch { "item" => Items.GradeCol(q.grade), "tarot" => VIOLET, "rtarot" => CURSED, "relic" => ice, _ => gold };
+        /// The big dais reliquary: treasure-room chests and item chests of 영웅 or better.
+        static bool BigBox(Prop q) => q.id == "vault" || (q.box == "item" && q.grade >= 3);
+        static string BoxName(Prop q) => q.box switch
+        {
+            "item" => Items.Graded(q.grade, "아이템 상자"), "tarot" => "타로 상자", "rtarot" => "역방향 타로 상자 · 저주", "relic" => "성물 상자", _ => "골드 상자",
+        };
 
         /// A boss's reward: five items side by side between the arena walls, one to keep.
         public static void SpawnChoice(Vector2 feet, float left, float right)
@@ -159,7 +179,7 @@ namespace Hell
 
         static void AddCoins(Prop chest, int count)
         {
-            for (int i = 0; i < count; i++) chest.loot.Add(("blood", 1));
+            for (int i = 0; i < count; i++) chest.loot.Add(("blood", 1, null));
         }
 
         public static void DropBlood(Vector2 p, int amount)
@@ -206,7 +226,7 @@ namespace Hell
                     for (int j = 0; j < q.loot.Count; j++)
                     {
                         var reward = q.loot[j];
-                        Spawn(reward.kind, p, arg: reward.amount);
+                        Spawn(reward.kind, p, reward.id, reward.amount);
                         props[props.Count - 1].body.v.x = V.Mid(j, q.loot.Count) * 24;
                     }
                     q.loot = null;
@@ -223,7 +243,10 @@ namespace Hell
                 Inp.interact = false;
                 switch (target.kind)
                 {
-                    case "chest": target.opened = target.age; Cam.Shake(1); break;
+                    case "chest":
+                        target.opened = target.age; Cam.Shake(1);
+                        if (target.id == "vault") foreach (var o in props) if (o != target && o.kind == "chest" && o.id == "vault" && o.opened < 0) { o.used = true; Fx.Burst(o.body.p + Vector2.up * 30, Color.gray, 10, 60); }
+                        break;
                     case "shop": Items.OpenShop(target.stock); break;
                     case "dice": OpenDice(target); break;
                     case "forge": Items.OpenForge(); break;
@@ -342,7 +365,8 @@ namespace Hell
                         "hell" => q.info.frame, "soul" => q.amount == 1 ? 1 : 0,
                         "tarot" => q.id == "cursed" ? 1 : 0, _ => Art.Anim(sheet, 5, q.age) };
                     if (q.choice) Art.Disc(p, 12, Items.GradeCol(q.info.grade).A(.35f), 11);
-                    Art.Sprite(sheet, frame, p, layer: 12);
+                    if (q.kind == "hell" && q.info.sheet == null) Art.Disc(p, 6, Items.GradeCol(q.info.grade), 12); // shortcut: a new item without its icon yet shows a grade-coloured orb, until icon_hell has 80 frames
+                    else Art.Sprite(sheet, frame, p, layer: 12);
                     // every pickup is its own small lamp: gold, soul blue, the grade of an item, heaven light for a relic
                     Color lamp = q.kind switch { "blood" => gold, "soul" => ice, "hell" => Items.GradeCol(q.info.grade), "tarot" => new Color(.8f, .6f, 1), _ => ice };
                     float glow = q.kind == "blood" ? 26 : q.kind == "relic" ? 60 : 42;
@@ -360,10 +384,12 @@ namespace Hell
                     {
                         case "chest":
                             int lid = q.opened < 0 ? 0 : q.age - q.opened < .3f ? 1 : 2;
-                            Art.Sprite(q.id == "vault" ? "chest" : "coffer", lid, p, layer: 10); // vault = the dais reliquary
+                            // shortcut: one sprite per size, tinted by kind; swap for per-kind chest art when it exists
+                            var bc = BoxCol(q); bool big = BigBox(q);
+                            Art.Sprite(big ? "chest" : "coffer", lid, p, false, 10, q.used ? new Color(.35f, .33f, .38f) : Color.Lerp(Color.white, bc, q.box == "gold" ? 0 : .45f)); // the dais reliquary or the coffer
                             float open = q.opened < 0 ? 0 : Mathf.Clamp01(1.4f - (q.age - q.opened)); // the light inside spills out and settles
-                            Art.Light(p + Vector2.up * (q.id == "vault" ? 44 : 14), 60 + 90 * open, gold.A(q.opened < 0 ? .35f : .55f + .45f * open));
-                            if (open > 0) Art.Glow(p + Vector2.up * (q.id == "vault" ? 46 : 14), 34 * open, gold.A(.5f * open), 11);
+                            if (!q.used) Art.Light(p + Vector2.up * (big ? 44 : 14), 60 + 90 * open + (q.box == "gold" ? 0 : 20), bc.A(q.opened < 0 ? .45f : .55f + .45f * open));
+                            if (open > 0) Art.Glow(p + Vector2.up * (big ? 46 : 14), 34 * open, bc.A(.5f * open), 11);
                             break;
                         case "altar":
                             Art.Sprite("altar", q.paid ? 1 : 0, p, layer: 10);
@@ -406,16 +432,16 @@ namespace Hell
                 }
                 if (G.modal != null || G.P.dead || !Available(q) || !Near(q)) continue;
                 string verb = q.kind switch {
-                    "chest" => "상자 열기", "tarot" => "타로 카드팩 열기", "relic" => (q.info?.name ?? "성물") + " 줍기", "hell" => q.choice ? "하나만 고르기" : "줍기",
+                    "chest" => BoxName(q) + " 열기", "tarot" => "타로 카드팩 열기", "relic" => (q.info?.name ?? "성물") + " 줍기", "hell" => q.choice ? "하나만 고르기" : "줍기",
                     "shop" => "천계 브로커와 거래", "forge" => Items.ForgeHint, "throne" => "반역의 왕좌", "town" => Town.Prompt(q.id), "spring" => "영혼의 샘", "event" => Events.Verb(q.id), "dice" => "오로바스와 주사위 굴리기",
                     "altar" => q.paid ? "꾹 누르기" : $"피의 제단 · 꾹 (골드 {Cost(false)})",
                     "rift" => Items.relicUp >= Items.UP_MAX ? "천계 균열 · 완전체" : q.paid ? "꾹 누르기" :
                         $"성물 강화 · 꾹 (골드 {Cost(true)})",
                     _ => null };
                 if (verb == null) continue;
-                float height = q.kind == "chest" && q.id == "vault" ? 78 : q.id == "collector" ? 118 : Defs[q.kind].label; // the vault chest sits on a dais
+                float height = q.kind == "chest" && BigBox(q) ? 78 : q.id == "collector" ? 118 : Defs[q.kind].label; // the big chest sits on a dais
                 var label = p + Vector2.up * height;
-                Art.Text(label, "[E] " + verb, gold);
+                Art.Text(label, "[E] " + verb, q.kind == "chest" && q.box != "gold" ? Color.Lerp(gold, BoxCol(q), .6f) : gold);
                 if (q.paid)
                 {
                     Art.Rect(new Rect(label.x - 20, label.y - 9, 40, 3), Color.black, 13);
@@ -479,7 +505,7 @@ namespace Hell
             var hand = hands[rank];
             winnings = Mathf.RoundToInt(stake * hand.multiplier);
             result = hand.name + (winnings > 0 ? " ×" + hand.multiplier : " · 꽝");
-            int packs = (stake >= 6 && rank >= 5 ? 1 : 0) + (stake >= 12 && rank >= 6 ? 1 : 0);
+            int packs = stake >= 12 && rank >= 6 ? 1 : 0; // tarot is scarce: only the top hand at a high stake pays a pack
             for (int i = 0; i < packs; i++) Spawn("tarot", table.body.p);
             if (packs > 0) result += " + 타로 카드팩 " + packs + "개 (방에 놓였다)";
             phase = winnings > 0 ? Phase.Won : Phase.Bet;
@@ -495,7 +521,7 @@ namespace Hell
             }
             else
             {
-                bool hell = G.Chance(.5f);
+                bool hell = G.Chance(.75f);
                 Spawn(hell ? "hell" : "tarot", table.body.p);
                 result = (hell ? "지옥 아이템" : "타로 카드팩") + " (방에 놓였다)";
             }

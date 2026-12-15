@@ -238,6 +238,7 @@ namespace Hell
         static void OnKill(Enemy e)
         {
             if (e != cur) return;
+            if (e.data is B bd) Town.BossBeaten(bd.d.id);
             if (e.data is B { d: { id: FURFUR } } s) { cur = null; FurDie(e, s); return; } // the fight ends with its death scene
             cur = null; var b = (B)e.data; Quiet();
             fall = new Fall { sheet = "boss_" + b.d.id + "_atk", p = e.b.p, h = e.b.h, left = e.face < 0 };

@@ -65,7 +65,7 @@ namespace Hell
                 case "hellfire": Weapons.Blast(c, 80, 3, FIRE); Cam.Shake(3); Weapons.Ring(c, 100, FIRE, .45f); Fx.Burst(c, FIRE, 24, 180, .5f, 3, 200); return true;
                 case "warp":
                     {
-                        int n = Shots.Erase(null, CYAN);
+                        int n = Shots.Erase(null, CYAN); Weapons.Erased(n, G.PC);
                         Shots.Clear(true); // off the screen at once; safe: Items.Tick runs after Shots.Tick, nothing is iterating the list
                         Weapons.Ring(c, 140, CYAN, .5f); Weapons.Ring(c, 90, Color.white, .35f); Fx.Burst(c, CYAN, 12, 120, .4f, 2, 0);
                         Hud.Toast("시간이 멈췄다 · 탄 " + n + "개 소멸"); return true;

@@ -32,12 +32,26 @@ namespace Hell
         // feel only (no gameplay): muzzle star, cherub eye flash, maul wind-up length, trumpet full-charge ping, relic swap pop
         static readonly Color DUST = new(.78f, .62f, .52f);
         static float muzzleT, muzzleA, eyeFlash, maulT0 = 1, swapT = 9; static bool chargePing; static string lastRid; static int swapIcon = -1, lightN, bellRes;
+        // hell item state: furnace burn stacks, afterimage targets this dash, bosses already enraged (headhunter), shots slowed by the scales
+        static readonly Dictionary<Enemy, int> burnN = new();
+        static readonly Dictionary<Enemy, float> burnBase = new(); // dps before the burn factor and stacks, so spreading never compounds
+        static readonly HashSet<Enemy> dashHit = new(), hunted = new();
+        static readonly HashSet<Shot> slowed = new();
+        static float paperT, huntT, slowT, thornT, smokeT, guardT = 4; static Vector2 smokeP;
+        static bool firstHit, roomHurt, wardUsed, goldUsed, guard; static int rodN;
 
         public static bool UsesDeliberateTiming => Rid is "daggers" or "maul";
         public static float RelicLunge => lungeTime > 0 ? lungeSpeed : 0;
 
         /// A dash ends the dagger combo. A maul wind-up keeps charging through it and lands once the dash is over.
-        public static void OnDashStart() { daggerStep = 0; daggerTimeout = lungeTime = 0; }
+        public static void OnDashStart()
+        {
+            daggerStep = 0; daggerTimeout = lungeTime = 0; dashHit.Clear();
+            var c = G.P.b.C;
+            if (Items.HasHell("smoke")) { smokeP = c; smokeT = .6f; zones.Add(new Zone { p = c, r = 24, t = .6f, t0 = .6f, col = new Color(.55f, .5f, .58f) }); }
+            if (Items.HasHell("paper") && Shots.all.Exists(s => !s.friendly && !s.dead && (V.Closest(s.p, s.p + s.v * .2f, c) - c).magnitude < 12 + s.r))
+            { paperT = 2; Fx.Num(c + Vector2.up * 18, "종이 한 장!", GOLD); }
+        }
 
         static void CancelRelicWindup()
         {
@@ -63,11 +77,26 @@ namespace Hell
         static float Rad(Enemy e) => Mathf.Max(e.b.w, e.b.h) / 2;
         static Enemy Other(Enemy e, float r) => Shots.Nearest(e.C, r, x => x != e);
         static void Bolt(Vector2 p) => zaps.Add(new Zap { a = p + new Vector2(G.Range(-12, 12), 110), b = p, t = .2f }); // a lightning line from above
-        static void Burn(Enemy e, float dps) { e.burn = 3; burnDps[e] = dps; }
+        /// Sets an enemy on fire: dps before the burn factor, t = seconds (0 = the build's burn length). furnace: up to 3 stacks, each adding the same dps.
+        static void Burn(Enemy e, float dps, float t = 0)
+        {
+            bool lit = e.burn > 0;
+            int n = Items.HasHell("furnace") ? Mathf.Min(3, (lit && burnN.TryGetValue(e, out int k) ? k : 0) + 1) : 1;
+            if (lit && burnBase.TryGetValue(e, out float old)) dps = Mathf.Max(dps, old); // a weaker burn never replaces a stronger one
+            burnN[e] = n; burnBase[e] = dps; e.burn = Mathf.Max(e.burn, t > 0 ? t + S.burnTime - 3 : S.burnTime); burnDps[e] = dps * S.burnMul * n;
+        }
         static void Soul(string msg) { if (G.P.hp >= G.P.maxHp) return; Player.Heal(1); Hud.Toast(msg); }
 
-        public static void Init() { G.OnKill += OnKill; G.OnPlayerHurt += OnHurt; G.OnDashEnd += OnDashEnd; G.OnRoomEnter += () => { ClearFx(); roomT = 0; }; G.OnKill += KillFx; G.OnHit += HitFx; }
-        public static void Reset() { ClearFx(); cd = charge = trumpetCd = stillT = roomT = stunNext = burnT = 0; dashAt = -9; atkNow = 1; omenN = towerN = swingN = blockN = lanceStack = killN = 0; }
+        public static void Init()
+        {
+            G.OnKill += OnKill; G.OnPlayerHurt += OnHurt; G.OnDashEnd += OnDashEnd; G.OnRoomClear += OnRoomClear; G.OnKill += KillFx; G.OnHit += HitFx;
+            G.OnRoomEnter += () => { ClearFx(); roomT = 0; firstHit = roomHurt = wardUsed = goldUsed = false; if (Items.martyrN > 0) { Items.martyrN = 0; Items.Rebuild(); } };
+        }
+        public static void Reset()
+        {
+            ClearFx(); cd = charge = trumpetCd = stillT = roomT = stunNext = burnT = 0; dashAt = -9; atkNow = 1; omenN = towerN = swingN = blockN = lanceStack = killN = rodN = 0;
+            paperT = huntT = slowT = thornT = smokeT = 0; guardT = 4; guard = firstHit = roomHurt = wardUsed = goldUsed = false; hunted.Clear();
+        }
         /// Base attack of the build (no per-attack bonuses), for actives and the swap burst.
         public static float Power => ATK_BASE * S.dmg;
         /// Rolls a crit for a direct hit: on a crit d is multiplied and the gold-number src comes back, else null.
@@ -79,7 +108,7 @@ namespace Hell
             if (bolt) Bolt(p);
         }
         /// Drops every beam, zone and delayed hit (room change, relic swap).
-        public static void ClearFx() { CancelRelicWindup(); wallPushes.Clear(); beams.Clear(); zones.Clear(); slashes.Clear(); zaps.Clear(); pops.Clear(); later.Clear(); burnDps.Clear(); charge = 0; }
+        public static void ClearFx() { CancelRelicWindup(); wallPushes.Clear(); beams.Clear(); zones.Clear(); slashes.Clear(); zaps.Clear(); pops.Clear(); later.Clear(); burnDps.Clear(); burnN.Clear(); burnBase.Clear(); dashHit.Clear(); slowed.Clear(); slowT = smokeT = 0; charge = 0; }
 
         /// Called by Player every tick. origin = hand position, dir = unit aim. held = fire button down, released = it was let go this tick.
         public static void Fire(Vector2 origin, Vector2 dir, bool held, bool released)
@@ -251,6 +280,8 @@ namespace Hell
                 var t = Shots.Nearest(org, Reach * .8f); var p = t != null ? t.C : org + V.Dir(a) * Reach * .5f; // side view: the bolt finds the nearest enemy
                 Pulse(p, 36 * S.size, Atk * 2, CYAN); Bolt(p); Cam.Shake(2);
             }
+            if (Items.HasHell("rod") && ++rodN % 5 == 0) // lightning rod: every 5th attack a bolt on the nearest enemy
+            { var t = Shots.Nearest(org, Reach); if (t != null) { Pulse(t.C, 30, Power * 1.5f * S.zapMul, CYAN); Bolt(t.C); } }
             for (int i = 0, mn = Mathf.CeilToInt(Tc("moon")); i < mn; i++)
                 if (G.Chance(.5f)) { var s = PShot(org, a + G.Range(-.6f, .6f), Sp * .8f, Atk * .4f, "shot_shadow"); s.homing = 680; s.scale = S.size * .7f; s.col = Color.white; }
         }
@@ -278,7 +309,7 @@ namespace Hell
                 float amount = damage;
                 var source = Crit(ref amount);
                 enemy.Hurt(amount, direction, source, heavy ? 0 : 16);
-                OnHitFx(enemy, amount, direction, null, 1);
+                OnHitFx(enemy, amount, direction, null, 1, source != null);
                 if (heavy && enemy.Knockable && !enemy.dead)
                 {
                     wallPushes.RemoveAll(push => push.enemy == enemy);
@@ -322,20 +353,29 @@ namespace Hell
             if (e.dead) return;
             var src = Crit(ref d);
             e.Hurt(d, dir, src, pk >= 1 ? Knock : 0);
-            if (pk > 0) OnHitFx(e, d, dir, null, pk);
+            if (pk > 0) OnHitFx(e, d, dir, null, pk, src != null);
         }
-        static void OnHitFx(Enemy e, float d, Vector2 dir, Shot b, float pk)
+        static void OnHitFx(Enemy e, float d, Vector2 dir, Shot b, float pk, bool crit = false)
         {
             float wt = Tc("wheel"); int wf = wt > 0 ? G.rng.Next(4) : -1, wf2 = wt > 1 && G.Chance(.5f) ? G.rng.Next(4) : -1; // wheel: a random effect per hit
             bool W(int k) => wf == k || wf2 == k;
             if (d <= 0) return;
+            crit |= b != null && b.crit;
             bool mini = b != null && b.tag as string == "mini"; float a = Mathf.Atan2(dir.y, dir.x);
+            // per-target items: one extra hit for the bonus share (Core owns the damage of the hit itself)
+            float more = 0;
+            if (e.burn > 0 && Items.HasHell("brand")) more += .25f;
+            if (e.hp < e.maxHp * .3f && Items.HasHell("bonesaw")) more += .3f;
+            if (e.elite) more += .2f * Items.Count("trophy");
+            if (e.boss && Items.HasHell("headhunter")) more += .25f;
+            if ((e.elite || e.boss) && Items.Set("사냥", 3)) more += .15f;
+            if (pk >= 1 && !firstHit && Items.HasHell("firstblood")) { firstHit = true; more += 2; Fx.Num(e.C + Vector2.up * 20, "첫 피", BURN); }
+            if (more > 0 && !e.dead) e.Hurt(d * more, Vector2.zero);
             float ch = S.chain + (W(1) ? .5f : 0);
-            if (ch > 0 && G.Chance(ch * pk)) // chain lightning to another enemy
-            {
-                var o = Other(e, 100);
-                if (o != null) { zaps.Add(new Zap { a = e.C, b = o.C }); o.Hurt(d * .6f, Vector2.zero); }
-            }
+            if (Items.HasHell("trident") || (crit && Items.HasHell("overload"))) ch = 1;
+            if (ch > 0 && G.Chance(ch * pk)) Chain(e, d * .6f, S.hops); // chain lightning to other enemies
+            if (S.wireProc > 0 && G.Chance(S.wireProc * pk)) Chain(e, Power * .5f, 2);
+            if (crit && Items.Count("staticfur") > 0 && !e.dead) { e.Hurt(Power * .2f * Items.Count("staticfur") * S.zapMul, Vector2.zero); Fx.Burst(e.C, CYAN, 4, 60); }
             if (!mini && pk >= 1 && ((S.split && b != null && Items.RK == "shot") || W(0)))
                 for (int i = -1; i <= 1; i++) Mini(e.C, a + i * .7f + G.Range(-.15f, .15f), d * .4f * Mathf.Max(1, Tc("world")), .55f, .45f, e);
             if (!mini && b != null && Rid == "light" && RM("light_b") && G.Chance(.2f)) // small light bounces to another enemy
@@ -349,11 +389,45 @@ namespace Hell
             { e.Hurt(d * Tc("strength"), Vector2.zero); if (e.dead) return; } // strength: slammed into a wall
             float burn = S.burn + (W(2) ? .2f : 0) + (Items.HasHell("heart") && G.P.hp <= 2 ? .2f : 0);
             if (burn > 0) Burn(e, Power * burn);
+            if (S.burnProc > 0 && G.Chance(S.burnProc * pk)) Burn(e, Power * .2f, 2);
             float stun = Mathf.Max(W(3) ? 1 : 0, stunNext);
             if (Rid == "harp" && RM("harp_b")) stun = Mathf.Max(stun, .3f);
             if (stun > 0) e.Stun(stun);
             float ex = Items.RK != "shot" ? Tc("death") : 0; // death on non-shot relics: execute
             if (ex > 0 && !e.boss && e.hp <= e.maxHp * .15f * Mathf.Min(1.5f, ex)) e.Hurt(e.hp + 1, Vector2.zero);
+            else if (Items.HasHell("axe") && !e.boss && !e.elite && e.hp <= e.maxHp * .1f) { e.Hurt(e.hp + 1, Vector2.zero); Fx.Num(e.C + Vector2.up * 20, "처형", GOLD); }
+        }
+        /// Chain lightning: d x the lightning factor jumps up to `hops` times, never to the same enemy twice (stormcrown stuns each one).
+        static void Chain(Enemy from, float d, int hops)
+        {
+            d *= S.zapMul; var seen = new List<Enemy> { from }; var at = from;
+            for (int i = 0; i < hops; i++)
+            {
+                var o = Shots.Nearest(at.C, 100, x => !seen.Contains(x)); if (o == null) break;
+                zaps.Add(new Zap { a = at.C, b = o.C }); seen.Add(o); o.Hurt(d, Vector2.zero);
+                if (Items.HasHell("stormcrown")) o.Stun(.4f);
+                at = o;
+            }
+        }
+        /// Enemy shots erased by the player (blades, pulses, eyes, smoke, buckle, actives): parry glove fires light back, up to 4 a time.
+        public static void Erased(int n, Vector2 at)
+        {
+            if (n <= 0 || !Items.HasHell("parry")) return;
+            for (int i = 0; i < Mathf.Min(4, n); i++)
+            {
+                var t = Shots.Nearest(at, Reach * 1.5f); float an = t != null ? Mathf.Atan2(t.C.y - at.y, t.C.x - at.x) : Mathf.Atan2(aim.y, aim.x);
+                var s = PShot(at, an + G.Range(-.15f, .15f), Sp, Power * .5f, "shot_light"); s.homing = 400; s.scale = S.size * .7f;
+            }
+        }
+        /// Player.Hurt asks first: a feather shield, the room's ward or the gold armour can take the hit instead (true = taken).
+        public static bool Absorb()
+        {
+            var c = G.P.b.C;
+            if (guard && Items.HasHell("featherguard")) { guard = false; guardT = 4; Blast(c, 70, 3, GOLD); Fx.Num(c + Vector2.up * 18, "깃털 방패", GOLD); }
+            else if (!wardUsed && Items.HasHell("ward")) { wardUsed = true; Fx.Burst(c, GOLD, 12, 90); Fx.Num(c + Vector2.up * 18, "수호 부적", GOLD); }
+            else if (!goldUsed && Items.HasHell("goldarmor") && G.P.blood >= 15) { goldUsed = true; G.P.blood -= 15; Fx.Burst(c, GOLD, 12, 90); Fx.Num(c + Vector2.up * 18, "골드 -15", GOLD); }
+            else return false;
+            Player.Inv(.6f); Cam.Shake(2); return true;
         }
         // hermit on laser / melee: nudge the aim onto the nearest enemy inside the cone
         static float AutoAim(float a, float deg)
@@ -373,25 +447,53 @@ namespace Hell
             killN++;
             float tp = Tc("temperance");
             if (tp > 0 && killN % Mathf.Max(1, Mathf.RoundToInt(15 / tp)) == 0) Soul("영혼 반 칸");
-            if (Items.HasHell("vamp") && G.Chance(.04f)) Soul("영혼 반 칸");
+            if (Items.HasHell("vamp") && G.Chance(.03f)) Soul("영혼 반 칸");
+            if (e.burn > 0 && Items.HasHell("ash")) Pulse(e.C, 36, Power * .6f, BURN);
+            if (e.burn > 0 && Items.Set("불꽃", 5) && burnBase.TryGetValue(e, out var fb)) // the fire set: the flames jump to two neighbours
+                foreach (var o in G.Near(e.C, 80).Where(x => x != e).Take(2)) { Burn(o, fb); zaps.Add(new Zap { a = e.C, b = o.C }); }
+            if (e.elite && Items.HasHell("bounty")) { Props.DropBlood(e.C, 15); Soul("현상금 · 영혼 반 칸"); }
+            if (e.boss && Items.Set("피", 5)) { Player.Heal(G.P.maxHp); Hud.Toast("피 세트 · 영혼이 가득 찼다"); }
+            if (Items.HasHell("shadowlord")) Player.ResetDash();
+            if (Items.HasHell("devourer") && ++Items.devourK % 20 == 0 && Items.devourN < 6)
+            { Items.devourN++; Items.Rebuild(); Player.Heal(1); Hud.Toast("영혼 포식 · 최대 영혼 +반 칸"); }
             if (Rid == "lance" && RM("lance_b")) lanceStack = Mathf.Min(5, lanceStack + 1);
-            if (e.burn > 0 && Tc("sun") > 0 && burnDps.TryGetValue(e, out var bd)) // sun: the burn jumps to a neighbour
-            { var o = Other(e, 66); if (o != null) { Burn(o, Mathf.Max(bd, burnDps.TryGetValue(o, out var ob) ? ob : 0)); zaps.Add(new Zap { a = e.C, b = o.C }); } }
+            if (e.burn > 0 && Tc("sun") > 0 && burnBase.TryGetValue(e, out var bd)) // sun: the burn jumps to a neighbour
+            { var o = Other(e, 66); if (o != null) { Burn(o, bd); zaps.Add(new Zap { a = e.C, b = o.C }); } }
             if (Items.HasCurse("grudge")) // the fallen burst, and half of them leave a shot behind
             {
                 Pulse(e.C, 42, Power, GOLD);
-                if (G.Chance(.5f)) Enemies.Bullet(e.C, (G.P.b.C - e.C).normalized * 85);
+                if (G.Chance(.5f * Items.CurseCost)) Enemies.Bullet(e.C, (G.P.b.C - e.C).normalized * 85);
             }
-            burnDps.Remove(e);
+            burnDps.Remove(e); burnN.Remove(e); burnBase.Remove(e);
         }
         static void OnHurt() // justice, thorns, low-soul items
         {
-            Items.Rebuild();
+            Items.martyrN++; roomHurt = true; Items.ledgerN /= 2; Items.Rebuild();
+            var at = G.P.b.C;
+            if (Items.HasHell("buckle")) Erased(Shots.Erase(s => (s.p - at).magnitude < 60, GOLD), at);
+            if (Items.HasHell("scales")) { slowT = 2; SlowShots(); }
+            if (Items.Set("철벽", 5)) Blast(at, 70, 2, GOLD);
             float j = Tc("justice"); bool th = Items.HasHell("thorns"); if (j <= 0 && !th) return;
             var c = G.P.b.C; zones.Add(new Zone { p = c, r = 78, t = .35f, t0 = .35f, pulse = true, col = GOLD });
             G.Each(e => { if ((e.C - c).magnitude > 78) return; if (j > 0) e.Hurt(Power * 2 * j, e.C - c, null, 80); if (th) e.Hurt(Power * 1.5f, e.C - c, null, 80); });
         }
-        static void OnDashEnd() { dashAt = G.time; if (Tc("chariot") > 0 && G.modal == null && !G.P.dead) Attack(G.P.aim); } // chariot: auto attack at the end of a dash
+        static void OnDashEnd()
+        {
+            dashAt = G.time; if (G.modal != null || G.P.dead) return;
+            if (Tc("chariot") > 0 || Items.HasHell("shadowlord")) Attack(G.P.aim); // chariot / shadowlord: auto attack at the end of a dash
+            var c = G.P.b.C;
+            if (Items.HasHell("wick")) zones.Add(new Zone { p = G.P.b.p, r = 22, t = 1.5f, t0 = 1.5f, d = Power * .1f, col = BURN }); // 40% a second, a tick every .25 s
+            if (Items.HasHell("staticcloak"))
+                foreach (var o in G.Near(c, 120).Take(3)) { zaps.Add(new Zap { a = c, b = o.C }); o.Hurt(Power * .8f * S.zapMul, o.C - c); }
+        }
+        static void OnRoomClear()
+        {
+            if (G.room == null || G.room.type is not (RoomType.Fight or RoomType.Boss)) return;
+            if (G.Chance(.1f * Items.Count("bloodbag"))) Soul("피주머니 · 영혼 반 칸");
+            if (!roomHurt && Items.HasHell("ledger") && Items.ledgerN < 5) { Items.ledgerN++; Items.Rebuild(); Hud.Toast($"학살자의 장부 · 공격력 +{8 * Items.ledgerN}%"); }
+        }
+        /// Scales: every live enemy shot not slowed yet flies at 40%.
+        static void SlowShots() { foreach (var s in Shots.all) if (!s.friendly && !s.dead && slowed.Add(s)) s.v *= .4f; }
 
         // ---------- fire styles ----------
         static int EyeN => 2 + (RM("cherub_a") ? 1 : 0);
@@ -441,7 +543,7 @@ namespace Hell
             if (bellRes == 3) Ring(p, r * 1.3f, GOLD, .35f); // full resonance
             Pulse(p, r, d, Color.Lerp(Items.Col("bell"), GOLD, bellRes / 3f), Tc("world") > 0);
             After(.09f, () => Ring(p, r * 1.15f, Color.white, .25f)); // the bell's echo: a second thin ring just behind the first
-            if (RM("bell_b")) Shots.Erase(s => (s.p - p).magnitude < r);
+            if (RM("bell_b")) Erased(Shots.Erase(s => (s.p - p).magnitude < r), p);
         }
         static void Swing(float a, float d, bool echo)
         {
@@ -456,17 +558,18 @@ namespace Hell
                 cut = true; HitP(e, d, dv); if (sh && !e.dead) e.Push(dv * 160); // the shield shoves
             });
             if (cut) Cam.Kick(dv * 4); // contract: 4 px on a melee hit
-            bool parried = false;
+            bool parried = false; int erased = 0;
             for (int i = 0; i < Shots.all.Count; i++)
             {
                 var b = Shots.all[i]; if (b.friendly || b.dead || !In(b.p, sh ? r * 1.6f : r)) continue;
                 parried = true; Fx.Burst(b.p, col, 4, 50); Fx.Flash(b.p, 28, Color.white.A(.8f), .12f); // a parry should be seen
-                if (!sh) { b.dead = true; continue; } // the sword erases, the shield sends it back at full attack
+                if (!sh) { b.dead = true; erased++; continue; } // the sword erases, the shield sends it back at full attack
                 b.friendly = true; b.v = (b.p - c).normalized * Sp; b.dmg = d / Items.Relic("shield").dm; b.age = 0; b.life = 1.5f; b.col = col; b.pierce = 0; b.knock = 40;
                 b.homing = RM("shield_a") ? 680 : 0; b.seen.Clear(); b.onTick = null; b.onDie = null; b.onHit = (s, e) => OnHitFx(e, s.dmg, s.v, s, 1);
                 if (RM("shield_b") && ++blockN % 5 == 0) Soul("영혼 보호막"); // shortcut: there is no separate soul shield here, so it heals half a soul
             }
             if (parried && !sh && RM("sword_b")) Player.Inv(.5f);
+            Erased(erased, c);
             if (echo) return;
             void Wave(float an, float dm, int bounce) { var s = PShot(c, an, Sp * .9f, dm, "fx_slash"); s.fps = 0; s.scale = S.size * .5f; s.r = 7 * S.size; s.pierce = 2; s.bounce = bounce; s.life = Mathf.Min(Reach, 156) / (Sp * .9f); s.tail = 0; }
             int lv = Items.Num("lovers");
@@ -533,11 +636,18 @@ namespace Hell
                 G.EachIn(z.p, z.r, e => HitP(e, z.d, e.C - z.p, .25f));
             }
             // burn: damage twice a second so the numbers stay readable
-            if ((burnT -= dt) <= 0) { burnT = .5f; G.Each(e => { if (e.burn > 0 && burnDps.TryGetValue(e, out var bd)) { e.Hurt(bd * .5f, Vector2.zero); Fx.Burst(e.C, BURN, 3, 40); } }); }
+            if ((burnT -= dt) <= 0)
+            {
+                burnT = .5f; bool hot = Items.HasHell("throne"); // the burning throne: burn ticks can crit
+                G.Each(e => { if (e.burn > 0 && burnDps.TryGetValue(e, out var bd)) { float x = bd * .5f; var src = hot ? Crit(ref x) : null; e.Hurt(x, Vector2.zero, src); Fx.Burst(e.C, BURN, 3, 40); } });
+            }
+            TickItems(dt);
             // conditional attack speed: the cooldown runs faster
             float bonus = 0;
             stillT = G.P.b.v.sqrMagnitude < 1 ? stillT + dt : 0; if (stillT > .5f) bonus += .3f * Tc("hanged");
             roomT += dt; if (Items.HasHell("hourglass") && roomT < 4) bonus += .5f;
+            if (paperT > 0) bonus += .4f;
+            if (huntT > 0) bonus += .5f;
             if (onZone && RM("censer_b")) bonus += .2f;
             // Keep a readable floor on the new weapons even with temporary attack-speed bonuses.
             float tempo = UsesDeliberateTiming ? Mathf.Clamp(S.atkSpd * Player.Haste * (1 + bonus), .65f, 1.18f) : 1 + bonus;
@@ -546,7 +656,7 @@ namespace Hell
             if (Rid == "cherub") // the eyes fire on their own; cherub_b: they block bullets
             {
                 if (cd <= 0 && !G.P.dashing && !G.P.dead && Shots.Nearest(G.P.b.C, Reach) != null) { Attack(aim); cd = Cd; }
-                if (RM("cherub_b")) for (int j = 0; j < EyeN; j++) { var p = EyePos(j); Shots.Erase(s => (s.p - p).magnitude < s.r + 6); }
+                if (RM("cherub_b")) for (int j = 0; j < EyeN; j++) { var p = EyePos(j); Erased(Shots.Erase(s => (s.p - p).magnitude < s.r + 6), p); }
             }
             TickFx(dt);
         }
@@ -592,6 +702,18 @@ namespace Hell
             }
             if (Actives.buff != null && G.Chance(.25f)) // thirst / frenzy: the body smoulders while the buff runs
                 Fx.Spark(G.P.b.C + new Vector2(G.Range(-6, 6), G.Range(-10, 6)), new Vector2(G.Range(-10, 10), G.Range(30, 60)), Actives.buff == "frenzy" ? new Color(1, .24f, .35f) : new Color(1, .45f, .3f), .4f, 2);
+        }
+        /// Hell items that run on the clock: afterimage, thorn necklace, feather shield, scales, smoke, headhunter, whistle.
+        static void TickItems(float dt)
+        {
+            var me = G.P.b; paperT -= dt; huntT -= dt;
+            if (G.P.dashing && Items.HasHell("afterimage")) G.Each(e => { if (e.R.Overlaps(me.R) && dashHit.Add(e)) HitP(e, Power, e.C - me.C); });
+            if (Items.Count("thornneck") > 0 && (thornT -= dt) <= 0) { thornT = .5f; G.Each(e => { if (e.R.Overlaps(me.R)) e.Hurt(Power * .3f * Items.Count("thornneck"), e.C - me.C); }); }
+            if (!guard && Items.HasHell("featherguard") && (guardT -= dt) <= 0) { guard = true; Fx.Burst(me.C, GOLD, 8, 60); }
+            if (slowT > 0) { slowT -= dt; SlowShots(); } else if (slowed.Count > 0) slowed.Clear();
+            if (smokeT > 0) { smokeT -= dt; Erased(Shots.Erase(s => (s.p - smokeP).magnitude < 24 + s.r, new Color(.7f, .65f, .72f)), smokeP); }
+            if (Items.HasHell("headhunter")) G.Each(e => { if (e.boss && e.hp < e.maxHp * .5f && hunted.Add(e)) huntT = 3; });
+            if (Items.Count("whistle") > 0 && roomT >= .6f && roomT - dt < .6f) { var t = Shots.Nearest(me.C); if (t != null) { t.mark = 5; Fx.Num(t.C + Vector2.up * 16, "표식", GOLD); } }
         }
 
         // ---------- draw ----------
