@@ -397,6 +397,7 @@ namespace Hell
         {
             float g = 1 + 1.5f * s.age / s.life; s.scale = S.size * g; s.r = 4 * S.size * g;
             if (Mathf.FloorToInt(s.age / .3f) != Mathf.FloorToInt((s.age - G.DT) / .3f)) s.seen.Clear();
+            if (G.Chance(.2f)) Fx.Spark(s.p + V.Dir(G.Range(0, TAU)) * s.r * s.scale, new Vector2(G.Range(-15, 15), G.Range(15, 35)), s.col, .35f, 1); // the ring hums: motes shed from its edge
         }
         static void FeatherLand(Shot s) { if (zones.Count < 40) zones.Add(new Zone { p = s.p, r = 10 * S.size, t = .5f, t0 = .5f, d = s.dmg * .4f, col = Items.Col("feather") }); }
         static void LanceWall(Shot s) { if (!G.room.Solid(s.p)) return; var p = s.p - s.v.normalized * 4; float d = s.dmg; later.Add((1f, () => Pulse(p, 42 * S.size, d, Items.Col("lance")))); }
@@ -432,6 +433,7 @@ namespace Hell
         static void BellPulse(Vector2 p, float r, float d)
         {
             Pulse(p, r, d, Items.Col("bell"), Tc("world") > 0);
+            After(.09f, () => Ring(p, r * 1.15f, Color.white, .25f)); // the bell's echo: a second thin ring just behind the first
             if (RM("bell_b")) Shots.Erase(s => (s.p - p).magnitude < r);
         }
         static void Swing(float a, float d, bool echo)
