@@ -25,7 +25,7 @@ namespace Hell
         {
             atlas = LoadAtlas("tarot_atlas_1x");
             cursedAtlas = LoadAtlas("tarot_atlas_cursed_1x");
-            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; healAt = goldAt = dashAt = actAt = momAt = -9; dashWas = 1; actWas = 0; };
+            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; goldEarned = 0; healAt = goldAt = actAt = momAt = -9; actWas = 0; };
             G.OnPlayerHurt += () => hurtAt = Now;
             G.OnKill += _ => momAt = G.time;
             G.OnRoomClear += () => { if (G.room?.type == RoomType.Fight) Banner("정화 완료", "출구가 열렸다"); };
@@ -35,18 +35,21 @@ namespace Hell
         static readonly List<(Option o, float at)> gets = new();
         const float GET_HOLD = 2.6f;
         static float hurtAt = -9, goldShown;
-        // edges seen once a frame in Update (OnGUI runs several times a frame): a heal, a gold gain, dash and active coming back, a boss hit
-        static int hpSeen = -1, goldSeen = -1;
-        static float healAt = -9, goldAt = -9, dashAt = -9, actAt = -9, momAt = -9, bossHitAt = -9, bossHp, dashWas = 1, actWas;
+        // edges seen once a frame in Update (OnGUI runs several times a frame): a heal, a gold gain, the active coming back, a boss hit
+        static int hpSeen = -1, goldSeen = -1, goldEarned;
+        static float healAt = -9, goldAt = -9, actAt = -9, momAt = -9, bossHitAt = -9, bossHp, actWas;
         static void Track()
         {
             if (hpSeen >= 0 && G.P.hp > hpSeen) healAt = Now;
-            if (goldSeen >= 0 && G.P.blood > goldSeen && Now - goldAt > .22f) goldAt = Now; // a stream of pickups still hops
+            if (goldSeen >= 0 && G.P.blood > goldSeen)
+            {
+                goldEarned += G.P.blood - goldSeen; // net per frame: a buy and a gain inside one modal cancel out
+                if (Now - goldAt > .22f) goldAt = Now; // a stream of pickups still hops
+            }
             hpSeen = G.P.hp; goldSeen = G.P.blood;
-            float d = Player.DashCd01, a = Actives.id == null ? 0 : Actives.Cd01; // opposite polarity: dash 1 = ready, active 0 = ready
-            if (d >= 1 && dashWas < 1) dashAt = Now;
+            float a = Actives.id == null ? 0 : Actives.Cd01; // 0 = ready
             if (Actives.id != null && a <= 0 && actWas > 0) actAt = Now;
-            dashWas = d; actWas = a;
+            actWas = a;
         }
         static Color Tone(Option o) => o.kind == "curse" ? Red : o.grade > 0 ? Items.GradeCol(o.grade) : Pal.Cyan;
         public static void Get(Option o)
@@ -147,7 +150,7 @@ namespace Hell
             Array.Clear(lift, 0, lift.Length);
             shop = false;
             infoSel = null;
-            if (G.modal is Modal.Dead or Modal.Win) Hub.Bank(G.modal == Modal.Win);
+            if (G.modal is Modal.Dead or Modal.Win) { killer = G.modal == Modal.Dead && boss != null && !boss.dead ? boss.name : null; Hub.Bank(G.modal == Modal.Win); }
         }
 
         static bool KeyboardDown => Input.anyKeyDown && !Input.GetMouseButtonDown(0)
@@ -267,7 +270,6 @@ namespace Hell
             tooltip = null;
             if (Hub.on) { Rect r = new Rect(Ui.W - 150, 10, 140, 32); Panel(r, Gold); Label(r, "★ " + Hub.M.crowns, 18, Gold); string ready = Town.BlessingText(Hub.M.bless); if (ready != null) Label(new Rect(Ui.W - 330, 44, 320, 24), "축복 · " + ready, 14, Gold, TextAnchor.MiddleRight); }
             else Status();
-            // dash cooldown is shown under the cursor (Reticle.cs), one bar only
             if (boss != null && !boss.dead) BossBar();
             Announcements();
             Gets();
@@ -383,18 +385,6 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             Panel(progress, Gold);
             Label(progress, $"{G.floor}층  {Rooms.roomNo}/{Rooms.roomCount}", 16, White);
             Momentum(width + 26);
-        }
-
-        /// Under the player's feet while the dash recharges; it flashes white and fades when the dash is back.
-        static void DashBar()
-        {
-            float d = Player.DashCd01, back = Now - dashAt;
-            if (Cam.cam == null || G.P.dashing || d >= 1 && back > .3f) return;
-            Vector2 p = Ui.WorldToUi(G.P.b.p);
-            var r = new Rect(Mathf.Round(p.x - 12), Mathf.Round(p.y + 5), 24, 4);
-            float a = d >= 1 ? 1 - back / .3f : 1;
-            Ui.Box(r, new Color(0, 0, 0, .7f * a));
-            Ui.Box(new Rect(r.x + 1, r.y + 1, Mathf.Round(22 * d), 2), d >= 1 ? White.A(a) : Gold.A(.85f));
         }
 
         /// Kill momentum (Player.Haste): the bonus beside the status frame, a bar draining over its 2 s, a pop on each kill.
@@ -553,8 +543,8 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             if (pages > 1)
             {   // arrows beside the row, the page count under it
                 float half = spacing * n / 2 + 26;
-                if (page > 0 && Button(new Rect(Ui.W / 2 - half - 34, 220, 34, 44), "◀")) { page--; return; }
-                if (page < pages - 1 && Button(new Rect(Ui.W / 2 + half, 220, 34, 44), "▶")) { page++; return; }
+                if (page > 0 && Button(new Rect(Ui.W / 2 - half - 34, 220, 34, 44), "◀")) { page--; Array.Clear(lift, 0, lift.Length); return; }
+                if (page < pages - 1 && Button(new Rect(Ui.W / 2 + half, 220, 34, 44), "▶")) { page++; Array.Clear(lift, 0, lift.Length); return; }
                 Label(Ui.Mid(398, 120, 18), $"{page + 1} / {pages}", 13, White.A(.7f));
             }
             float bottom = 418;
@@ -784,37 +774,85 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
             GUI.matrix = pose;
         }
 
+        static string killer; // the boss still standing when the player fell, taken as the run ends
+
+        /// The run's end: the verdict lands, the record slides in row by row, the build pops in icon by icon, the crowns count up.
         static void Ending()
         {
             bool won = G.modal == Modal.Win;
             float age = Now - entered;
             Ui.Box(Ui.Full, Dim.A(Dim.a * Ease.Out(Ease.T(age, .4f))));
-            float w = Mathf.Min(420, Ui.W - 24);
-            if (won) Ui.Halo(new Vector2(Ui.W / 2, 92), 260 + 20 * Mathf.Sin(Now * 2), Gold.A(.25f));
-            var pose = Ui.Pose(new Vector2(Ui.W / 2, 270), 0, Vector2.one * Mathf.Lerp(.75f, 1, Ease.Back(Ease.T(age, .4f))));
-            Panel(Ui.Mid(50, w, 440), Gold, 1, true);
-            var title = Ui.Pose(new Vector2(Ui.W / 2, 92), 0, Vector2.one * (1 + .5f * (1 - Ease.Out(Ease.T(age - .2f, .3f))))); // the verdict lands
-            Label(Ui.Mid(62, w, 60), won ? "지옥의 새 왕" : "영혼이 다했다", 36, (won ? Gold : White).A(Ease.T(age - .2f, .1f)));
+            float w = Mathf.Min(720, Ui.W - 24);
+            Rect panel = Ui.Mid(34, w, 472);
+            if (won) Ui.Halo(new Vector2(Ui.W / 2, 82), 300 + 20 * Mathf.Sin(Now * 2), Gold.A(.25f));
+            var pose = Ui.Pose(panel.center, 0, Vector2.one * Mathf.Lerp(.75f, 1, Ease.Back(Ease.T(age, .4f))));
+            Panel(panel, Gold, 1, true);
+            var title = Ui.Pose(new Vector2(Ui.W / 2, 82), 0, Vector2.one * (1 + .5f * (1 - Ease.Out(Ease.T(age - .2f, .3f))))); // the verdict lands
+            Label(Ui.Mid(52, w, 60), won ? "지옥의 새 왕" : "영혼이 다했다", 36, (won ? Gold : White).A(Ease.T(age - .2f, .1f)));
             GUI.matrix = title;
+            string cause = won ? "왕좌를 빼앗았다" : killer != null ? $"{killer}에게 쓰러졌다" : $"{G.floor}층에서 쓰러졌다";
+            Label(Ui.Mid(108, w, 22), cause, 15, (won ? Gold : Red).A(Ease.T(age - .4f, .2f)));
+            Ui.Box(new Rect(panel.x + 32, 138, Mathf.Round((w - 64) * Ease.Out(Ease.T(age - .4f, .3f))), 1), Gold.A(.5f));
+
+            float colW = (w - 96) / 2, lx = panel.x + 32, rx = lx + colW + 32;
+            // left: the record
+            Heading(new Rect(lx, 148, colW, 20), "기록");
             int seconds = Mathf.FloorToInt(G.time);
-            Label(Ui.Mid(126, w, 56), $"도달 층  {G.floor}층     처치  {Hub.kills}마리\n플레이 시간  {seconds / 60:00}:{seconds % 60:00}", 17, White);
-            // what the run paid, counted up line by line, then the total
-            float step = (Now - entered - .5f) / .35f, x = (Ui.W - w) / 2 + 40, y = 196;
-            for (int i = 0; i < Hub.lines.Count && step > i; i++, y += 28)
+            Row(0, "도달 층", $"{G.floor}층");
+            Row(1, "플레이 시간", $"{seconds / 60:00}:{seconds % 60:00}");
+            Row(2, "처치", $"{Hub.kills}마리");
+            Row(3, "쓰러뜨린 보스", Hub.bosses.ToString());
+            Row(4, "모은 골드", goldEarned.ToString());
+
+            // left bottom: the build, relic and active first
+            Heading(new Rect(lx, 326, colW, 20), "빌드");
+            int cols = Mathf.Max(1, (int)((colW + 4) / 34)), max = cols * 3, n = 0;
+            BuildIcon(Items.Info("relic", Items.relicId), 1);
+            if (Items.benchId != null) BuildIcon(Items.Info("relic", Items.benchId), 1);
+            if (Actives.id != null) BuildIcon(Items.Info("active", Actives.id), 1);
+            BuildKind("tarot", Items.tarots); BuildKind("hell", Items.hells); BuildKind("curse", Items.curses);
+            if (n > max && age > .9f + .04f * max) Label(new Rect(lx, 452, colW, 16), $"외 {n - max}개", 11, White.A(.6f), TextAnchor.MiddleRight);
+
+            // right: what the run paid, counted up line by line, then the total
+            Heading(new Rect(rx, 148, colW, 20), "왕관 조각");
+            float step = (age - 1.1f) / .3f, y = 174;
+            for (int i = 0; i < Hub.lines.Count && step > i; i++, y += 26)
             {
-                Label(new Rect(x, y, w - 80, 26), Hub.lines[i].label, 17, White, Left);
-                Label(new Rect(x, y, w - 80, 26), "★ +" + Mathf.RoundToInt(Hub.lines[i].v * Mathf.Clamp01(step - i)), 17, Gold, TextAnchor.MiddleRight);
+                Label(new Rect(rx + 4, y, colW - 8, 24), Hub.lines[i].label, 15, White, Left);
+                Label(new Rect(rx + 4, y, colW - 8, 24), "★ +" + Mathf.RoundToInt(Hub.lines[i].v * Mathf.Clamp01(step - i)), 15, Gold, TextAnchor.MiddleRight);
             }
             float end = step - Hub.lines.Count;
             if (end > 0)
             {
-                Ui.Box(new Rect(x, 372, w - 80, 1), Gold);
-                Label(Ui.Mid(378, w, 44), "왕관 조각 +" + Mathf.RoundToInt(Hub.earned * Mathf.Clamp01(end)), 28 + Mathf.RoundToInt(8 * Mathf.Clamp01(2 - end)), Gold);
-                Label(Ui.Mid(422, w, 24), "가진 왕관 조각 ★ " + Hub.M.crowns, 14, White);
+                float ty = 178 + 26 * Hub.lines.Count;
+                Ui.Box(new Rect(rx + 4, ty, colW - 8, 1), Gold);
+                Label(new Rect(rx, ty + 4, colW, 40), "★ +" + Mathf.RoundToInt(Hub.earned * Mathf.Clamp01(end)), 26 + Mathf.RoundToInt(8 * Mathf.Clamp01(2 - end)), Gold);
+                Label(new Rect(rx, ty + 44, colW, 20), "가진 왕관 조각 ★ " + Hub.M.crowns, 13, White.A(.8f));
             }
-            if (Now - entered >= .8f)
-                Label(Ui.Mid(452, w, 30), "아무 키나 눌러 왕좌의 방으로", 16, Gold.A(.7f + .3f * Mathf.Cos(Now * 4)));
+            if (age >= .8f)
+                Label(Ui.Mid(472, w, 26), "아무 키나 눌러 왕좌의 방으로", 16, Gold.A(.7f + .3f * Mathf.Cos(Now * 4)));
             GUI.matrix = pose;
+
+            void Row(int i, string name, string value)
+            {
+                float k = Ease.Out(Ease.T(age - .5f - .12f * i, .25f));
+                if (k <= 0) return;
+                float ry = 174 + 28 * i, dx = Mathf.Round(16 * (1 - k)); // slides in from the left
+                Label(new Rect(lx + 4 - dx, ry, colW - 8, 24), name, 15, White.A(.75f * k), Left);
+                Label(new Rect(lx + 4 - dx, ry, colW - 8, 24), value, 16, Gold.A(k), TextAnchor.MiddleRight);
+                Ui.Box(new Rect(lx + 4, ry + 25, colW - 8, 1), White.A(.06f * k));
+            }
+            void BuildKind(string kind, List<string> ids) { Count(ids); foreach (var p in counts) BuildIcon(Items.Info(kind, p.Key), p.Value); }
+            void BuildIcon(Option o, int count)
+            {
+                int i = n++;
+                float k = Ease.T(age - .9f - .04f * i, .2f);
+                if (i >= max || k <= 0) return;
+                Rect r = new Rect(lx + i % cols * 34, 350 + i / cols * 34, 30, 30);
+                var old = Ui.Pose(r.center, 0, Vector2.one * Ease.Back(k)); // each pops in after the one before
+                Slot(r, o, count, false);
+                GUI.matrix = old;
+            }
         }
     }
 }
