@@ -346,7 +346,7 @@ namespace Hell
     public static class Draw
     {
         class Sheet { public Sprite[] fr; public int cw, ch; }
-        static readonly Dictionary<string, Sheet> sheets = new(); static readonly Dictionary<string, (int w, int h, bool centre)> manifest = new();
+        static readonly Dictionary<string, Sheet> sheets = new(); static readonly Dictionary<string, (int w, int h, bool centre, int density)> manifest = new();
         static readonly List<SpriteRenderer> pool = new(); static int used; static Transform root; static Material matN, matW, matD, matB; static Sprite px, disc;
         public struct Txt { public Vector2 p; public string s; public Color c; public int size; public bool bubble; }
         public static readonly List<Txt> texts = new();
@@ -358,12 +358,13 @@ namespace Hell
             var d = new Texture2D(32, 32) { filterMode = FilterMode.Point };
             for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) d.SetPixel(x, y, (x - 15.5f) * (x - 15.5f) + (y - 15.5f) * (y - 15.5f) <= 256 ? Color.white : Color.clear);
             d.Apply(); disc = UnityEngine.Sprite.Create(d, new Rect(0, 0, 32, 32), new Vector2(.5f, .5f), 1);
-            // manifests: "name cellW cellH [c]" per line; c = centre pivot (default pivot is bottom-centre)
+            // manifests: "name cellW cellH [c] [x2]" per line; c = centre pivot (default pivot is bottom-centre),
+            // x2 = the art has 2 texels per world unit (finer environment art), so it draws at half its texel size
             foreach (var ta in Resources.LoadAll<TextAsset>("Art"))
                 foreach (var line in ta.text.Split('\n'))
                 {
                     var a = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (a.Length >= 3 && !a[0].StartsWith("#") && int.TryParse(a[1], out int w) && int.TryParse(a[2], out int h)) manifest[a[0]] = (w, h, a.Length > 3 && a[3] == "c");
+                    if (a.Length >= 3 && !a[0].StartsWith("#") && int.TryParse(a[1], out int w) && int.TryParse(a[2], out int h)) manifest[a[0]] = (w, h, Array.IndexOf(a, "c", 3) > 0, Array.IndexOf(a, "x2", 3) > 0 ? 2 : 1);
                 }
         }
         static Sheet Get(string name)
@@ -373,15 +374,13 @@ namespace Hell
             var tex = Resources.Load<Texture2D>("Art/" + name);
             if (tex == null) { sheets[name] = null; return null; }
             tex.filterMode = FilterMode.Point;
-            var m = manifest.TryGetValue(name, out var mm) ? mm : (tex.height, tex.height, false);
+            var m = manifest.TryGetValue(name, out var mm) ? mm : (tex.height, tex.height, false, 1);
             int n = Mathf.Max(1, tex.width / m.Item1);
             s = new Sheet { fr = new Sprite[n], cw = m.Item1, ch = m.Item2 };
-            for (int i = 0; i < n; i++) s.fr[i] = UnityEngine.Sprite.Create(tex, new Rect(i * m.Item1, 0, m.Item1, Mathf.Min(m.Item2, tex.height)), new Vector2(.5f, m.Item3 ? .5f : 0), 1, 0, SpriteMeshType.FullRect);
+            for (int i = 0; i < n; i++) s.fr[i] = UnityEngine.Sprite.Create(tex, new Rect(i * m.Item1, 0, m.Item1, Mathf.Min(m.Item2, tex.height)), new Vector2(.5f, m.Item3 ? .5f : 0), m.Item4, 0, SpriteMeshType.FullRect);
             sheets[name] = s; return s;
         }
         public static bool Has(string sheet) => Get(sheet) != null;
-        /// Width of one frame in texels (the manifest's cellW), 0 when the sheet is missing.
-        public static int CellW(string sheet) => Get(sheet)?.cw ?? 0;
         public static int Frames(string sheet) => Get(sheet)?.fr.Length ?? 1;
         public static Texture2D Tex(string sheet, int frame, out Rect uv) { var s = Get(sheet); if (s == null) { uv = default; return null; } var sp = s.fr[Mod(frame, s.fr.Length)]; var tx = sp.texture; uv = new Rect(sp.rect.x / tx.width, sp.rect.y / tx.height, sp.rect.width / tx.width, sp.rect.height / tx.height); return tx; }
         /// Looping frame index for a time in seconds.

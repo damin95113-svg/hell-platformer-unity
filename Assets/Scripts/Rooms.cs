@@ -729,7 +729,6 @@ namespace Hell
             if (!DepthScenery.DrawWorld(theme, halfWidth)) Background(theme, halfWidth);
             string sheet = $"tiles_{theme}";
             bool art = Art.Has(sheet);
-            float tileScale = art ? (float)T / Art.CellW(sheet) : 1; // 32 px tile art drawn into the 16-unit grid
             int x0 = Mathf.Max(0, Mathf.FloorToInt((Cam.pos.x - hx) / T));
             int x1 = Mathf.Min(r.W - 1, Mathf.FloorToInt((Cam.pos.x + hx) / T));
             int y0 = Mathf.Max(0, Mathf.FloorToInt((Cam.pos.y - hy) / T));
@@ -741,7 +740,7 @@ namespace Hell
                 if (tile == Room.AIR) continue;
                 Vector2 p = Room.Feet(x, y);
                 int hash = ((x * 73856093) ^ (y * 19349663)) & int.MaxValue;
-                if (art) Art.Sprite(sheet, TileFrame(r, x, y, tile, hash), p, layer: 0, scale: tileScale);
+                if (art) Art.Sprite(sheet, TileFrame(r, x, y, tile, hash), p, layer: 0);
                 else if (tile == Room.SOLID) Art.Rect(new Rect(p.x - 8, p.y, T, T), Wine, 0);
                 else if (tile == Room.PLAT) Art.Rect(new Rect(p.x - 8, p.y + 13, T, 3), Ember, 0);
                 else

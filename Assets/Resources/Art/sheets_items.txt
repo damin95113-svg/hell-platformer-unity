@@ -3,16 +3,16 @@
 # icon_hell order: horn ember hoof eye wing fang tail pouch lamp leash chalice die13 twins thorns cloak vamp hourglass archhorn crown maw fallen heart receipt
 # icon_curse order: rust shackle hwing crack myopia leak tax back dizzy shaky dark thirteen grudge prey fly
 rift 96 144
-altar 128 112
-chest 80 72
-statue 64 112
-door 56 88
-stall 144 104
-chandelier 96 56
-circle 144 16
-dtable 128 28
-coffer 32 24
-brazier 16 32
+altar 256 224 x2
+chest 160 144 x2
+statue 128 224 x2
+door 112 176 x2
+stall 288 208 x2
+chandelier 192 112 x2
+circle 288 32 x2
+dtable 256 56 x2
+coffer 64 48 x2
+brazier 32 64 x2
 barrel 16 20
 sign 16 16
 pk_blood 8 8 c
@@ -34,7 +34,7 @@ shot_ring 12 12 c
 shot_shadow 8 8 c
 shot_card 10 8 c
 shot_enemy 8 8 c
-colossus 160 208
+colossus 320 416 x2
 fx_slash 48 32 c
 fx_hit 16 16 c
 fx_boom 32 32 c
