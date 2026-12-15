@@ -874,15 +874,17 @@ namespace Hell
             e.Hurt(e.maxHp * .4f, Vector2.right); yield return Wait(.05f); Shot("bar"); yield return null;
             e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the skull can be killed"); yield return Wait(.3f);
             CheckMelee(System.Array.IndexOf(Enemies.KINDS, FireSkull.Kind) < 0, "ordinary waves never pick the skull");
-            int seen = 0, stuck = 0;
+            int seen = 0, stuck = 0, extra = 0;
             for (int f = 1; f <= 6; f++) for (int k = 0; k < 6; k++)
             {
                 G.floor = f; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, true, true);
-                var s = G.enemies.Find(q => q.kind == FireSkull.Kind); if (s == null) continue; seen++; s.f[0] = 99;
+                var r = G.enemies.Find(q => q.kind == Rider.Kind); if (r == null) continue; seen++; // elite rooms bring the rider only (438dae1)
+                if (G.enemies.Exists(q => q.kind == FireSkull.Kind)) extra++;
+                G.enemies.Clear(); var s = Enemies.SpawnElite(FireSkull.Kind, FireSkull.Lift(r.b.p), 1); s.f[0] = 99; // the skull at the elite's own spot
                 var body = s.R; for (float px = body.xMin + 1; px < body.xMax; px += 6) for (float py = body.yMin + 2; py < body.yMax; py += 6) if (G.room.Solid(new Vector2(px, py))) { stuck++; px = 1e9f; break; }
                 if (seen == 1) { Stand(s.b.p + new Vector2(-90, -60)); yield return Wait(1f); Shot("room"); yield return null; }
             }
-            CheckMelee(seen > 0, $"elite rooms bring the skull too ({seen}/36)"); CheckMelee(stuck == 0, $"no skull starts inside a wall ({stuck})");
+            CheckMelee(seen > 0 && extra == 0, $"elite rooms bring the rider only, never the skull ({seen}/36 rooms, {extra} skulls)"); CheckMelee(stuck == 0, $"no skull starts inside a wall ({stuck})");
             yield return null; Application.Quit();
         }
 
@@ -958,15 +960,17 @@ namespace Hell
             e.Hurt(e.maxHp * .2f, Vector2.right); yield return Wait(.05f); Shot("bar2"); yield return null;
             e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the troll can be killed"); yield return Wait(.3f);
             CheckMelee(System.Array.IndexOf(Enemies.KINDS, SkullGoblin.Kind) < 0, "ordinary waves never pick the goblin");
-            int seen = 0, stuck = 0;
+            int seen = 0, stuck = 0, extra = 0;
             for (int f = 1; f <= 6; f++) for (int k = 0; k < 6; k++)
             {
                 G.floor = f; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, true, true);
-                var s = G.enemies.Find(q => q.kind == SkullGoblin.Kind); if (s == null) continue; seen++; s.f[0] = 99;
+                var r = G.enemies.Find(q => q.kind == Rider.Kind); if (r == null) continue; seen++; // elite rooms bring the rider only (438dae1)
+                if (G.enemies.Exists(q => q.kind == SkullGoblin.Kind)) extra++;
+                G.enemies.Clear(); var s = Enemies.SpawnElite(SkullGoblin.Kind, r.b.p, 1); s.f[0] = 99; // the goblin at the elite's own spot
                 var body = s.R; for (float px = body.xMin + 1; px < body.xMax; px += 4) for (float py = body.yMin + 2; py < body.yMax; py += 4) if (G.room.Solid(new Vector2(px, py))) { stuck++; px = 1e9f; break; }
                 if (seen == 1) { Stand(s.b.p + new Vector2(-70, 0)); yield return Wait(1f); Shot("room"); yield return null; }
             }
-            CheckMelee(seen > 0, $"elite rooms bring the goblin too ({seen}/36)"); CheckMelee(stuck == 0, $"no goblin starts inside a wall ({stuck})");
+            CheckMelee(seen > 0 && extra == 0, $"elite rooms bring the rider only, never the goblin ({seen}/36 rooms, {extra} goblins)"); CheckMelee(stuck == 0, $"no goblin starts inside a wall ({stuck})");
             yield return null; Application.Quit();
         }
 

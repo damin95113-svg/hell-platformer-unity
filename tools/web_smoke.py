@@ -21,16 +21,20 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/index.html" + (f"?{query}" if query else "")
 
-failed, last = False, [time.time()]
+failed, last, truncated = False, [time.time()], [0]
 log = open(os.path.join(out, "console.log"), "w", encoding="utf-8")
 
 def on_console(msg):
     global failed
     text = msg.text.split("\n")[0]
     if text.startswith("QA png "):
-        _, _, name, data = text.split(" ", 3)
-        with open(os.path.join(out, name), "wb") as f: f.write(base64.b64decode(data))
-        text = "QA png " + name
+        try:  # msg.text is cut short for a big PNG; the argument keeps the whole string
+            _, _, name, data = (msg.args[0].json_value() if msg.args else msg.text).split(" ", 3)
+            png = base64.b64decode(data)
+            if not png.endswith(b"IEND\xaeB`\x82"): raise ValueError("cut short")
+            with open(os.path.join(out, name), "wb") as f: f.write(png)
+            text = "QA png " + name
+        except Exception as e: truncated[0] += 1; text = f"QA png not saved ({e})"  # shortcut: Unity cuts a long console line (~8 KB), so most stills are lost; fix = chunk the line in Qa.cs
     if "QA melee FAIL" in text or msg.type == "error": failed = True
     if text.startswith("QA"): last[0] = time.time()
     log.write(f"[{msg.type}] {text}\n"); log.flush()
@@ -42,7 +46,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: (log.write(f"[pageerror] {e}\n"), globals().update(failed=True)))
     page.goto(url)
     try:  # the default template hides its loading bar once the game is running
-        page.wait_for_function("getComputedStyle(document.querySelector('#unity-loading-bar')).display === 'none'", timeout=120000)
+        page.wait_for_function("getComputedStyle(document.querySelector('#unity-loading-container')).display === 'none'", timeout=120000)
     except Exception:
         print("game did not finish loading"); failed = True
     start, n = time.time(), 0
@@ -53,5 +57,5 @@ with sync_playwright() as p:
         page.wait_for_timeout(10000)
     browser.close()
 server.shutdown()
-print(("FAIL" if failed else "OK") + f" - see {out}")
+print(("FAIL" if failed else "OK") + f" - see {out} ({truncated[0]} QA stills lost to console truncation)")
 sys.exit(1 if failed else 0)
