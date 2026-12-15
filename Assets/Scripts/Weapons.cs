@@ -47,6 +47,11 @@ namespace Hell
         static float paperT, huntT, slowT, thornT, smokeT, guardT = 4; static Vector2 smokeP;
         static bool firstHit, roomHurt, wardUsed, goldUsed, guard; static int rodN;
 
+        // shield items for the HUD (read only): feather guard ready and its 4 s recharge 0-1, ward / gold armour spent this room
+        public static bool GuardReady => guard;
+        public static float GuardCharge => guard ? 1 : Mathf.Clamp01(1 - guardT / 4);
+        public static bool WardUsed => wardUsed;
+        public static bool GoldUsed => goldUsed;
         public static bool UsesDeliberateTiming => Rid is "daggers" or "maul";
         public static float RelicLunge => lungeTime > 0 ? lungeSpeed : 0;
 
@@ -151,7 +156,7 @@ namespace Hell
             }
             if (Tc("hanged") > 0) // hanged man: hold while ready to charge, let go to fire; a full charge hits harder and bigger
             {
-                if (held && !released) { if (cd <= 0) hang = Mathf.Min(1, hang + G.DT); return; }
+                if (held && !released && hang < 1) { if (cd <= 0) hang += G.DT; return; } // shortcut: a 1 s hold fires by itself, so a held button (QA soak bot) still attacks
                 if (hang <= 0) return;
                 bool rv = Items.Rev("hanged") > 0;
                 if (hang >= (rv ? .4f : .6f)) { boost = rv ? 3 : 2.5f; grow = 1.5f; Fx.Flash(org, 34, Color.white.A(.8f), .12f); }
@@ -304,7 +309,7 @@ namespace Hell
                 {
                     case "shot": PShot(org, da, Sp, d); break;
                     case "laser": Laser(-Mathf.PI / 2, Reach * .35f, d, Items.Col(Rid), .8f, 0, false); break;
-                    case "zone": AddZone(Floor(org), 31 * S.size * .6f, 1.6f, Rid == "censer" ? d : d * .2f, true); break; // censer d is per tick already; burst relics tick a fifth
+                    case "zone": SmallZone(Floor(org), 31 * S.size * .6f, 1.6f, Rid == "censer" ? d : d * .2f); break; // censer d is per tick already; burst relics tick a fifth
                 }
             }
             if (Items.HasHell("rod") && ++rodN % 5 == 0) // lightning rod: every 5th attack a bolt on the nearest enemy
@@ -451,7 +456,7 @@ namespace Hell
             for (int i = 0; i < Mathf.Min(4, n); i++)
             {
                 var t = Shots.Nearest(at, Reach * 1.5f); float an = t != null ? Mathf.Atan2(t.C.y - at.y, t.C.x - at.x) : Mathf.Atan2(aim.y, aim.x);
-                var s = PShot(at, an + G.Range(-.15f, .15f), Sp, Power * .5f, "shot_light"); s.homing = 400; s.scale = S.size * .7f;
+                var s = PShot(at, an + G.Range(-.15f, .15f), Sp, Power * .5f, "shot_light"); s.homing = 400; s.scale = S.size * .7f; track[s] = (s.p, s.bounce, true); // already cut: no justice cascade
             }
         }
         /// Player.Hurt asks first: a feather shield, the room's ward or the gold armour can take the hit instead (true = taken).
@@ -566,6 +571,8 @@ namespace Hell
             int over = zones.Count(z => !z.pulse) - (6 + (RM("censer_a") ? 3 : 0)); // never more than 6 (9) zones
             for (int i = 0; i < zones.Count && over > 0; i++) if (!zones[i].pulse) { zones.RemoveAt(i--); over--; }
         }
+        /// A short extra zone (chariot, death): outside AddZone's cap so it never pushes the relic's own zones out.
+        static void SmallZone(Vector2 p, float r, float t, float d) { if (zones.Count < 40) zones.Add(new Zone { p = p, r = r, t = t, t0 = t, d = d, col = Items.Col(Rid), drift = Tc("lovers") > 0 }); }
         // one-shot ring of damage (bell, holy water burst, tower bolt, lance blast)
         static Zone Pulse(Vector2 p, float r, float d, Color col, bool split = false, float pk = 1)
         {
@@ -793,7 +800,7 @@ namespace Hell
                     break;
                 case "zone": // only a death inside a damaging zone leaves a small one
                     if (zones.Exists(z => z.d > 0 && (z.p - p).magnitude < z.r + Rad(e)))
-                        for (int i = 0; i < n; i++) { float x = (i - (n - 1) / 2f) * 14; After(.05f, () => AddZone(Floor(p + new Vector2(x, 0)), 16 * S.size, 1.2f, Power * .15f, true)); }
+                        for (int i = 0; i < n; i++) { float x = (i - (n - 1) / 2f) * 14; After(.05f, () => SmallZone(Floor(p + new Vector2(x, 0)), 16 * S.size, 1.2f, Power * .15f)); }
                     break;
                 default: // a blade flies from the kill spot at the next enemy
                     {
@@ -855,7 +862,7 @@ namespace Hell
             if (!guard && Items.HasHell("featherguard") && (guardT -= dt) <= 0) { guard = true; Fx.Burst(me.C, GOLD, 8, 60); }
             if (slowT > 0) { slowT -= dt; SlowShots(); } else if (slowed.Count > 0) slowed.Clear();
             if (smokeT > 0) { smokeT -= dt; Erased(Shots.Erase(s => (s.p - smokeP).magnitude < 24 + s.r, new Color(.7f, .65f, .72f)), smokeP); }
-            if (Items.HasHell("headhunter")) G.Each(e => { if (e.boss && e.hp < e.maxHp * .5f && hunted.Add(e)) huntT = 3; });
+            if (Items.HasHell("headhunter")) G.Each(e => { if (e.boss && e.hp < e.maxHp * .5f && Bosses.RageOver(e) && hunted.Add(e)) huntT = 3; }); // after the phase-2 roar, not during its invulnerability
             if (Items.Count("whistle") > 0 && roomT >= .6f && roomT - dt < .6f) { var t = Shots.Nearest(me.C); if (t != null) { t.mark = 5; Fx.Num(t.C + Vector2.up * 16, "표식", GOLD); } }
         }
 

@@ -100,6 +100,8 @@ namespace Hell
 
         /// True once the floor's boss fight is completely over (floor 6: after the angel dies).
         public static bool Done => done;
+        /// True once a boss's phase-2 roar (and its invulnerability) is over; bosses without phases count as over.
+        public static bool RageOver(Enemy e) => e.data is not B s || (s.p2 && s.rage <= 0);
         /// Name of the boss currently fighting (null between fights); the HUD may also read Enemy.name.
         public static string CurrentName => cur?.name;
 
