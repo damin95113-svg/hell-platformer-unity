@@ -25,7 +25,7 @@ namespace Hell
         {
             atlas = LoadAtlas("tarot_atlas_1x");
             cursedAtlas = LoadAtlas("tarot_atlas_cursed_1x");
-            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; healAt = goldAt = dashAt = actAt = momAt = -9; };
+            G.OnNewRun += () => { boss = null; scroll = Vector2.zero; gets.Clear(); goldShown = 0; hpSeen = goldSeen = -1; healAt = goldAt = dashAt = actAt = momAt = -9; dashWas = 1; actWas = 0; };
             G.OnPlayerHurt += () => hurtAt = Now;
             G.OnKill += _ => momAt = G.time;
             G.OnRoomClear += () => { if (G.room?.type == RoomType.Fight) Banner("정화 완료", "출구가 열렸다"); };
@@ -41,7 +41,7 @@ namespace Hell
         static void Track()
         {
             if (hpSeen >= 0 && G.P.hp > hpSeen) healAt = Now;
-            if (goldSeen >= 0 && G.P.blood > goldSeen) goldAt = Now;
+            if (goldSeen >= 0 && G.P.blood > goldSeen && Now - goldAt > .22f) goldAt = Now; // a stream of pickups still hops
             hpSeen = G.P.hp; goldSeen = G.P.blood;
             float d = Player.DashCd01, a = Actives.id == null ? 0 : Actives.Cd01; // opposite polarity: dash 1 = ready, active 0 = ready
             if (d >= 1 && dashWas < 1) dashAt = Now;
@@ -194,7 +194,7 @@ namespace Hell
                 float hp = Health(found);
                 if (found == boss && hp < bossHp) bossHitAt = Now;
                 // the lost chunk holds a beat after the last hit, then drains
-                trail = found != boss ? hp : Now - bossHitAt < .35f ? trail : Mathf.Lerp(trail, hp, 1 - Mathf.Exp(-4 * Time.unscaledDeltaTime));
+                trail = found != boss ? hp : Now - bossHitAt < .35f && trail - hp < .25f ? trail : Mathf.Lerp(trail, hp, 1 - Mathf.Exp(-4 * Time.unscaledDeltaTime));
                 trail = Mathf.Max(trail, hp);
                 bossHp = hp;
             }
@@ -453,16 +453,15 @@ Mathf.RoundToInt(goldShown), goldShown < G.P.blood - .5f ? Gold : White);
         static void BossBar()
         {
             Rect r = Ui.Mid(484, Mathf.Min(520, Ui.W - 32), 48);
-            float hit = 1 - Ease.T(Now - bossHitAt, .15f); // a hit flashes the fill white and jolts the bar a pixel or two
-            r.x += Mathf.Round(Mathf.Sin(Now * 90) * 2 * hit);
+            float hit = 1 - Ease.T(Now - bossHitAt, .15f);
             Label(new Rect(r.x + 24, r.y, r.width - 24, 20), boss.name, 15, Gold, Left);
             Label(new Rect(r.x, r.y, r.width - 18, 20), $"{Mathf.CeilToInt(boss.hp)} / {Mathf.CeilToInt(boss.maxHp)}", 12, White.A(.8f), TextAnchor.MiddleRight);
             Rect frame = new Rect(r.x, r.y + 20, r.width, 20); // the art's own height: its track is rows 8-13, x 18 to width-14
             bool kit = Ui.Skin(frame, "ui_bar");
             Rect bar = kit ? new Rect(frame.x + 18, frame.y + 8, frame.width - 32, 6) : new Rect(frame.x + 10, frame.y + 8, frame.width - 20, 6);
             if (!kit) { Panel(frame, Gold); Ui.Box(bar, Color.black); }
-            Ui.Box(new Rect(bar.x, bar.y, bar.width * trail, bar.height), new Color(1, .88f, .62f));
-            Ui.Box(new Rect(bar.x, bar.y, bar.width * Health(boss), bar.height), Color.Lerp(Red, White, .75f * hit));
+            Ui.Box(new Rect(bar.x, bar.y, bar.width * trail, bar.height), Color.Lerp(new Color(1, .88f, .62f), White, hit)); // the lost chunk flashes on a hit
+            Ui.Box(new Rect(bar.x, bar.y, bar.width * Health(boss), bar.height), Red);
             Ui.Box(new Rect(bar.x, bar.y, bar.width * Health(boss), 1), new Color(1, .6f, .55f)); // a lit top edge
             for (int k = 1; k < 10; k++) Ui.Box(new Rect(bar.x + bar.width * k / 10f, bar.y, 1, bar.height), new Color(0, 0, 0, .45f)); // segments
         }
