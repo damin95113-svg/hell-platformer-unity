@@ -9,7 +9,7 @@ namespace Hell
 {
     public static class Hub
     {
-        [Serializable] public class Meta { public int crowns; public int[] lv = new int[16]; public List<string> open = new(); public string bless = ""; } // lv: one slot per UPS row (spare slots for later rows); open: unlocked relics and items, bless: bought for the next run (Town)
+        [Serializable] public class Meta { public int crowns; public int[] lv = new int[16]; public List<string> open = new(); public string bless = ""; public List<string> done = new(); public int slain; } // lv: one slot per UPS row (spare slots for later rows); open: unlocked relics and items, bless: bought for the next run (Town); done: goals already paid (GOALS ids, "boss:", "win:", "set:"), slain: kills over all runs
         public static Meta M = new();
         public static string key = "hellcoup_meta";   // PlayerPrefs key (one JSON string); Qa swaps it so bot runs never touch the real save
         public static bool on;                        // true while the player is in the throne room
@@ -41,12 +41,43 @@ namespace Hell
         public static readonly (int at, string n)[] STAGES = { (2, "화로에 불이 붙었다"), (5, "반역의 깃발이 걸렸다"), (9, "샹들리에가 밝혀졌다"), (14, "졸개들이 모여들었다"), (20, "거상이 깨어났다") };
         public static int Stage => STAGES.Count(s => Total >= s.at);
 
-        public static void Init() { G.OnKill += e => { kills++; if (e.boss) bosses++; }; G.OnNewRun += () => { kills = bosses = 0; revived = false; }; }
+        // ---------- goals: paid once each, in the run summary of the run that reached them ----------
+        static int best; static bool wonRun; // the run being banked: floors cleared, won
+        public static readonly (string id, string n, int v, Func<bool> ok)[] GOALS =
+        {
+            ("first", "첫 반역", 20, () => true), ("floor1", "1층 돌파", 15, () => best >= 1), ("kill100", "누적 처치 100", 15, () => M.slain >= 100),
+            ("floor2", "2층 돌파", 20, () => best >= 2), ("floor3", "3층 돌파", 25, () => best >= 3), ("kill500", "누적 처치 500", 30, () => M.slain >= 500),
+            ("floor4", "4층 돌파", 30, () => best >= 4), ("floor5", "5층 돌파", 40, () => best >= 5), ("win", "지옥 정복", 100, () => wonRun),
+            ("kill1500", "누적 처치 1500", 60, () => M.slain >= 1500),
+        };
+        const int BOSS_V = 25, RELIC_V = 40, SET_V = 30;
+        static readonly List<string> beat = new(); // boss ids beaten this run (Town.BossBeaten)
+        public static bool Done(string id) => M.done.Contains(id);
+        internal static void Beat(string boss)
+        {
+            beat.Add(boss);
+            if (!Done("boss:" + boss)) Hud.Toast($"업적 · 처음 쓰러뜨린 보스  ★ +{BOSS_V}");
+        }
+        static int toasted; // highest floor already announced this run (OnRoomEnter fires every room)
+        static void FloorToast()
+        {
+            int fl = G.floor - 1; if (on || fl <= toasted) return; toasted = fl;
+            foreach (var g in GOALS) if (g.id == "floor" + fl && !Done(g.id)) Hud.Toast($"업적 · {g.n}  ★ +{g.v}");
+        }
+        /// The next goals not reached yet, with progress where it counts up (the throne screen shows them).
+        public static IEnumerable<string> NextGoals(int n) => GOALS.Where(g => !Done(g.id)).Take(n)
+            .Select(g => $"{g.n}{(g.id.StartsWith("kill") ? $" ({M.slain}/{g.id.Substring(4)})" : "")}  ★ {g.v}");
+
+        public static void Init()
+        {
+            G.OnKill += e => { kills++; if (e.boss) bosses++; }; G.OnNewRun += () => { kills = bosses = 0; revived = false; beat.Clear(); toasted = 0; };
+            G.OnRoomEnter += FloorToast;
+        }
         public static void Load()
         {
             try { M = JsonUtility.FromJson<Meta>(PlayerPrefs.GetString(key, "")) ?? new Meta(); } catch (ArgumentException) { M = new Meta(); } // a broken save starts over
             if (M.lv == null || M.lv.Length != 16) Array.Resize(ref M.lv, 16);
-            M.open ??= new(); M.bless ??= "";
+            M.open ??= new(); M.bless ??= ""; M.done ??= new(); M.slain = Mathf.Max(0, M.slain);
             M.crowns = Mathf.Max(0, M.crowns);
             for (int i = 0; i < 16; i++) M.lv[i] = i < UPS.Length ? Mathf.Clamp(M.lv[i], 0, UPS[i].cost.Length) : 0;
             Items.Rebuild();
@@ -80,6 +111,15 @@ namespace Hell
             if (won) Add("지옥 정복", 60);
             int sum = lines.Sum(l => l.v), pct = 25 * Lv("crown");
             Add($"왕관 수집가 +{pct}%", sum * pct / 100);
+            // goals reached for the first time: one line, so the summary never outgrows its panel
+            best = fl; wonRun = won; M.slain += kills;
+            var got = new List<(string n, int v)>();
+            void Goal(string id, string n, int v) { if (!Done(id)) { M.done.Add(id); got.Add((n, v)); } }
+            foreach (var g in GOALS) if (g.ok()) Goal(g.id, g.n, g.v);
+            foreach (string b in beat) Goal("boss:" + b, "처음 쓰러뜨린 보스", BOSS_V);
+            if (won) Goal("win:" + Items.relicId, Items.Relic(Items.relicId).n + " 정복", RELIC_V);
+            foreach (string t in Items.hells.Select(Items.TagOf).Distinct()) if (t != "" && Items.SetN(t) >= 5) Goal("set:" + t, t + " 세트 완성", SET_V);
+            if (got.Count > 0) lines.Add((got.Count == 1 ? "업적 · " + got[0].n : $"업적 {got.Count}개 · {got[0].n} 외", got.Sum(g => g.v)));
             earned = lines.Sum(l => l.v); M.crowns += earned; Save();
         }
 
@@ -143,6 +183,15 @@ namespace Hell
             }
             return true;
         }
+        /// What the crowns can buy now, and the nearest thing they cannot yet (growth rows, the smith's and the collector's locks).
+        public static string NextBuy()
+        {
+            var all = UPS.Where((u, i) => M.lv[i] < u.cost.Length).Select((u) => (n: u.n, c: u.cost[Lv(u.id)])).Concat(Town.Offers()).ToList();
+            if (all.Count == 0) return "더 살 것이 없다. 왕좌는 완성되었다.";
+            int can = all.Count(o => o.c <= M.crowns); var next = all.Where(o => o.c > M.crowns).OrderBy(o => o.c).FirstOrDefault();
+            string a = can > 0 ? $"지금 살 수 있는 것 {can}개" : "", b = next.n != null ? $"다음 · {next.n}까지 ★ {next.c - M.crowns}" : "";
+            return a != "" && b != "" ? a + "   " + b : a + b;
+        }
         public static void OnGUI()
         {
             float now = Time.unscaledTime, dt = Event.current.type == EventType.Repaint ? Time.unscaledDeltaTime : 0, x0 = Ui.W / 2 - 450, age = now - buyAt;
@@ -169,6 +218,14 @@ namespace Hell
                 Ui.Label(new Rect(r.x + 10, r.y + 60, 176, 26), max ? "끝까지 올렸다" : "다음 · " + u.fx(lv + 1), 13, max ? Color.gray : Pal.Gold, TextAnchor.MiddleLeft);
                 if (Ui.Button(new Rect(r.xMax - 94, r.yMax - 34, 86, 28), max ? "최대" : "★ " + u.cost[lv], 15, KeyCode.None, !max && M.crowns >= u.cost[lv]) && Buy(i)) return;
             }
+            // the space under 힘 and 생존: what to chase next
+            var gr = new Rect(x0 + 16, 404, 576, 96);
+            Ui.Frame(gr, fill, Pal.Gold.A(.5f), 1);
+            Ui.Label(new Rect(gr.x + 12, gr.y + 4, 200, 24), "다음 목표", 17, Pal.Gold, TextAnchor.MiddleLeft);
+            Ui.Label(new Rect(gr.xMax - 212, gr.y + 4, 200, 24), $"달성한 업적 {M.done.Count}", 13, Color.gray, TextAnchor.MiddleRight);
+            float gy = gr.y + 30;
+            foreach (string g in NextGoals(2)) { Ui.Label(new Rect(gr.x + 16, gy, 544, 20), "· " + g, 14, Color.white, TextAnchor.MiddleLeft); gy += 20; }
+            Ui.Label(new Rect(gr.x + 16, gr.yMax - 24, 544, 20), NextBuy(), 13, Pal.Gold, TextAnchor.MiddleLeft);
             // payoff of the last purchase: gold burst from the button, white flash, the name called out
             for (int k = sparks.Count - 1; k >= 0; k--)
             {

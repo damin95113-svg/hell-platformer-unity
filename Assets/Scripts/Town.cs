@@ -28,24 +28,24 @@ namespace Hell
         /// A boss went down: the item it guards opens for good.
         public static void BossBeaten(string boss)
         {
+            Hub.Beat(boss);
             foreach (var kv in BOSS_KEY)
                 if (kv.Value.boss == boss && Hub.M.open is { } open && !open.Contains(kv.Key)) { open.Add(kv.Key); Hub.Save(); Hud.Toast(Items.HellName(kv.Key) + " 해금"); }
         }
-        // blessings: id, name, effect, price. The numbers act in Items.Rebuild; "tarot" is paid out by StartRun.
+        // blessings: id, name, effect, price. The numbers act in Items.Rebuild; "tarot", "purse", "shard" and "gift" are paid out by StartRun.
         static readonly (string id, string n, string d, int cost)[] BLESSINGS =
         {
             ("atk", "전쟁의 축복", "공격력 +20%", 15), ("soul", "두툼한 영혼", "최대 영혼 +1칸", 15), ("gold", "황금 손", "골드 획득 +50%", 12),
             ("rate", "날랜 축복", "공격 속도 +15%", 15), ("spd", "바람 발굽", "이동 속도 +15%", 10), ("crit", "매의 눈", "치명타 +10%", 15),
             ("dash", "가벼운 그림자", "대시 재사용 -25%", 10), ("tarot", "첫 패", "타로 카드팩 1개로 시작", 20),
+            ("purse", "피 묻은 지갑", "골드 40개로 시작", 10), ("shard", "조각 꾸러미", "조각 20개로 시작", 10), ("gift", "지옥의 선물", "무작위 아이템 1개로 시작", 25),
         };
         // slot order from the left of the room (the throne stands between the second and the third)
-        static readonly (string id, string n, string verb, string line)[] PEOPLE =
+        static readonly (string id, string n, string verb)[] PEOPLE =
         {
-            ("smith", "대장장이", "무기 해금 · 도감", "쓸 만한 성물이 있으면 벼려 주지."),
-            ("collector", "수집가", "아이템 해금 · 도감", "히히, 귀한 건 다 내 거야. 값만 내면..."),
-            ("priest", "흑사제", "출정 축복", "나가기 전에 축복 하나 어때?"),
+            ("smith", "대장장이", "무기 해금 · 도감"), ("collector", "수집가", "아이템 해금 · 도감"), ("priest", "흑사제", "출정 축복"),
         };
-        static (string id, string n, string verb, string line) Who(string id) => PEOPLE.First(p => p.id == id);
+        static (string id, string n, string verb) Who(string id) => PEOPLE.First(p => p.id == id);
         public static string Prompt(string id) => Who(id).n + " · " + Who(id).verb;
 
         /// True if a relic or hell item may turn up in a run.
@@ -53,6 +53,26 @@ namespace Hell
         public static int Price(string id) => PRICE.TryGetValue(id, out int c) ? c : 0;
         /// Everything that starts locked (Items checks every key names a real relic or item).
         public static IEnumerable<string> Locked => PRICE.Keys;
+        /// Prices of what the smith or the collector still sells, named without giving the locked thing away (Hub.NextBuy).
+        static IEnumerable<int> Prices(string kind) => Items.Codex(kind).Where(id => !Has(id) && !BOSS_KEY.ContainsKey(id)).Select(Price);
+        public static IEnumerable<(string n, int c)> Offers() => Prices("relic").Select(c => ("대장장이의 새 성물", c)).Concat(Prices("hell").Select(c => ("수집가의 새 아이템", c)));
+        /// What a person says when the player walks up: it follows the crowns and the progress, so the town points at the next goal.
+        static string Line(string id)
+        {
+            int have = Hub.M.crowns; bool won = Hub.Done("win");
+            if (id == "priest")
+            {
+                if (BlessingText(Hub.M.bless) != null) return "축복은 준비됐다. 피를 보고 오너라.";
+                int low = offer.Length > 0 ? offer.Min(o => BLESSINGS.First(b => b.id == o).cost) : 0;
+                return have >= low ? $"나가기 전에 축복 하나 어때? ★ {low}부터다." : won ? "새 왕께도 축복은 공짜가 아니지." : "빈손이로군. 조각을 모아 오면 축복해 주마.";
+            }
+            var p = Prices(id == "smith" ? "relic" : "hell").ToList();
+            if (p.Count == 0) return id == "smith" ? "더 벼릴 게 없다. 네 손의 무기가 지옥 최고다." : "히히, 내 진열장이 텅 비었네. 다 네 거야.";
+            int c = p.Min();
+            if (have >= c) return id == "smith" ? $"★ {c}이면 새 성물을 벼려 주지. 들어와 봐." : $"히히, ★ {c}짜리가 기다리고 있어. 구경해 봐.";
+            if (won) return id == "smith" ? "새 왕의 칼을 벼린 게 나라고, 다들 알지." : "왕이 되셨어도 값은 깎아 줄 수 없지, 히히.";
+            return id == "smith" ? $"다음 성물은 ★ {c - have} 더 모아 와야 한다." : $"★ {c - have}만 더 가져오면 귀한 걸 보여 줄게...";
+        }
 
         // ---------- blessing ----------
         /// The blessing at work in this run, or null.
@@ -67,6 +87,9 @@ namespace Hell
             if (BlessingText(Hub.M.bless) == null) return;
             Blessing = Hub.M.bless; Hub.M.bless = ""; Hub.Save(); Items.Rebuild();
             if (Blessing == "tarot") Props.Spawn("tarot", G.P.b.p + Vector2.right * 24);
+            if (Blessing == "purse") G.P.blood += 40;
+            if (Blessing == "shard") Items.shards += 20;
+            if (Blessing == "gift") Items.Give("hell", null);
         }
 
         /// Puts the people in the town room and lays out three blessings.
@@ -125,7 +148,7 @@ namespace Hell
                     if (Art.Has("npc_priest")) Art.Sprite("npc_priest", Art.Anim("npc_priest", 2, t), hov, flip, 10);
                     else Art.Sprite("mage_move", Art.Anim("mage_move", 4, t), hov, flip, 10); break;
             }
-            if (near) Art.Text(p + Vector2.up * (id == "collector" ? 132 : 76), Who(id).line, Color.white, 12, true);
+            if (near) Art.Text(p + Vector2.up * (id == "collector" ? 132 : 76), Line(id), Color.white, 12, true);
         }
 
         // ---------- screens (G.modal == Modal.Town) ----------
