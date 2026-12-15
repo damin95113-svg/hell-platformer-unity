@@ -24,6 +24,7 @@ namespace Hell
             ["ram"] = (22, 28, 26, .7f, false, false, 1), ["ghoul"] = (9, 10, 15, .3f, false, false, 1),
             ["spitter"] = (11, 20, 14, .6f, false, false, 1), ["cultist"] = (12, 12, 28, .9f, false, false, 2),
             ["behemoth"] = (45, 40, 52, 1.1f, false, true, 2), // the large melee: slow, a long two-fist slam
+            [SmallImp.Kind] = (10, 12, 24, SmallImp.WIND, false, false, 1), // fast and relentless, a short pitchfork jab; see the SmallImp block
         };
         /// Kinds that fight from range; a wave keeps them near RANGED_SHARE and never has more than RANGED_ALIVE alive.
         static readonly HashSet<string> RANGED = new() { "archer", "mage", "eye", "spitter", "cultist" };
@@ -46,6 +47,7 @@ namespace Hell
         {
             if (inited) return; inited = true;
             G.OnKill += OnKill;
+            G.OnHit += (e, _, _) => { if (e.kind == SmallImp.Kind && !e.dead) e.f[5] = e.t + SmallImp.FLINCH; };
         }
 
         public static Enemy Spawn(string kind, Vector2 feet)
@@ -455,6 +457,7 @@ namespace Hell
                     break;
 
                 case Rider.Kind: Rider.Think(e, d); break;
+                case SmallImp.Kind: SmallImp.Think(e, d); break;
 
                 case "slime": // f0 wait between hops
                     if (e.state == 0)
@@ -591,6 +594,7 @@ namespace Hell
             bool atk = e.state >= 1 && e.state <= 3;
             string sh = Silhouette(e.kind) + (atk ? "_atk" : "_move");
             int fr = atk ? e.state - 1 : Draw.Anim(sh, 8, e.t);
+            if (e.kind == SmallImp.Kind) SmallImp.Frame(e, ref sh, ref fr);
             float sc = e.f[6] > 0 ? .7f : 1, k = Mathf.Clamp01(e.flash / .1f); // hit squash: wide and short for the 0.1 s of the flash
             float prep = e.state == 1 ? e.st / (e.kind == "ram" ? e.f[3] : K[e.kind].wind) : 0;
             float pull = WindupWeight(prep);
@@ -638,6 +642,55 @@ namespace Hell
             float f = 1 - Mathf.Clamp01(e.st / .3f), w = r.width * (.6f + .4f * f);
             Draw.Rect(new Rect(r.center.x - w / 2, r.y, w, r.height), FIRE.A(.85f * f), 45);
             Draw.Rect(new Rect(r.center.x - w / 4, r.y, w / 2, r.height), new Color(1, .9f, .6f, f), 46);
+        }
+
+        /// The small imp: runs at the player almost as fast as the player and never gives up (no sight check),
+        /// jabs its pitchfork when close, and flinches (its _hit pose) every time it is struck.
+        /// f0 cooldown; f1 1 once the jab has landed; f5 e.t until which it flinches (set from G.OnHit).
+        /// Sheets (44x36): smallimp_move x6, smallimp_hit x2, smallimp_atk x4 = wind-up, thrust, impact, recover.
+        internal static class SmallImp
+        {
+            public const string Kind = "smallimp";
+            internal const float WIND = .4f, FLINCH = .28f;
+            const float RUN = 118, ACCEL = 1400, LUNGE = 150, REACH = 26, STRIKE = .22f, HIT_TIME = .12f, REST = .3f, ANIM_FPS = 14;
+            internal static bool Flinching(Enemy e) => e.t < e.f[5];
+
+            public static void Think(Enemy e, Vector2 d)
+            {
+                var b = e.b; e.f[0] -= G.DT;
+                if (Flinching(e)) { Steer(e, 0); return; } // knocked about: the shove decays, no chasing or attacking
+                if (e.state == 0)
+                {
+                    // shortcut: it runs and jumps straight at the player, no pathfinding around walls.
+                    // Chase does the facing and the jumps; the speed ramps here, since Steer reads a jump from rest to 118 px/s as a shove.
+                    float was = b.v.x; Chase(e, d, RUN * Spd);
+                    b.v.x = Mathf.MoveTowards(was, Mathf.Abs(d.x) > 6 ? e.face * RUN * Spd : 0, ACCEL * G.DT);
+                    if (b.ground && e.f[0] <= 0 && Mathf.Abs(d.x) < REACH + 10 && Mathf.Abs(d.y) < 22) { e.face = e.ToPlayer; e.f[1] = 0; Go(e, 1); }
+                }
+                else if (e.state == 1) // raises the fork over its head: the telegraph
+                {
+                    Steer(e, 0);
+                    if (e.st < WIND * .6f) e.face = e.ToPlayer;
+                    if (e.st >= WIND) { Go(e, 2); b.v.x = e.face * LUNGE; }
+                }
+                else if (e.state == 2) // a short lunge, the fork jabs low in front
+                {
+                    b.v.x = Mathf.MoveTowards(b.v.x, 0, 900 * G.DT);
+                    if (e.st < HIT_TIME && e.f[1] == 0 && Player.HurtIn(Box(e), 1, e.C)) e.f[1] = 1;
+                    if (e.st >= STRIKE) Go(e, 3);
+                }
+                else Recover(e, REST, .35f, .6f);
+            }
+            static Rect Box(Enemy e) => new(e.b.p.x + (e.face > 0 ? 2 : -2 - REACH), e.b.p.y, REACH, 18);
+
+            /// Which sheet and frame to draw: the flinch wins over everything.
+            internal static void Frame(Enemy e, ref string sheet, ref int frame)
+            {
+                if (Flinching(e)) { sheet = Kind + "_hit"; frame = e.f[5] - e.t > FLINCH / 2 ? 0 : 1; return; }
+                if (e.state == 0) { sheet = Kind + "_move"; frame = Draw.Anim(sheet, ANIM_FPS, e.t); return; }
+                sheet = Kind + "_atk";
+                frame = e.state == 1 ? 0 : e.state == 2 ? (e.st < .06f ? 1 : 2) : 3;
+            }
         }
 
         static void OnKill(Enemy e)
