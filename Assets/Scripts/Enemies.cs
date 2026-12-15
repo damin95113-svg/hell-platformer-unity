@@ -43,7 +43,7 @@ namespace Hell
         /// Kinds that fight from range; a wave keeps them near RANGED_SHARE and never has more than RANGED_ALIVE alive.
         static readonly HashSet<string> RANGED = new() { "archer", "mage", "eye", "spitter", "cultist", "bomber", "blinker" };
         const float RANGED_SHARE = .3f, TRICKLE_GAP = .35f;
-        const int WAVE_BASE = 11, ALIVE_MAX = 7, RANGED_ALIVE = 3, BIG_ALIVE = 1, THEME_MELEE = 3, THEME_RANGED = 2;
+        const int WAVE_BASE = 6, ALIVE_MAX = 4, RANGED_ALIVE = 2, BIG_ALIVE = 1, THEME_MELEE = 3, THEME_RANGED = 2;
         const float SIGIL = .8f; // a trickled-in enemy's spawn-in: the floor mark shows this long before it can act
         static readonly Queue<string> queue = new(); // the rest of the current wave, sent in as the field thins
         static Room queueRoom; static bool queueInner; static float trickle;
@@ -497,7 +497,7 @@ namespace Hell
                         if (cult && e.st < .25f) Player.HurtIn(PillarRect(e), 1, new Vector2(e.f[1], e.f[2]));
                         if (e.st > (cult ? .3f : .15f)) Go(e, 3);
                     }
-                    else Recover(e, .4f, cult ? 1.8f : bomb ? 2.4f : 1.6f, cult ? 2.6f : bomb ? 3.2f : 2.3f);
+                    else Recover(e, .4f, cult ? 1.8f : bomb ? 2.4f : 3.2f, cult ? 2.6f : bomb ? 3.2f : 4.6f);
                     break;
 
                 case "swarm": // f0 angle on the ring it circles the player on; f1 cooldown; f2,f3 dart velocity
