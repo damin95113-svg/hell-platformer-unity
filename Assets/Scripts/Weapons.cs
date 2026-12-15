@@ -31,7 +31,7 @@ namespace Hell
         static readonly List<(Enemy enemy, int dir, float time, float damage)> wallPushes = new();
         // feel only (no gameplay): muzzle star, cherub eye flash, maul wind-up length, trumpet full-charge ping, relic swap pop
         static readonly Color DUST = new(.78f, .62f, .52f);
-        static float muzzleT, muzzleA, eyeFlash, maulT0 = 1, swapT = 9; static bool chargePing; static string lastRid; static int swapIcon = -1;
+        static float muzzleT, muzzleA, eyeFlash, maulT0 = 1, swapT = 9; static bool chargePing; static string lastRid; static int swapIcon = -1, lightN, bellRes;
 
         public static bool UsesDeliberateTiming => Rid is "daggers" or "maul";
         public static float RelicLunge => lungeTime > 0 ? lungeSpeed : 0;
@@ -171,7 +171,8 @@ namespace Hell
                     break;
                 case "feather": // five light feathers in a fan
                     n += 4 + (RM("feather_a") ? 2 : 0);
-                    Spread(a, n, .16f, an => { var s = PShot(org, an, sp * .95f, d); if (RM("feather_b")) s.onDie = FeatherLand; });
+                    // twist, point blank: a feather hits 1.35x at the hand and fades to 0.8x at the end of its flight (about even at mid range)
+                    Spread(a, n, .16f, an => { var s = PShot(org, an, sp * .95f, d); if (RM("feather_b")) s.onDie = FeatherLand; float d0 = s.dmg, sc0 = s.scale; s.onTick = x => { float f = Mathf.Lerp(1.35f, .8f, x.age / x.life); x.dmg = d0 * f; x.scale = sc0 * (.7f + .3f * f); }; });
                     break;
                 case "lance": // slow, heavy, pierces everything
                     Spread(a, n, .12f, an => { var s = PShot(org, an, sp * .75f, d); s.pierce = 99; s.scale = S.size * 1.3f; s.r = 4 * S.size; s.knock += 60; s.life = Reach * 1.2f / (sp * .75f); if (RM("lance_a")) s.onDie = LanceWall; s.tail = 6; var hit = s.onHit; s.onHit = (x, e) => { hit(x, e); Cam.Kick(x.v.normalized * 3); Fx.Burst(e.C, GOLD, 4, 90, .2f, 1, 0); }; });
@@ -234,8 +235,10 @@ namespace Hell
                         for (int i = 1; i < k; i++) { float aa = a; later.Add((.14f * i, () => Swing(aa, d, true))); } // star: more swings
                         break;
                     }
-                default: // light: a volley of white orbs
-                    Spread(a, n, .17f, an => PShot(org + V.Dir(an) * 6, an, sp, d));
+                default: // light: a volley of white orbs; every 4th is a full moon (twist: no extra damage, it is bigger and cuts through two more)
+                    bool moon = ++lightN % 4 == 0; int li = 0;
+                    Spread(a, n, .17f, an => { var s = PShot(org + V.Dir(an) * 6, an, sp, d); if (moon && li++ == 0) { s.scale *= 1.6f; s.r *= 1.4f; s.pierce += 2; s.tail = 8; s.tailCol = GOLD; } });
+                    if (moon) { Fx.Flash(org, 40, GOLD.A(.9f), .15f); Fx.Burst(org + aim * 6, GOLD, 6, 110, .2f, 1, 0); }
                     break;
             }
         }
@@ -432,7 +435,11 @@ namespace Hell
         }
         static void BellPulse(Vector2 p, float r, float d)
         {
-            Pulse(p, r, d, Items.Col("bell"), Tc("world") > 0);
+            // twist, resonance: each pulse that catches an enemy widens the next (0.9x up to 1.2x); a pulse into nothing resets it
+            r *= .9f + .1f * bellRes; bool any = false; G.EachIn(p, r, _ => any = true);
+            if ((p - G.P.b.C).sqrMagnitude < 1) bellRes = any ? Mathf.Min(3, bellRes + 1) : 0; // only the pulses around the player count, not the emperor's at the aim point
+            if (bellRes == 3) Ring(p, r * 1.3f, GOLD, .35f); // full resonance
+            Pulse(p, r, d, Color.Lerp(Items.Col("bell"), GOLD, bellRes / 3f), Tc("world") > 0);
             After(.09f, () => Ring(p, r * 1.15f, Color.white, .25f)); // the bell's echo: a second thin ring just behind the first
             if (RM("bell_b")) Shots.Erase(s => (s.p - p).magnitude < r);
         }
@@ -566,6 +573,11 @@ namespace Hell
         static void TickFx(float dt)
         {
             muzzleT -= dt; eyeFlash -= dt; swapT += dt;
+            foreach (var s in Shots.all) // streak width comes from r x scale in Core: shorten fat ones, drop the fattest (size-stacked builds)
+            {
+                if (!s.friendly || s.tail <= 0) continue; float w = 1.8f * s.r * s.scale;
+                if (w > 10) { s.tail = 0; s.past = null; } else if (w > 7) s.tail = Mathf.Min(s.tail, 3);
+            }
             bool full = Rid == "trumpet" && charge >= 1.5f;
             if (full && !chargePing) { Fx.Burst(org, Color.white, 8, 100, .25f, 1, 0); Ring(G.P.b.C, 22, Color.white, .2f); } // full charge: let go now
             chargePing = full;

@@ -46,7 +46,7 @@ namespace Hell
             if (bolts > 0 && (boltT -= G.DT) <= 0)
             {
                 var l = G.enemies.Where(e => !e.dead).ToList();
-                if (l.Count == 0 || G.room != boltRoom) bolts = 0;
+                if (l.Count == 0 || G.room != boltRoom || G.P.dead || G.modal != null) bolts = 0; // no storm after death or behind a modal
                 else { bolts--; boltT = .12f; Weapons.Blast(G.Pick(l).C, 30, 2, CYAN, true); Cam.Shake(2); }
             }
             if (!Inp.active || G.P.dead) return;
