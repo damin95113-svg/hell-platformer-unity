@@ -267,7 +267,7 @@ namespace Hell
             tooltip = null;
             if (Hub.on) { Rect r = new Rect(Ui.W - 150, 10, 140, 32); Panel(r, Gold); Label(r, "★ " + Hub.M.crowns, 18, Gold); string ready = Town.BlessingText(Hub.M.bless); if (ready != null) Label(new Rect(Ui.W - 330, 44, 320, 24), "축복 · " + ready, 14, Gold, TextAnchor.MiddleRight); }
             else Status();
-            DashBar();
+            // dash cooldown is shown under the cursor (Reticle.cs), one bar only
             if (boss != null && !boss.dead) BossBar();
             Announcements();
             Gets();
