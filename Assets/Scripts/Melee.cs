@@ -61,6 +61,7 @@ namespace Hell
             });
             if (big) Shots.Erase(s => (V.Closest(from + cut * (inset + h / 2), from + cut * (inset + w - h / 2), s.p) - s.p).magnitude <= h / 2 + s.r, GOLD);
             arcs.Add(new Arc { p = cut * (inset + w / 2), aim = cut, dir = dir, step = step, t = 0 });
+            Sfx.Play(Snd.Swing);
             step = (step + 1) % 3;
             return true;
         }

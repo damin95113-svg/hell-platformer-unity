@@ -35,7 +35,7 @@ namespace Hell
         /// Move and attack speed multiplier from kill momentum (1 = none).
         public static float Haste => 1 + MOM_STEP * momN;
 
-        public static void Init() { G.OnRoomEnter += () => { ghosts.Clear(); dropT = 0; G.P.b.drop = false; Melee.Reset(); };
+        public static void Init() { Sfx.Init(); G.OnRoomEnter += () => { ghosts.Clear(); dropT = 0; G.P.b.drop = false; Melee.Reset(); };
             G.OnKill += _ => { momN = Mathf.Min(MOM_MAX, momN + 1); momT = MOM_T; dashCd -= MOM_DASH; };
         }
         internal static void ShowAttackPose() => throwT = THROW_T;
@@ -62,8 +62,8 @@ namespace Hell
             animT += dt;
             if (P.inv > 0) P.inv = Mathf.Max(0, P.inv - dt);
             hurtT -= dt; coyote -= dt; jumpBuf -= dt; dashBuf -= dt; fireBuf -= dt; dashCd -= dt; dropT -= dt; throwT -= dt; throwCd -= dt; fireFace -= dt;
-            squash *= Mathf.Exp(-14 * dt);
-            bool ready = dashCd <= 0; if (ready && !dashReady) Fx.Burst(b.C, PINK, 6, 45, .3f, 1, 0); dashReady = ready; // dash is back: a pink pop on the body
+            squash *= Mathf.Exp(-14 * dt); Sfx.Tick();
+            bool ready = dashCd <= 0; if (ready && !dashReady) { Fx.Burst(b.C, PINK, 6, 45, .3f, 1, 0); Sfx.Play(Snd.DashReady); } dashReady = ready; // dash is back: a pink pop on the body
             if (Inp.jump) jumpBuf = JUMP_BUF;
             if (Inp.dash) dashBuf = DASH_BUF;
             if (Inp.fireDown) { fireBuf = Weapons.UsesDeliberateTiming ? .18f : FIRE_BUF; throwCd = 0; }
@@ -85,7 +85,7 @@ namespace Hell
                 dashCdMax = DASH_CD * S.dashCdMul; dashCd = dashCdMax; ghostTick = 0;
                 if (dashDir.x != 0) P.face = dashDir.x > 0 ? 1 : -1;
                 squash = .25f * Mathf.Abs(dashDir.y) - .2f * Mathf.Abs(dashDir.x); // stretched along the dash
-                Fx.Burst(b.p + Vector2.up * 4, DUST, 6, 60, .25f, 2, 100);
+                Fx.Burst(b.p + Vector2.up * 4, DUST, 6, 60, .25f, 2, 100); Sfx.Play(Snd.Dash);
                 Weapons.OnDashStart(); // ends a dagger combo; a maul wind-up survives the dash
                 Melee.Cancel(); // dash cancels the swing; a swing pressed during the dash is buffered by Melee
             }
@@ -129,9 +129,9 @@ namespace Hell
             if (!P.dashing && b.v.y > 0) CornerNudge(b);
             float vyBefore = b.v.y;
             Phys.Move(b);
-            if (b.ground && !wasGround && !P.dashing && vyBefore < -100) { squash = -Mathf.Clamp(-vyBefore * .0006f, .1f, .3f); if (vyBefore < -150) Dust(b); }
+            if (b.ground && !wasGround && !P.dashing && vyBefore < -100) { squash = -Mathf.Clamp(-vyBefore * .0006f, .1f, .3f); Sfx.Play(Snd.Land, -vyBefore / 450); if (vyBefore < -150) Dust(b); }
             wasGround = b.ground;
-            if (P.hp <= 2 && Mathf.Repeat(animT, BEAT) < dt) Fx.Spark(b.C + Vector2.up * 6, new Vector2(0, 25), PINK, .4f, 2); // low souls: a pink mote on each heartbeat
+            if (P.hp <= 2 && Mathf.Repeat(animT, BEAT) < dt) { Fx.Spark(b.C + Vector2.up * 6, new Vector2(0, 25), PINK, .4f, 2); Sfx.Play(Snd.Heart); } // low souls: a pink mote on each heartbeat
             if (momN > 0 && G.Chance(.15f * momN)) Fx.Spark(b.p + new Vector2(G.Range(-5, 5), G.Range(2, 16)), new Vector2(-b.v.x * .2f, 30), Pal.Gold, .25f, 1); // momentum: gold motes off the body
 
             // spikes
@@ -156,7 +156,7 @@ namespace Hell
 
         static void DoJump(Body b)
         {
-            b.v.y = JUMP_V; jumpBuf = 0; cutDone = false; b.ground = false; squash = .25f;
+            b.v.y = JUMP_V; jumpBuf = 0; cutDone = false; b.ground = false; squash = .25f; Sfx.Play(Snd.Jump);
             Dust(b);
         }
         static void Dust(Body b) => Fx.Burst(b.p + Vector2.up * 2, DUST, 5, 50, .25f, 2, 100);
