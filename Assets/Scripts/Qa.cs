@@ -872,7 +872,7 @@ namespace Hell
             e.f[0] = 0; god = false; G.P.inv = 0; G.P.hp = G.P.maxHp; int hp = G.P.hp; string last = "", path = ""; int n = 0; bool held = false;
             for (int i = 0; i < 180 && !(e.state == 0 && e.f[1] > 0); i++)
             {
-                Stand(new Vector2(Mathf.Max(G.P.b.p.x, e.b.p.x + 14), y)); // waits in place (it comes to the player)
+                Stand(new Vector2(Mathf.Max(G.P.b.p.x, e.b.p.x + 14), e.b.ground ? e.b.p.y : y)); // waits in place (it comes to the player), on the floor it stands on
                 string now = SkullGoblin.Frame(e); if (now != last && e.state > 0) { path += now.Replace("goblin_", "") + " "; Shot("slam" + n++.ToString("00")); last = now; }
                 if (e.state == 1 && !held && e.st > .2f) { held = true; G.P.inv = 0; e.Hurt(1, Vector2.right); CheckMelee(e.state == 1, "a hit does not break the wind-up"); G.P.inv = 0; }
                 yield return null;
@@ -894,7 +894,7 @@ namespace Hell
             last = ""; path = ""; n = 0;
             for (int i = 0; i < 160 && e.state == 4; i++) { string now = SkullGoblin.Frame(e); if (now != last) { path += now.Replace("goblin_evolve", "") + " "; Shot("evolve" + n++.ToString("00")); last = now; } yield return null; }
             CheckMelee(path.Trim() == "0 1 2 3 4 5", "the evolution plays its six frames: " + path);
-            CheckMelee(SkullGoblin.Big(e) && e.b.w > 25 && e.b.h > 50, $"phase 2 has the troll's body ({e.b.w}x{e.b.h})");
+            CheckMelee(SkullGoblin.Big(e) && e.b.w > 40 && e.b.h > 90, $"phase 2 has the troll's body ({e.b.w}x{e.b.h})");
             // phase 2: walks, then crouches, leaps at the player and slams down with smoke
             Stand(new Vector2(e.b.p.x + 170, y)); e.f[0] = 99; yield return Wait(.3f);
             float wx = e.b.p.x; for (int i = 0; i < 40; i++) { if (i % 6 == 0) Shot("walk" + (i / 6).ToString("00")); yield return null; }
@@ -908,7 +908,7 @@ namespace Hell
             }
             CheckMelee(path.StartsWith("atk0 atk1") && path.Contains("atk3") && path.Contains("atk4") && path.Contains("atk5"), "the leap plays crouch, leap, dive, impact, stand: " + path);
             CheckMelee(top2 > 50, $"it jumps high ({top2:F0} px)"); CheckMelee(Mathf.Abs(e.b.p.x - px0) < SkullGoblin.SLAM_W, $"it lands on the player ({e.b.p.x - px0:F0} px off)");
-            CheckMelee(G.P.hp == hp - 2, $"the slam takes a whole soul ({hp} -> {G.P.hp})"); god = true;
+            CheckMelee(G.P.hp == hp - SkullGoblin.SLAM_DMG, $"the slam takes one and a half souls ({hp} -> {G.P.hp})"); god = true;
             e.Hurt(e.maxHp * .2f, Vector2.right); yield return Wait(.05f); Shot("bar2"); yield return null;
             e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the troll can be killed"); yield return Wait(.3f);
             CheckMelee(System.Array.IndexOf(Enemies.KINDS, SkullGoblin.Kind) < 0, "ordinary waves never pick the goblin");

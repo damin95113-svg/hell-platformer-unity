@@ -6,8 +6,10 @@
 // States: 0 move, 1 wind-up, 2 strike (phase 2: the leap), 3 recover, 4 evolving. f0 cooldown, f1 the strike has landed (2 = it hit).
 // Sheets (bottom-centre pivot; made by _art/skull_goblin/build.py and build_troll.py from the supplied drawings, colours as drawn):
 // phase 1 (40x40, facing LEFT): goblin_idle x1, goblin_run x6, goblin_slam x4 = claws up, swing down, impact, rise.
-// evolve (56x72, facing RIGHT): goblin_evolve x6 = goblin, green muscle, ... armoured troll.
-// phase 2 (facing RIGHT): troll_idle x1 and troll_walk x6 (72x72), troll_atk x6 (72x96) = crouch, leap, fists up, dive, impact, stand.
+// The troll sheets are the drawings' own pixels 1:1 (no shrinking), so the troll is about 120 px tall.
+// evolve (106x137, facing RIGHT): goblin_evolve x6 = goblin, green muscle, ... armoured troll.
+// phase 2 (facing RIGHT): troll_idle x1 (108x118), troll_walk x6 (106x121; played last to first, one frame per STEP px walked),
+// troll_atk x6 (126x178) = crouch, leap, fists up, dive, impact, stand.
 using UnityEngine;
 namespace Hell
 {
@@ -20,11 +22,12 @@ namespace Hell
         // evolution: at EVOLVE_AT of max hp; EVOLVE_FRAME s per frame, the last held to EVOLVE_TIME
         internal const float EVOLVE_AT = .5f, EVOLVE_FRAME = .22f, EVOLVE_TIME = 1.7f;
         // phase 2: walk speed, crouch, leap (up speed, longest throw), landing slam box, rest after
-        internal const float WALK = 52, CROUCH = .55f, LEAP_UP = 400, LEAP_MAX = 300, LEAP_RANGE = 230, SLAM_W = 46, SLAM_H = 34, LAND_REST = .8f;
-        const float WALK_FPS = 8, BIG_W = 30, BIG_H = 56;
+        internal const float WALK = 60, CROUCH = .55f, LEAP_UP = 400, LEAP_MAX = 300, LEAP_RANGE = 240, SLAM_W = 58, SLAM_H = 40, LAND_REST = .8f;
+        internal const int SLAM_DMG = 3; // in half souls: one and a half souls
+        const float STEP = 12, BIG_W = 44, BIG_H = 100; // STEP: px walked per walk frame, the planted foot's travel in the drawings
         static readonly Color DUST = new(.45f, .3f, .3f), SMOKE = new(.52f, .47f, .46f), SMOKE_DARK = new(.3f, .26f, .27f);
 
-        class Pose { public string sheet = "goblin_idle", old; public int frame, oldFrame; public float blend, squash = 1; public bool big; }
+        class Pose { public string sheet = "goblin_idle", old; public int frame, oldFrame; public float blend, squash = 1, walked; public bool big; }
         static Pose Of(Enemy e) => (Pose)(e.data ??= new Pose());
         internal static string Frame(Enemy e) => Of(e).sheet + Of(e).frame;
         internal static bool Big(Enemy e) => Of(e).big;
@@ -86,7 +89,7 @@ namespace Hell
             var b = e.b; Enemies.Steer(e, 0);
             int fr = Mathf.Min(5, (int)(e.st / EVOLVE_FRAME));
             if (G.Chance(.5f)) Fx.Spark(b.p + new Vector2(G.Range(-14, 14), G.Range(4, 20 + fr * 7)), new Vector2(G.Range(-20, 20), G.Range(20, 60)), G.Chance(.5f) ? SMOKE : new Color(.45f, .6f, .4f), .45f, 2, -40);
-            if (fr >= 3 && !Big(e)) Grow(e); // the body is troll-sized from the fourth frame on
+            if (fr >= 1 && !Big(e)) Grow(e); // the body is troll-sized from the second frame on
             if (e.st >= EVOLVE_TIME) { Enemies.Go(e, 0); e.f[0] = .6f; Cam.Shake(3); Smoke(b.p, 18); }
         }
 
@@ -109,8 +112,10 @@ namespace Hell
             var b = e.b; float ax = Mathf.Abs(d.x);
             if (e.state == 0)
             {
-                if (ax > 6) e.face = e.ToPlayer;
-                Enemies.Walk(e, ax > 20 ? WALK * Spd : 0, false);
+                // plods at the player; steps up on ledges and over gaps like the others (Chase), never runs
+                // the speed ramps here: Steer reads a jump from rest to WALK (over 60 px/s) as a shove and never gets there
+                float was = b.v.x; Enemies.Chase(e, d, WALK * Spd);
+                b.v.x = Mathf.MoveTowards(was, ax > 20 ? e.face * WALK * Spd : 0, 500 * G.DT);
                 if (b.ground && e.f[0] <= 0 && ax < LEAP_RANGE && d.y < 90 && d.y > -60) { e.face = e.ToPlayer; e.f[1] = 0; Enemies.Go(e, 1); }
             }
             else if (e.state == 1) // crouches: the telegraph; then throws itself at where the player is now
@@ -129,7 +134,7 @@ namespace Hell
                 if (e.st > .08f && b.ground)
                 {
                     b.v.x = 0; e.f[1] = 1; Cam.Shake(5);
-                    if (Player.HurtIn(SlamBox(e), 2, e.C)) e.f[1] = 2;
+                    if (Player.HurtIn(SlamBox(e), SLAM_DMG, e.C)) e.f[1] = 2;
                     Smoke(b.p, 26);
                     Enemies.Go(e, 3);
                 }
@@ -159,8 +164,9 @@ namespace Hell
             {
                 if (e.state == 0)
                 {
-                    if (Mathf.Abs(e.b.v.x) > 8) { sheet = "troll_walk"; frame = Draw.Anim(sheet, WALK_FPS, e.t); crisp = true; }
-                    else { sheet = "troll_idle"; frame = 0; squash = 1 + .02f * Mathf.Sin(e.t * 3); }
+                    // the feet stay planted: one frame per STEP px actually walked; the sheet's feet travel forward, so it plays backward
+                    if (Mathf.Abs(e.b.v.x) > 8) { p.walked += Mathf.Abs(e.b.v.x) * G.DT; sheet = "troll_walk"; frame = 5 - (int)(p.walked / STEP) % 6; crisp = true; }
+                    else { p.walked = 0; sheet = "troll_idle"; frame = 0; squash = 1 + .015f * Mathf.Sin(e.t * 3); }
                 }
                 else
                 {
@@ -203,7 +209,7 @@ namespace Hell
             if (p.blend > 0 && p.old != null && e.flash <= 0)
                 Draw.Sprite(p.old, p.oldFrame, e.b.p, Flip(p.old, e.face), 21, Color.white.A(seen * p.blend / BLEND * .7f), 0, sx, false, sy);
             if (e.state == 1) Enemies.DrawWindupMark(e, e.st / (p.big ? CROUCH : WIND));
-            Enemies.DrawEliteBar(e, e.b.p.y + (p.big ? 76 : 46), p.big ? 46 : 30);
+            Enemies.DrawEliteBar(e, e.b.p.y + (p.big ? 126 : 46), p.big ? 60 : 30);
         }
     }
 }
