@@ -59,7 +59,7 @@ namespace Hell
                 for (int i = big ? 6 : 4; i > 0; i--) Fx.Spark(e.C, cut * G.Range(120, 260) + new Vector2(0, G.Range(-60, 120)), Color.white, .15f, 2);
                 Cam.Kick(cut * (big ? 6 : 4));
             });
-            if (big) Shots.Erase(s => (V.Closest(from + cut * (inset + h / 2), from + cut * (inset + w - h / 2), s.p) - s.p).magnitude <= h / 2 + s.r, GOLD);
+            if (big) Weapons.Erased(Shots.Erase(s => (V.Closest(from + cut * (inset + h / 2), from + cut * (inset + w - h / 2), s.p) - s.p).magnitude <= h / 2 + s.r, GOLD), from);
             arcs.Add(new Arc { p = from + cut * (inset + w / 2), aim = cut, dir = dir, step = step, t = 0 });
             step = (step + 1) % 3;
             return true;

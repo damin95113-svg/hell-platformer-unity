@@ -200,6 +200,7 @@ namespace Hell
         static void OnKill(Enemy e)
         {
             if (e != cur) return;
+            if (e.data is B bd) Town.BossBeaten(bd.d.id);
             if (e.data is B { d: { id: FURFUR } } s) { cur = null; FurDie(e, s); return; } // the fight ends with its death scene
             cur = null; done = true; EndFight(e.C);
             if (G.floor < G.LAST) Props.SpawnChoice(new Vector2(e.b.p.x, floorY), L, R);

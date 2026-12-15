@@ -15,7 +15,22 @@ namespace Hell
         {
             ["halo"] = 30, ["bell"] = 30, ["water"] = 40, ["harp"] = 50, ["censer"] = 50, ["lance"] = 60, ["cherub"] = 70, ["trumpet"] = 80,
             ["die13"] = 20, ["twins"] = 20, ["cloak"] = 25, ["hourglass"] = 25, ["maw"] = 40, ["receipt"] = 40, ["crown"] = 60, ["heart"] = 60,
+            // hell items (doc: 희귀 335, 영웅 630, 전설 320 crowns in all); BOSS_KEY items are open only by a first kill, never bought
+            ["ash"] = 25, ["wick"] = 25, ["staticcloak"] = 25, ["afterimage"] = 30, ["orb"] = 30, ["ward"] = 40, ["parry"] = 30,
+            ["furnace"] = 50, ["overload"] = 50, ["pact"] = 50, ["paper"] = 50, ["twinshadow"] = 60, ["goldarmor"] = 50, ["thread"] = 60, ["headhunter"] = 50, ["maiden"] = 50,
+            ["throne"] = 80, ["shadowlord"] = 80, ["greedking"] = 80, ["corruptgrail"] = 80, ["trident"] = 0, ["featherguard"] = 0,
         };
+        /// Items a boss opens on its first defeat: item -> boss id, and the line the codex shows while it is locked.
+        static readonly Dictionary<string, (string boss, string hint)> BOSS_KEY = new()
+        {
+            ["trident"] = ("furfur", "푸르푸르를 쓰러뜨리면 해금"), ["featherguard"] = ("angel", "타락천사를 쓰러뜨리면 해금"),
+        };
+        /// A boss went down: the item it guards opens for good.
+        public static void BossBeaten(string boss)
+        {
+            foreach (var kv in BOSS_KEY)
+                if (kv.Value.boss == boss && Hub.M.open is { } open && !open.Contains(kv.Key)) { open.Add(kv.Key); Hub.Save(); Hud.Toast(Items.HellName(kv.Key) + " 해금"); }
+        }
         // blessings: id, name, effect, price. The numbers act in Items.Rebuild; "tarot" is paid out by StartRun.
         static readonly (string id, string n, string d, int cost)[] BLESSINGS =
         {
@@ -36,6 +51,8 @@ namespace Hell
         /// True if a relic or hell item may turn up in a run.
         public static bool Has(string id) => !PRICE.ContainsKey(id) || Hub.M.open.Contains(id);
         public static int Price(string id) => PRICE.TryGetValue(id, out int c) ? c : 0;
+        /// Everything that starts locked (Items checks every key names a real relic or item).
+        public static IEnumerable<string> Locked => PRICE.Keys;
 
         // ---------- blessing ----------
         /// The blessing at work in this run, or null.
@@ -64,7 +81,7 @@ namespace Hell
         // ---------- buying ----------
         public static bool Unlock(string id)
         {
-            int c = Price(id); if (Has(id) || Hub.M.crowns < c) return false;
+            int c = Price(id); if (Has(id) || BOSS_KEY.ContainsKey(id) || Hub.M.crowns < c) return false;
             Hub.M.crowns -= c; Hub.M.open.Add(id); Hub.Save(); Flash(id); return true;
         }
         public static bool Bless(int i)
@@ -113,7 +130,7 @@ namespace Hell
 
         // ---------- screens (G.modal == Modal.Town) ----------
         static readonly Color FILL = new Color32(22, 6, 12, 245), CELL = new Color32(44, 18, 28, 255), SHADE = new(.02f, .01f, .02f, 1);
-        static string who; static int at, openFrame; static float shown;
+        static string who; static int at, openFrame, top; static float shown; // top: first codex row on screen
         public static void Open(string id)
         {
             who = id; at = 0; shown = Hub.M.crowns; openFrame = Time.frameCount; G.modal = Modal.Town;
@@ -165,15 +182,19 @@ namespace Hell
             if (Key(KeyCode.D) || Key(KeyCode.RightArrow)) at = (at + 1) % ids.Count;
             if (Key(KeyCode.W) || Key(KeyCode.UpArrow)) at = at >= COLS ? at - COLS : at;
             if (Key(KeyCode.S) || Key(KeyCode.DownArrow)) at = Mathf.Min(ids.Count - 1, at + COLS);
-            for (int i = 0; i < ids.Count; i++)
+            float wheel = Input.mouseScrollDelta.y; if (wheel != 0) at = Mathf.Clamp(at - (int)Mathf.Sign(wheel) * COLS, 0, ids.Count - 1);
+            const int VIS = 4; at = Mathf.Clamp(at, 0, ids.Count - 1); // four rows fit; the page follows the selection
+            top = Mathf.Clamp(top, at / COLS - VIS + 1, at / COLS); top = Mathf.Clamp(top, 0, Mathf.Max(0, rows - VIS));
+            if (rows > VIS) Ui.Label(new Rect(x0 + 22, 78 + VIS * (S + 8) - 6, 6 * (S + 4), 16), (top > 0 ? "▲ " : "") + $"{top + 1}-{Mathf.Min(rows, top + VIS)} / {rows}줄" + (top + VIS < rows ? " ▼" : ""), 12, Color.gray, TextAnchor.MiddleCenter);
+            for (int i = top * COLS; i < Mathf.Min(ids.Count, (top + VIS) * COLS); i++)
             {
-                var r = new Rect(x0 + 22 + i % COLS * (S + 4), 78 + i / COLS * (S + 8), S, S); string id = ids[i]; bool has = Has(id);
+                var r = new Rect(x0 + 22 + i % COLS * (S + 4), 78 + (i / COLS - top) * (S + 8), S, S); string id = ids[i]; bool has = Has(id);
                 var o = Items.Info(kind, id); int grade = kind == "hell" ? o.grade : 0;
                 if (Ui.Click(Ui.Hover(r))) at = i;
                 Ui.Frame(r, Color.Lerp(has ? CELL : new Color32(58, 44, 54, 255), Pal.Gold, Glow(id)), i == at ? Color.white : grade > 0 ? Items.GradeCol(grade).A(has ? .8f : .35f) : Pal.Gold.A(has ? .7f : .25f), i == at ? 3 : 1);
                 var icon = new Rect(r.center.x - 24, r.y + (has ? 12 : 8), 48, 48);
                 if (has) { Hud.Icon(icon, o); Ui.Label(new Rect(r.x + 2, r.yMax - 28, S - 4, 24), Plain(kind, o), 11, Color.white, TextAnchor.MiddleCenter); }
-                else { Ui.Sprite(icon, o.sheet, o.frame, SHADE); Ui.Label(new Rect(r.x, r.yMax - 30, S, 26), "★ " + Price(id), 15, Hub.M.crowns >= Price(id) ? Pal.Gold : Color.gray, TextAnchor.MiddleCenter); }
+                else { Ui.Sprite(icon, o.sheet, o.frame, SHADE); Ui.Label(new Rect(r.x, r.yMax - 30, S, 26), BOSS_KEY.ContainsKey(id) ? "보스" : "★ " + Price(id), 15, !BOSS_KEY.ContainsKey(id) && Hub.M.crowns >= Price(id) ? Pal.Gold : Color.gray, TextAnchor.MiddleCenter); }
             }
             // the page of the selected entry
             string sel = ids[at]; var info = Items.Info(kind, sel); bool open = Has(sel);
@@ -187,6 +208,7 @@ namespace Hell
             Ui.Label(new Rect(page.x + 16, page.y + 210, page.width - 32, 90), open ? kind == "relic" ? Items.Relic(sel).d : info.desc : "해금하면 정체가 드러나고,\n모험 중에 나오기 시작한다.", 15, open ? Color.white : Color.gray, TextAnchor.UpperCenter);
             var buy = new Rect(page.x + 43, page.yMax - 56, 180, 38);
             if (open) Ui.Label(buy, "해금됨", 16, Pal.Gold, TextAnchor.MiddleCenter);
+            else if (BOSS_KEY.TryGetValue(sel, out var key)) Ui.Label(buy, key.hint, 15, Pal.Ember, TextAnchor.MiddleCenter);
             else
             {
                 bool can = Hub.M.crowns >= Price(sel);
