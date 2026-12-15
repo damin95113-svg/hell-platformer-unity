@@ -11,6 +11,7 @@
 //   -qafloor 15 = map and staging checks: 15 rows, Esc back, heal room, the five events, boss entrance, death.
 //   -qafloor 19 = Furfur checks: floor 1 boss, hover, thunder, summoning circle and homing bullets, blending, with stills.
 //   -qafloor 17 = elite rider checks: both attacks, poise, blending, elite rooms, with stills.
+//   -qafloor 22 = elite skull goblin checks: run speed, the slam's poses and reach, poise, elite rooms, with stills.
 //   -qafloor 16 = town checks: people, unlocks and the pools they gate, blessings, save.
 // WebGL: the same flags as a URL query (index.html?autoshot=web&qafloor=12). Stills are offscreen 960x540 and go to the console as "QA png <file> <base64>"; Application.Quit does nothing there.
 // F9 (debug): panel to jump to any floor or room type.
@@ -837,6 +838,47 @@ namespace Hell
             yield return Wait(.3f); CheckMelee(Props.Count("hell") == 5 && Bosses.CircleK == 0, "then leaves the reward"); yield return Wait(.5f); CheckMelee(G.room.cleared, "and opens the way"); yield return null; Application.Quit();
         }
 
+        IEnumerator GoblinFlow()
+        {
+            G.NewRun(); god = true; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
+            foreach (var (sheet, count) in new[] { ("goblin_idle", 1), ("goblin_run", 6), ("goblin_slam", 4) }) CheckMelee(Draw.Has(sheet) && Draw.Frames(sheet) == count, $"{sheet} has {count} frames");
+            float y = G.room.spawn.y; Stand(new Vector2(360, y));
+            var e = Enemies.SpawnElite(SkullGoblin.Kind, new Vector2(70, y), 1); e.f[0] = 99; yield return Wait(.7f);
+            float x0 = e.b.p.x, top = 0; for (int i = 0; i < 60; i++) { top = Mathf.Max(top, Mathf.Abs(e.b.v.x)); if (i % 5 == 0) Shot("run" + (i / 5).ToString("00")); yield return null; }
+            float speed = e.b.p.x - x0, want = SkullGoblin.RUN * (1 + .04f * (G.floor - 1));
+            CheckMelee(Mathf.Abs(top - want) < 2 && speed > want * .85f, $"it runs as fast as the small imp ({speed:F0} px in 1 s, top {top:F0}, want {want:F0})");
+            // the slam: stills on every pose change; it must land on a player standing in reach
+            G.enemies.Clear(); Stand(new Vector2(260, y)); e = Enemies.SpawnElite(SkullGoblin.Kind, new Vector2(150, y), 1); e.f[0] = 99; yield return Wait(.8f);
+            e.f[0] = 0; god = false; G.P.inv = 0; G.P.hp = G.P.maxHp; int hp = G.P.hp; string last = "", path = ""; int n = 0; bool held = false;
+            for (int i = 0; i < 180 && !(e.state == 0 && e.f[1] > 0); i++)
+            {
+                Stand(new Vector2(Mathf.Max(G.P.b.p.x, e.b.p.x + 14), y)); // waits in place (it comes to the player)
+                string now = SkullGoblin.Frame(e); if (now != last && e.state > 0) { path += now.Replace("goblin_", "") + " "; Shot("slam" + n++.ToString("00")); last = now; }
+                if (e.state == 1 && !held && e.st > .2f) { held = true; G.P.inv = 0; e.Hurt(1, Vector2.right); CheckMelee(e.state == 1, "a hit does not break the wind-up"); G.P.inv = 0; }
+                yield return null;
+            }
+            CheckMelee(path.StartsWith("slam0 slam1 slam2 slam3"), "the slam plays its four poses in order: " + path);
+            CheckMelee(G.P.hp < hp, $"the slam lands on a player in reach ({hp} -> {G.P.hp})"); god = true;
+            // out of reach behind it: the claws come down in front only
+            G.enemies.Clear(); G.P.hp = G.P.maxHp; e = Enemies.SpawnElite(SkullGoblin.Kind, new Vector2(150, y), 1); e.face = 1; Enemies.Go(e, 2); e.f[1] = 0;
+            Stand(new Vector2(150 - 40, y)); god = false; G.P.inv = 0; hp = G.P.hp; e.f[7] = 0;
+            for (int i = 0; i < 20; i++) { e.face = 1; yield return null; }
+            CheckMelee(G.P.hp == hp, $"a player behind it is not hit ({hp} -> {G.P.hp})"); god = true;
+            e.Hurt(e.maxHp * .4f, Vector2.right); yield return Wait(.05f); Shot("bar"); yield return null;
+            e.Hurt(1e9f, Vector2.zero); CheckMelee(e.dead, "the goblin can be killed"); yield return Wait(.3f);
+            CheckMelee(System.Array.IndexOf(Enemies.KINDS, SkullGoblin.Kind) < 0, "ordinary waves never pick the goblin");
+            int seen = 0, stuck = 0;
+            for (int f = 1; f <= 6; f++) for (int k = 0; k < 6; k++)
+            {
+                G.floor = f; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, true, true);
+                var s = G.enemies.Find(q => q.kind == SkullGoblin.Kind); if (s == null) continue; seen++; s.f[0] = 99;
+                var body = s.R; for (float px = body.xMin + 1; px < body.xMax; px += 4) for (float py = body.yMin + 2; py < body.yMax; py += 4) if (G.room.Solid(new Vector2(px, py))) { stuck++; px = 1e9f; break; }
+                if (seen == 1) { Stand(s.b.p + new Vector2(-70, 0)); yield return Wait(1f); Shot("room"); yield return null; }
+            }
+            CheckMelee(seen > 0, $"elite rooms bring the goblin too ({seen}/36)"); CheckMelee(stuck == 0, $"no goblin starts inside a wall ({stuck})");
+            yield return null; Application.Quit();
+        }
+
         IEnumerator RiderFlow()
         {
             G.NewRun(); god = true; G.floor = 2; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
@@ -875,10 +917,10 @@ namespace Hell
             for (int f = 1; f <= 6; f++) for (int k = 0; k < 4; k++)
             {
                 G.floor = f; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); tries++;
-                Enemies.SpawnWave(G.room, true, true); var r = G.enemies.Find(q => q.kind == Rider.Kind); if (r == null) continue; good++;
+                Enemies.SpawnWave(G.room, true, true); var r = G.enemies.Find(q => q.kind is Rider.Kind or SkullGoblin.Kind); if (r == null) continue; good++;
                 r.f[0] = 99; var body = r.R; for (float px = body.xMin + 1; px < body.xMax; px += 6) for (float py = body.yMin + 2; py < body.yMax; py += 6) if (G.room.Solid(new Vector2(px, py))) { stuck++; px = 1e9f; break; }
             }
-            CheckMelee(good == tries, $"every elite second wave brings a rider ({good}/{tries})"); CheckMelee(stuck == 0, $"no rider starts inside a wall ({stuck})");
+            CheckMelee(good == tries, $"every elite second wave brings an elite, rider or goblin ({good}/{tries})"); CheckMelee(stuck == 0, $"no elite starts inside a wall ({stuck})");
             G.floor = 3; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, true, true); var boss = G.enemies.Find(q => q.kind == Rider.Kind);
             if (boss != null) { Stand(boss.b.p + Vector2.left * 60); yield return Wait(1f); Shot("room"); yield return null; }
             yield return null; Application.Quit();
@@ -890,6 +932,7 @@ namespace Hell
             if (qfloor == 10) { yield return MeleePrototype(); yield break; }
             if (qfloor == 19) { yield return FurfurFlow(); yield break; }
             if (qfloor == 17) { yield return RiderFlow(); yield break; }
+            if (qfloor == 22) { yield return GoblinFlow(); yield break; }
             if (qfloor == 16) { yield return TownFlow(); yield break; }
             if (qfloor == 15) { yield return MapAndStage(); yield break; }
             if (qfloor == 14) { yield return ItemFlow(); yield break; }

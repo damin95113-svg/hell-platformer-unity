@@ -19,6 +19,7 @@ namespace Hell
             ["blade"] = (13, 11, 19, .35f, false, false, 1),
             ["guard"] = (18, 16, 22, .5f, false, false, 1),
             [Rider.Kind] = (85, 34, 46, Rider.AXE_WIND, false, true, 1), // the elite rooms' rider, see Rider.cs
+            [SkullGoblin.Kind] = (55, 16, 24, SkullGoblin.WIND, false, true, 1), // the elite rooms' skull goblin, see SkullGoblin.cs
             ["brute"] = (18, 26, 34, .6f, false, true, 4), ["slime"] = (8, 14, 10, .4f, false, false, 1),
             // drawn kinds by size class (cell): small ghoul and spitter (24x24), medium cultist (32x40) and ram (48x40), large behemoth (72x64)
             ["ram"] = (22, 28, 26, .7f, false, false, 1), ["ghoul"] = (9, 10, 15, .3f, false, false, 1),
@@ -32,7 +33,7 @@ namespace Hell
         static readonly Queue<string> queue = new(); // the rest of the current wave, sent in as the field thins
         static Room queueRoom; static bool queueInner; static float trickle;
         static readonly Color BILE = new(1, .62f, .12f), FIRE = new(1, .42f, .12f);
-        public static readonly string[] KINDS = K.Keys.Where(k => k != Rider.Kind).ToArray(); // the kinds ordinary waves pick from
+        public static readonly string[] KINDS = K.Keys.Where(k => k is not (Rider.Kind or SkullGoblin.Kind)).ToArray(); // the kinds ordinary waves pick from (elites come only by SpawnWave's elite)
         const float SNIPE_WIND = .95f, SNIPE_LOCK = .25f, SNIPE_SPEED = 360, SNIPE_RANGE = 400; // the archer: aims, holds still, then looses one fast arrow
         static readonly float[] HARD = { 1, 1, 1.4f, 1.8f, 2.2f };
         const float HP_UP = 6;
@@ -133,7 +134,11 @@ namespace Hell
                 3 => new[] { "hound", "blade", "imp" },
                 _ => null
             };
-            if (elite && inner) SpawnElite(Rider.Kind, Rider.Roomiest(points), 1);
+            if (elite && inner) // the elite room's elite: the rider or the skull goblin, one or the other
+            {
+                if (G.Chance(.5f)) SpawnElite(Rider.Kind, Rider.Roomiest(points), 1);
+                else SpawnElite(SkullGoblin.Kind, points[points.Length - 1], 1); // the point farthest from the door: it comes running
+            }
             if (fixedKinds != null)
             {
                 for (int i = 0; i < Mathf.Min(fixedKinds.Length, points.Length); i++) SpawnAt(fixedKinds[i], points[i]);
@@ -455,6 +460,7 @@ namespace Hell
                     break;
 
                 case Rider.Kind: Rider.Think(e, d); break;
+                case SkullGoblin.Kind: SkullGoblin.Think(e, d); break;
 
                 case "slime": // f0 wait between hops
                     if (e.state == 0)
@@ -588,6 +594,7 @@ namespace Hell
         static void DrawE(Enemy e)
         {
             if (e.kind == Rider.Kind) { Rider.Show(e); return; }
+            if (e.kind == SkullGoblin.Kind) { SkullGoblin.Show(e); return; }
             bool atk = e.state >= 1 && e.state <= 3;
             string sh = Silhouette(e.kind) + (atk ? "_atk" : "_move");
             int fr = atk ? e.state - 1 : Draw.Anim(sh, 8, e.t);
