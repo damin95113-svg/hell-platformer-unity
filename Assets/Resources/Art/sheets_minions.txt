@@ -41,3 +41,7 @@ cultist_move 32 40
 cultist_atk 32 40
 behemoth_move 72 64
 behemoth_atk 72 64
+# small imp (Enemies.cs "smallimp"): from the supplied drawings, built by _art/small_imp/build.py. _move x6 run loop, _hit x2 (flinch), _atk x4 = wind-up, thrust, impact, recover
+smallimp_move 44 36
+smallimp_hit 44 36
+smallimp_atk 44 36

@@ -11,6 +11,7 @@
 //   -qafloor 15 = map and staging checks: 15 rows, Esc back, heal room, the five events, boss entrance, death.
 //   -qafloor 19 = Furfur checks: floor 1 boss, hover, thunder, summoning circle and homing bullets, blending, with stills.
 //   -qafloor 17 = elite rider checks: both attacks, poise, blending, elite rooms, with stills.
+//   -qafloor 20 = small imp checks: sheets, the run at the player, the jab, the flinch, waves, with stills (<prefix>_si_*).
 //   -qafloor 16 = town checks: people, unlocks and the pools they gate, blessings, save.
 // WebGL: the same flags as a URL query (index.html?autoshot=web&qafloor=12). Stills are offscreen 960x540 and go to the console as "QA png <file> <base64>"; Application.Quit does nothing there.
 // F9 (debug): panel to jump to any floor or room type.
@@ -884,12 +885,58 @@ namespace Hell
             yield return null; Application.Quit();
         }
 
+        IEnumerator SmallImpFlow()
+        {
+            const string K = Enemies.SmallImp.Kind;
+            G.NewRun(); G.floor = 1; Rooms.DebugEnter(RoomType.Heal); yield return Wait(.8f);
+            foreach (var (sheet, count) in new[] { (K + "_move", 6), (K + "_hit", 2), (K + "_atk", 4) }) CheckMelee(Draw.Has(sheet) && Draw.Frames(sheet) == count, $"{sheet} has {count} frames");
+            float y = G.room.spawn.y; G.enemies.Clear(); god = true; Stand(new Vector2(340, y));
+            var e = Enemies.Spawn(K, new Vector2(100, y)); e.face = 1; e.f[0] = 99; // no jab yet: watch it run
+            yield return Wait(.55f); float from = e.b.p.x; int t = 0;
+            for (; t < 240 && G.PC.x - e.b.p.x > 40; t++) { if (t % 6 == 0 && t < 72) Shot("si_run" + (t / 6).ToString("00")); yield return null; }
+            float speed = (e.b.p.x - from) / Mathf.Max(1, t) * 60;
+            CheckMelee(speed > 95, $"runs at the player at {speed:F0} px/s (player 135)");
+            // the jab: wind-up, thrust, impact, recover
+            god = false; G.P.inv = 0; int souls = G.P.hp; e.f[0] = 0; bool wound = false, struck = false;
+            for (int i = 0; i < 120 && !(struck && e.state == 3); i++)
+            {
+                Stand(new Vector2(e.b.p.x + 20 * e.face, y));
+                if (e.state == 1 && !wound) { wound = true; yield return Wait(.2f); Shot("si_wind"); }
+                if (e.state == 2 && !struck) { struck = true; Shot("si_jab"); }
+                yield return null;
+            }
+            CheckMelee(wound && struck, "winds up, then jabs");
+            CheckMelee(G.P.hp == souls - 1, $"the jab takes one half soul ({souls} -> {G.P.hp})");
+            god = true; yield return Wait(.1f); Shot("si_recover"); yield return Wait(.6f);
+            // the flinch: hit pose, no chasing while it lasts
+            Stand(new Vector2(e.b.p.x + 120, y)); e.f[0] = 99; yield return Wait(.3f);
+            e.Hurt(1, Vector2.left, null, 60); yield return null;
+            CheckMelee(Enemies.SmallImp.Flinching(e), "a hit makes it flinch"); Shot("si_hit0"); yield return Wait(.17f); Shot("si_hit1");
+            yield return Wait(.2f); CheckMelee(!Enemies.SmallImp.Flinching(e), "the flinch ends");
+            float gap = Mathf.Abs(G.PC.x - e.C.x); yield return Wait(.5f);
+            CheckMelee(Mathf.Abs(G.PC.x - e.C.x) < gap - 30, "after the flinch it runs at the player again");
+            // a hit during the wind-up still breaks the attack
+            Stand(new Vector2(e.b.p.x + 20 * e.face, y)); e.f[0] = 0; for (int i = 0; i < 90 && e.state != 1; i++) { Stand(new Vector2(e.b.p.x + 20 * e.face, y)); yield return null; }
+            e.Hurt(1, Vector2.right); CheckMelee(e.state == 3 && e.stun > .2f && Enemies.SmallImp.Flinching(e), "a hit in the wind-up breaks the jab");
+            // it chases a player it cannot see (high up and far away)
+            G.enemies.Clear(); e = Enemies.Spawn(K, new Vector2(60, y)); e.f[0] = 99; Stand(new Vector2(420, y)); yield return Wait(.5f); from = e.b.p.x; yield return Wait(1f);
+            CheckMelee(e.b.p.x - from > 80, $"keeps after a far player ({e.b.p.x - from:F0} px in 1 s)");
+            int seen = 0;
+            for (int i = 0; i < 20; i++) { G.floor = 1; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.SpawnWave(G.room, false, false); Enemies.DropWave(); if (G.enemies.Exists(q => q.kind == K)) seen++; }
+            CheckMelee(seen > 0, $"floor 1 waves bring small imps ({seen}/20)");
+            G.floor = 1; Rooms.DebugEnter(RoomType.Fight); G.enemies.Clear(); Enemies.DropWave();
+            for (int i = 0; i < 3; i++) Enemies.Spawn(K, G.room.spawn + Vector2.right * (110 + 30 * i));
+            yield return Wait(1.4f); Shot("si_room"); yield return null;
+            yield return null; Application.Quit();
+        }
+
         IEnumerator Run()
         {
             if (qfloor == 11) { yield return DepthPrototype(); yield break; }
             if (qfloor == 10) { yield return MeleePrototype(); yield break; }
             if (qfloor == 19) { yield return FurfurFlow(); yield break; }
             if (qfloor == 17) { yield return RiderFlow(); yield break; }
+            if (qfloor == 20) { yield return SmallImpFlow(); yield break; }
             if (qfloor == 16) { yield return TownFlow(); yield break; }
             if (qfloor == 15) { yield return MapAndStage(); yield break; }
             if (qfloor == 14) { yield return ItemFlow(); yield break; }
