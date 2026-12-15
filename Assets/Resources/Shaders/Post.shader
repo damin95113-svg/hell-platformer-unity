@@ -1,4 +1,5 @@
 // The camera's last step (Look.OnRenderImage): bloom, the grade of the floor's theme, vignette, hurt edge, flash, the iris between rooms.
+// The grade is already a split tone: _Shadow (cool) and _High (warm) blend by luminance.
 Shader "Hell/Post"
 {
     Properties { _MainTex ("", 2D) = "white" {} }
@@ -8,7 +9,7 @@ Shader "Hell/Post"
         CGINCLUDE
         #include "UnityCG.cginc"
         sampler2D _MainTex, _B1, _B2, _B3; float4 _MainTex_TexelSize;
-        float4 _Dir, _Shadow, _High, _Lift, _Flash, _Iris; // _Iris: centre uv, radius in screen heights, aspect
+        float4 _Dir, _Shadow, _High, _Lift, _Flash, _Iris, _Grain; // _Iris: centre uv, radius in screen heights, aspect; _Grain: amount, seed
         float _Thresh, _Bloom, _Sat, _Vig, _Hurt, _Aberr, _Px;
         struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
         v2f vert(appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
@@ -40,6 +41,10 @@ Shader "Hell/Post"
             half v = smoothstep(.38, .95, length(q * float2(1.1, 1.25)));
             c *= 1 - _Vig * v;
             c += half3(.6, .02, .08) * _Hurt * v;
+            // film grain, one value per world pixel so the art stays crisp; out of the highlights, so shots stay clean (hash without sine: Dave Hoskins)
+            float3 g = frac(floor(uv * float2(_Iris.w, 1) * _Px).xyx * .1031 + _Grain.y * float3(1, 1.7, 2.3));
+            g += dot(g, g.yzx + 33.33);
+            c += (frac((g.x + g.y) * g.z) - .5) * _Grain.x * (1 - t);
             c = lerp(c, _Flash.rgb, _Flash.a);
             float2 e = floor((uv - _Iris.xy) * float2(_Iris.w, 1) * _Px) / _Px; // the iris closes on the world's pixel grid
             c *= step(length(e), _Iris.z);

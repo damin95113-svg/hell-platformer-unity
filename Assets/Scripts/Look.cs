@@ -120,6 +120,7 @@ namespace Hell
             post.SetColor("_Flash", flashCol.A(flashMax > 0 ? flashCol.a * Ease.In(flashT / flashMax) : 0));
             post.SetVector("_Iris", new Vector4(irisAt.x, irisAt.y, G.room == null ? 9 : iris, (float)src.width / src.height));
             post.SetFloat("_Px", eye.orthographicSize * 2);
+            post.SetVector("_Grain", new Vector4(.035f, Mathf.Repeat(Mathf.Floor(time * 12) * .6180339f, 1))); // a new grain 12 times a second, not every frame
             Graphics.Blit(src, dst, post, 2);
             RenderTexture.ReleaseTemporary(b1); RenderTexture.ReleaseTemporary(b2); RenderTexture.ReleaseTemporary(b3);
         }
