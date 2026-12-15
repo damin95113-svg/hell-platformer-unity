@@ -521,6 +521,7 @@ namespace Hell
                 if (G.Chance(.6f)) { var from = q.p + V.Dir(G.Range(0, 6.283f)) * 28; Fx.Spark(from, (q.p - from) * 3, FIRE, .3f, 2); }
                 if (q.age < FUSE) return;
                 q.dead = true; Cam.Shake(2); Fx.Burst(q.p, FIRE, 14, 120, .4f, 3);
+                if (G.room == null || G.room.cleared) return; // the room is already won: no ring after the fact
                 for (int i = 0; i < BLAST_N; i++) Bullet(q.p, V.Dir((i + .5f) * 6.283f / BLAST_N) * 105 * Spd);
             };
         }
@@ -687,7 +688,7 @@ namespace Hell
                         Draw.Rect(new Rect(x - 2, e.b.p.y + 2, 4, h), Pal.Gold, 22);
                         Draw.Rect(new Rect(x - 1, e.b.p.y + 4, 2, h - 4), new Color(1, .95f, .7f), 23);
                     }
-                    if (a == BLAST && G.Chance(.25f)) Fx.Spark(e.C + new Vector2(G.Range(-4, 4), e.b.h * .3f), new Vector2(G.Range(-10, 10), G.Range(20, 40)), FIRE, .3f, 1); // it smoulders
+                    if (a == BLAST && G.modal == null && G.Chance(.25f)) Fx.Spark(e.C + new Vector2(G.Range(-4, 4), e.b.h * .3f), new Vector2(G.Range(-10, 10), G.Range(20, 40)), FIRE, .3f, 1); // it smoulders
                 }
             }
             if (e.kind is "blade" or "guard")

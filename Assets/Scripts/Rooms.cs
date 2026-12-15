@@ -901,7 +901,7 @@ namespace Hell
                 if (r.type == RoomType.Fight)
                 {
                     G.OnRoomClear?.Invoke();
-                    if (Elite) { Props.Spawn("hell", r.slots[0], Items.RandomHell()); Hud.Banner("정예 처치", "현상금으로 아이템이 떨어졌다"); }
+                    if (Elite && Items.HellLeft(1)) { Props.Spawn("hell", r.slots.Count > 1 ? r.slots[1] : r.slots[0] + Vector2.right * 40, Items.RandomHell()); Hud.Banner("정예 처치", "현상금으로 아이템이 떨어졌다"); }
                 }
                 else if (r.type == RoomType.Boss && G.floor == G.LAST) { G.modal = Modal.Win; return; }
             }
