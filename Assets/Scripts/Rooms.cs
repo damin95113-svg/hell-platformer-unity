@@ -933,7 +933,11 @@ namespace Hell
                     if (mod == 2) Props.DropBlood(r.slots[0] + Vector2.up * 8, DARK_GOLD + 5 * G.floor);
                     if (Elite && Items.HellLeft(1)) { Props.Spawn("hell", r.slots.Count > 1 ? r.slots[1] : r.slots[0] + Vector2.right * 40, Items.RandomHell(1)); Hud.Banner("정예 처치", "현상금으로 아이템이 떨어졌다"); }
                 }
-                else if (r.type == RoomType.Boss && G.floor == G.LAST) { G.modal = Modal.Win; return; }
+                else if (r.type == RoomType.Boss)
+                {
+                    if (G.floor == G.LAST) { G.modal = Modal.Win; return; }
+                    Player.Heal(G.P.maxHp); Fx.Burst(G.PC, Pal.Cyan, 24, 120); Hud.Banner("보스 처치", "영혼이 가득 찼다");
+                }
             }
             if (mod == 1 && !r.cleared && ++moonTick % MOON_EVERY == 0) G.Each(e => { if (!e.boss && e.stun <= 0) e.tick?.Invoke(e); });
             if (JetLive)
