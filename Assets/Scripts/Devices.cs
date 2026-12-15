@@ -1,5 +1,5 @@
 // Devices: level hazards/platforms placed by room templates. Rooms calls Spawn per template char, Clear on room enter, Tick and Draw every frame.
-// 'm' moving platform, 'c' crumbling platform, 't' flame trap. worldPos = bottom-centre of the template cell (the same "feet" point Rooms uses).
+// 'm' moving platform, 'c' crumbling platform, 't' flame trap, 'j' bounce pad, 'w' swinging blade. worldPos = bottom-centre of the template cell (the same "feet" point Rooms uses).
 // Platforms are Phys.Plat rects: Phys.Move lands bodies on them like '=' tiles and carries them by Plat.d.
 using System.Collections.Generic;
 using UnityEngine;
@@ -13,8 +13,12 @@ namespace Hell
         const float C_DELAY = .5f, C_FALL = .4f, C_BACK = 3;
         // flame trap: 1.2 s idle, 0.5 s warning, 0.9 s flame
         const float T_IDLE = 1.2f, T_WARN = .5f, T_FIRE = .9f, T_PERIOD = T_IDLE + T_WARN + T_FIRE;
+        // bounce pad: launches the player to an apex of PAD_V^2 / (2 * 980) ~ 143 px (~9 tiles; a jump is ~68)
+        const float PAD_V = 530;
+        // swinging blade: hangs from the top of its cell, sweeps +-60 deg; at the bottom it passes 8 px above the floor 5 tiles below the pivot
+        const float W_LEN = 72, W_AMP = 60 * Mathf.Deg2Rad, W_PERIOD = 2.4f, W_DMG = 4;
 
-        class Dev { public char kind; public Vector2 home; public Phys.Plat plat; public float t, st; public int state; }
+        class Dev { public char kind; public Vector2 home; public Phys.Plat plat; public float t, st; public int state; public readonly HashSet<Enemy> cut = new(); }
         static readonly List<Dev> all = new();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         static bool tested;
@@ -31,7 +35,8 @@ namespace Hell
             float top = worldPos.y + Room.T; // flush with the cell top, like a '=' tile
             if (kind == 'm') { d.t = M_PAUSE + M_LEG / 2; d.plat = new Phys.Plat { r = new Rect(worldPos.x - 24, top - 8, 48, 8) }; } // start centred, heading right
             else if (kind == 'c') d.plat = new Phys.Plat { r = new Rect(worldPos.x - 8, top - 8, 16, 8) };
-            else if (kind != 't') { Debug.LogWarning("Devices: unknown kind " + kind); return; }
+            else if (kind == 'w') d.t = worldPos.x / Room.T * .37f; // neighbouring blades swing out of step
+            else if (kind != 't' && kind != 'j') { Debug.LogWarning("Devices: unknown kind " + kind); return; }
             if (d.plat != null) Phys.plats.Add(d.plat);
             all.Add(d);
         }
@@ -47,6 +52,11 @@ namespace Hell
         }
         /// Flame trap phase at time t: 0 idle, 1 warning, 2 burning.
         public static int TrapPhase(float t) { t = Mathf.Repeat(t, T_PERIOD); return t < T_IDLE ? 0 : t < T_IDLE + T_WARN ? 1 : 2; }
+        /// Blade angle from straight down at time t (radians, + = right).
+        public static float BladeAngle(float t) => W_AMP * Mathf.Sin(2 * Mathf.PI * t / W_PERIOD);
+        static Vector2 Pivot(Dev d) => d.home + Vector2.up * Room.T;
+        static Vector2 Blade(Dev d) { float a = BladeAngle(d.t); return Pivot(d) + W_LEN * new Vector2(Mathf.Sin(a), -Mathf.Cos(a)); }
+        static Rect BladeRect(Dev d) { var c = Blade(d); return new Rect(c.x - 9, c.y - 7, 18, 14); }
 
         public static void Tick()
         {
@@ -68,6 +78,24 @@ namespace Hell
                     d.plat.stood = false;
                 }
                 else if (d.kind == 't' && TrapPhase(d.t) == 2) Player.HurtIn(FlameRect(d), 1, d.home); // half a soul; Hurt ignores it during i-frames and dashes
+                else if (d.kind == 'j')
+                {
+                    var b = G.P.b; d.st += dt;
+                    // shortcut: runs after Player.Tick, so a jump buffered on the landing tick can replace the launch with a plain jump; rare, harmless
+                    if (b.ground && !G.P.dashing && Mathf.Abs(b.p.x - d.home.x) < 9 && Mathf.Abs(b.p.y - d.home.y) < 2)
+                    {
+                        b.v.y = PAD_V; b.ground = false; b.p.y += 1; d.st = 0;
+                        Fx.Burst(d.home + Vector2.up * 3, Pal.Gold, 8, 90, .3f, 2, 0); Cam.Shake(1);
+                    }
+                }
+                else if (d.kind == 'w')
+                {
+                    float before = BladeAngle(d.t - dt);
+                    if (Mathf.Sign(before) != Mathf.Sign(BladeAngle(d.t))) d.cut.Clear(); // each pass through the bottom can cut a body once more
+                    var r = BladeRect(d); var from = Pivot(d);
+                    Player.HurtIn(r, 1, from);
+                    G.Each(e => { if (!e.boss && r.Overlaps(e.R) && d.cut.Add(e)) e.Hurt(W_DMG, (e.C - from).normalized, null, 160); }); // lure them into it
+                }
             }
         }
 
@@ -94,8 +122,30 @@ namespace Hell
                     if (ph == 2) Hell.Draw.Sprite("dev_flame", Hell.Draw.Anim("dev_flame", 14, d.t), new Vector2(d.home.x, d.home.y + Room.T), false, 35);
                     if (ph > 0) Hell.Draw.Light(new Vector2(d.home.x, d.home.y + Room.T + (ph == 2 ? 24 : 4)), ph == 2 ? 120 : 40, new Color(1, .55f, .2f, ph == 2 ? 1 : .6f));
                 }
+                else if (d.kind == 'j') // brass plate on a coiled spring; squashed for a moment after each launch
+                {
+                    float k = Mathf.Clamp01(d.st / .25f), h = 2 + 3 * k;
+                    Hell.Draw.Rect(new Rect(d.home.x - 7, d.home.y, 14, 2), SOOT, 8);
+                    for (int i = 0; i < 2; i++) Hell.Draw.Rect(new Rect(d.home.x - 5, d.home.y + 2 + i * h / 2, 10, 1), STEEL, 8);
+                    Hell.Draw.Rect(new Rect(d.home.x - 8, d.home.y + 2 + h, 16, 2), Pal.Gold, 9);
+                    Hell.Draw.Rect(new Rect(d.home.x - 3, d.home.y + 3 + h, 6, 1), Pal.Ember, 10);
+                    Hell.Draw.Glow(new Vector2(d.home.x, d.home.y + 4 + h), 10 + 8 * (1 - k), Pal.Gold.A(.25f), 9);
+                }
+                else if (d.kind == 'w') // chain up to the ceiling, an iron arm and a crescent blade that glints at the bottom of its swing
+                {
+                    Vector2 pv = Pivot(d), bl = Blade(d);
+                    Hell.Draw.Line(pv, pv + Vector2.up * Phys.Ray(pv, Vector2.up, 400), 1, STEEL.A(.6f), 8);
+                    Hell.Draw.Disc(pv, 3, SOOT, 9);
+                    Hell.Draw.Line(pv, bl, 2, STEEL, 9);
+                    Vector2 dir = (bl - pv) / W_LEN, side = new Vector2(-dir.y, dir.x);
+                    Hell.Draw.Line(bl - side * 9, bl + side * 9, 4, new Color(.7f, .72f, .78f), 10);
+                    Hell.Draw.Line(bl - side * 8 + dir * 2, bl + side * 8 + dir * 2, 2, new Color(.95f, .95f, 1), 11); // the edge
+                    if (Mathf.Abs(BladeAngle(d.t)) < .15f) Hell.Draw.Glow(bl + dir * 3, 12, new Color(1, .9f, .8f, .35f), 11);
+                }
             }
         }
+
+        static readonly Color SOOT = new(.07f, .04f, .06f), STEEL = new(.45f, .45f, .52f);
 
         /// Room-independent check of the path and timing maths (runs once from Spawn in the editor / dev builds).
         public static void SelfTest()
@@ -111,6 +161,10 @@ namespace Hell
             Debug.Assert(TrapPhase(1.21f) == 1 && TrapPhase(1.69f) == 1, "trap warns 1.2..1.7");
             Debug.Assert(TrapPhase(1.71f) == 2 && TrapPhase(2.59f) == 2, "trap burns 1.7..2.6");
             Debug.Assert(TrapPhase(2.61f) == 0 && Mathf.Abs(T_PERIOD - 2.6f) < e, "trap cycle is 2.6 s");
+            Debug.Assert(Mathf.Abs(BladeAngle(0)) < e && Mathf.Abs(BladeAngle(W_PERIOD / 4) - W_AMP) < e && Mathf.Abs(BladeAngle(W_PERIOD / 2)) < e, "blade starts at the bottom, swings to +A, comes back");
+            Debug.Assert(Room.T + 4 * Room.T - W_LEN + 7 >= 15 && Room.T + 4 * Room.T - W_LEN - 7 < 22, "a blade 4 rows over the floor cuts a standing body (0..22) and clears a full jump (68)");
+            float apex = PAD_V * PAD_V / (2 * Phys.GRAV);
+            Debug.Assert(apex > 8 * Room.T + 8 && apex < 10 * Room.T, $"pad apex {apex:F0} px reaches a ledge 8 tiles up, not 10");
         }
     }
 }

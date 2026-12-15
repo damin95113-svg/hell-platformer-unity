@@ -84,15 +84,15 @@ namespace Hell
             "#..............................................................#",
             "#..............................................................#",
             "#..............................................................#",
+            "#..................................e...........................#",
+            "#..............................=========.......................#",
             "#..............................................................#",
             "#..............................................................#",
-            "#..............................................................#",
-            "#..............................................................#",
-            "#...................========................==========.........#",
+            "#...................========w...............==========.........#",
             "#..............................................................#",
             "#........==========.................=========.........======...#",
             "#..............................................................#",
-            "#..P.........e......e..##...e...s.......e..##.e...e..s..e..eX..#",
+            "#..P.........e......e..##...e.....s..j..e..##.e...e..s..e..eX..#",
             "################################################################",
         };
 
@@ -684,15 +684,42 @@ namespace Hell
             "################################",
         };
 
+        // Gallows: two blades sweep the middle floor (4 rows up = they cut a standing body, a jump clears them); bounce pads
+        // throw the player 9 tiles up to the corner balconies (8 tiles), steps (4) and the bridge (7) join the middle by jumps.
+        static readonly string[] Gallows =
+        {
+            "########################################################################",
+            "#......................................................................#",
+            "#......................................................................#",
+            "#......................................................................#",
+            "#......................................................................#",
+            "#......................................................................#",
+            "#......................................................................#",
+            "#......................................................................#",
+            "#......................................................................#",
+            "#.............e..........................................e.............#",
+            "#.........=========..............e....e..............=========.........#",
+            "#............................==============............................#",
+            "#......................................................................#",
+            "#..............................w........w..............................#",
+            "#.....................======................======.....................#",
+            "#......................................................................#",
+            "#..............................................##......................#",
+            "#..P....e.....j....se..^^^.........e......e....##...e....j....s..e..X..#",
+            "########################################################################",
+        };
+
         const int VerticalLayoutCount = 4;
         static readonly string[][] Fights = {
             AshStair, BrokenStair, Sluice, LiftShaft, Gallery, Kiln, Terraces, Aqueduct, BellTower, Procession, Cistern, Watchtower,
-            Furnace, Colonnade, Ziggurat, Undercroft, Foundry
+            Furnace, Colonnade, Ziggurat, Undercroft, Foundry, Gallows
         };
         static readonly string[][] Calms = { Calm, Dais, Court, Crypt }, Arenas = { Arena, Pulpit, Stair };
         static readonly string[] FloorNames = { "로비", "블랙잭 라운지", "금고", "하이롤러 룸", "펜트하우스", "타락천사의 옥좌" };
         internal static string FloorTitle => $"{G.floor}층 · {FloorNames[G.floor - 1]}";
         public static bool Elite => NodeMap.Current?.Elite == true;
+        static int mod, moonTick; // this fight's room modifier (NodeMap.ModName), 0 outside fights
+        const int MOON_EVERY = 4, DARK_GOLD = 10; // blood moon: enemies get an extra tick every 4th (+25% speed); darkness: bonus gold on the win (+5 a floor)
         static readonly float[] Scroll = { .1f, .3f, .6f };
         static readonly Color Wine = Pal.Wine, Ember = Pal.Ember, Gold = Pal.Gold;
         /// Art theme 1-3 of the floor (tiles_n, bg_n_*): two floors each.
@@ -711,6 +738,7 @@ namespace Hell
             for (int i = 0; i < Arenas.Length; i++) Validate(Arenas[i], $"Arena {i + 1}");
             Validate(Throne, "Throne");
             for (int i = 0; i < Fights.Length; i++) Validate(Fights[i], $"Fight {i + 1}");
+            G.OnKill += e => { if (mod == 1 && !e.boss && G.room.type == RoomType.Fight) Props.DropBlood(e.C, 1); }; // the blood moon doubles the kill gold
         }
 
         static void Validate(string[] rows, string name)
@@ -729,7 +757,7 @@ namespace Hell
                     if (c == 'P') starts++;
                     if (c == 'X') exits++;
                     if (c == 's') slots++;
-                    if ("PefXs".IndexOf(c) >= 0 && (i + 1 >= rows.Length || x >= rows[i + 1].Length || "#=".IndexOf(rows[i + 1][x]) < 0))
+                    if ("PefXsj".IndexOf(c) >= 0 && (i + 1 >= rows.Length || x >= rows[i + 1].Length || "#=".IndexOf(rows[i + 1][x]) < 0))
                         Debug.LogError($"Rooms: {name} unsupported {c} at column {x + 1}, row {i + 1}.");
                 }
             }
@@ -802,13 +830,14 @@ namespace Hell
                 map = Fights[lastFight];
             }
             Load(map, type, encounter == 0 && G.Chance(.5f), encounter);
+            if (type == RoomType.Fight && node.Mod > 0) { mod = node.Mod; Hud.Banner(NodeMap.ModName[mod], NodeMap.ModHint[mod]); }
         }
 
         static void Load(string[] map, RoomType type, bool mirror, int encounter = 0)
         {
             int w = map[0].Length, h = map.Length;
             var r = new Room { W = w, H = h, t = new byte[w, h], type = type, meleeEncounter = encounter, cleared = type != RoomType.Fight && type != RoomType.Boss };
-            Devices.Clear();
+            Devices.Clear(); mod = 0;
             G.room = r;
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -825,7 +854,7 @@ namespace Hell
                     case 'e': case 'f': r.spawns.Add(feet); break;
                     case 's': r.slots.Add(feet); break;
                     case '|': r.battleGateY = feet.y; break;
-                    case 'm': case 'c': case 't': Devices.Spawn(kind, feet); break;
+                    case 'm': case 'c': case 't': case 'j': case 'w': Devices.Spawn(kind, feet); break;
                 }
             }
             float mid = r.PxW / 2;
@@ -901,10 +930,12 @@ namespace Hell
                 if (r.type == RoomType.Fight)
                 {
                     G.OnRoomClear?.Invoke();
-                    if (Elite && Items.HellLeft(1)) { Props.Spawn("hell", r.slots.Count > 1 ? r.slots[1] : r.slots[0] + Vector2.right * 40, Items.RandomHell()); Hud.Banner("정예 처치", "현상금으로 아이템이 떨어졌다"); }
+                    if (mod == 2) Props.DropBlood(r.slots[0] + Vector2.up * 8, DARK_GOLD + 5 * G.floor);
+                    if (Elite && Items.HellLeft(1)) { Props.Spawn("hell", r.slots.Count > 1 ? r.slots[1] : r.slots[0] + Vector2.right * 40, Items.RandomHell(1)); Hud.Banner("정예 처치", "현상금으로 아이템이 떨어졌다"); }
                 }
                 else if (r.type == RoomType.Boss && G.floor == G.LAST) { G.modal = Modal.Win; return; }
             }
+            if (mod == 1 && !r.cleared && ++moonTick % MOON_EVERY == 0) G.Each(e => { if (!e.boss && e.stun <= 0) e.tick?.Invoke(e); });
             if (JetLive)
             {
                 // Traps.cs plate cycle: dormant, telegraph, then a short burst from the floor.
@@ -1019,6 +1050,14 @@ namespace Hell
             Art.Rect(new Rect(jet.x - 4, jet.y, 8, 29 + jetTick % 5), Gold, 8);
         }
 
+        /// Black over everything outside a square window of half size h around c (layer 60, over the world, under the HUD).
+        static void Dark(Vector2 c, float h, float a)
+        {
+            var col = new Color(0, 0, 0, a); const float F = 700;
+            Art.Rect(new Rect(c.x - F, c.y + h, 2 * F, F), col, 60); Art.Rect(new Rect(c.x - F, c.y - h - F, 2 * F, F), col, 60);
+            Art.Rect(new Rect(c.x - F, c.y - h, F - h, 2 * h), col, 60); Art.Rect(new Rect(c.x + h, c.y - h, F - h, 2 * h), col, 60);
+        }
+
         public static void Draw()
         {
             var r = G.room;
@@ -1058,6 +1097,8 @@ namespace Hell
 
             Devices.Draw();
             if (JetLive) DrawJet();
+            if (mod == 2 && !r.cleared) { Dark(G.PC, 84, .75f); Dark(G.PC, 64, .4f); } // darkness lifts with the win
+            else if (mod == 1 && !r.cleared) Art.Rect(new Rect(Cam.pos.x - halfWidth, Cam.pos.y - hy, halfWidth * 2, hy * 2), new Color(.6f, 0, .05f, .1f), 59); // a red cast
             float alpha = fade > 0 ? 1 - fade / (float)FadeTicks : -fade / (float)FadeTicks;
             int visibleDoors = r.cleared ? NextChoices.Length : Mathf.Max(1, NextChoices.Length);
             for (int i = 0; i < visibleDoors; i++)

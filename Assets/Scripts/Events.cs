@@ -1,4 +1,4 @@
-// Events: the eight "?" rooms and the soul spring of the heal rooms. Props owns the prop (reach, E, used flag);
+// Events: the eleven "?" rooms and the soul spring of the heal rooms. Props owns the prop (reach, E, used flag);
 // this file owns what it looks like, what it offers and what the choice does. Every offer names its price before it is taken.
 using System;
 using System.Collections.Generic;
@@ -24,8 +24,15 @@ namespace Hell
             ("slot", "해골 슬롯머신", "레버 당기기", "덜컹, 덜컹... 레버가 손짓한다"),
             ("coffin", "봉인된 관", "관 살피기", "관 속에서 긁는 소리가 난다"),
             ("pawn", "저승 전당포", "흥정하기", "영혼도, 카드도, 값만 맞으면 받지."),
+            ("scale", "심판의 저울", "저울에 올리기", "무엇을 올리든, 저울은 공정하다"),
+            ("angel", "사슬에 묶인 천사", "다가가기", "...그 사슬, 끊어 줄 수 있나요?"),
+            ("idol", "탐식의 우상", "우상 앞에 서기", "배고프다... 더 좋은 걸로 토해 주마"),
         };
-        const int SLOT_PULLS = 3, PAWN_TAROT = 20;
+        const int SCALE_MIN = 30;                          // the scale's tarot pack costs all the gold, never less than this
+        static int AngelGold => 35 + 7 * G.floor;
+        static int IdolGold => 30 + 6 * G.floor;
+        const int SLOT_PULLS = 3;
+        static int PawnTarot => Mathf.CeilToInt(25 * Items.S.shopMul); // priced like the shop pack: tarot is scarce
         static int PawnGold => 20 + 6 * G.floor;
         static int RedeemCost => 40 + 10 * G.floor;
         static int CoffinGold => 15 + 3 * G.floor;
@@ -45,7 +52,7 @@ namespace Hell
         /// The next event of the run: none repeats until all were met, and none shows up that could not be used.
         public static string Next()
         {
-            bool Fits(string id) => id switch { "mirror" => Items.MirrorCards.Any(), "devil" => G.P.maxHp > 2 && Items.HellLeft(3), "duel" or "coffin" => Items.HellLeft(3), _ => true };
+            bool Fits(string id) => id switch { "mirror" => Items.MirrorCards.Any(), "devil" => G.P.maxHp > 2 && Items.HellLeft(3), "duel" or "coffin" => Items.HellLeft(3), "scale" => Items.HellLeft(2), "angel" => Items.curses.Count > 0, "idol" => Items.HellLeft(1), _ => true };
             if (!left.Any(Fits)) { left.Clear(); left.AddRange(ALL.Select(e => e.id).Where(id => id != last)); } // never twice in a row
             string pick = G.Pick(left.Where(Fits).ToArray()); left.Remove(pick); return last = pick;
         }
@@ -114,7 +121,49 @@ namespace Hell
                         opts.Add(Offer("영혼 한 칸을 맡긴다", "골드 " + PawnGold + "개 · 지금 영혼에서 한 칸을 뗀다", "ui_gold", 0, () =>
                         { done(); G.P.hp -= 2; G.P.blood += PawnGold; Cam.Shake(2); Fx.Burst(G.PC, Pal.Gold, 20, 120); Hud.Banner("거래 완료", "골드 +" + PawnGold); }, "영혼 -1칸", "골드 " + PawnGold));
                     opts.Add(Offer("먼지 쌓인 타로를 산다", "무슨 카드인지는 사 봐야 안다", "pk_tarot", 0, () =>
-                    { done(); Items.Give("tarot", null); Fx.Burst(G.PC, new Color(.7f, .45f, 1), 18, 120); }, null, "무작위 타로 한 장", PAWN_TAROT));
+                    { done(); Items.Give("tarot", null); Fx.Burst(G.PC, new Color(.7f, .45f, 1), 18, 120); }, null, "무작위 타로 한 장", PawnTarot));
+                    break;
+                case "scale": // tarot is scarce: the pack takes every coin; the other pan takes a soul for a rare item
+                    {
+                        int all = Mathf.Max(SCALE_MIN, G.P.blood);
+                        opts.Add(Offer("골드를 전부 올린다", "타로 3장 중 하나를 고른다", "pk_tarot", 0, () =>
+                        { done(); Cam.Shake(2); Fx.Burst(p + Vector2.up * 40, Pal.Gold, 30, 160); Items.OpenTarotPick(); }, "가진 골드 전부 (최소 " + SCALE_MIN + ")", "타로 카드팩", all));
+                        if (G.P.hp > 2 && Items.HellLeft(2))
+                            opts.Add(Offer("영혼 한 칸을 올린다", "저울이 기운 쪽에 아이템이 놓인다", "pk_soul", 0, () =>
+                            { done(); G.P.hp -= 2; Cam.Shake(2); Fx.Burst(G.PC, Pal.Cyan, 20, 120); Props.Spawn("hell", p + Vector2.right * 36, Items.RandomHell(2, min: 2)); Hud.Banner("저울이 기울었다", "영혼 -1칸"); },
+                            "영혼 -1칸", "희귀급 이상 아이템"));
+                    }
+                    break;
+                case "angel": // only met while a curse is bound (Fits)
+                    {
+                        string newest = Items.curses.Last(), cn = Items.Info("curse", newest).name;
+                        opts.Add(Offer("사슬을 끊는다", "천사가 저주 하나를 거둬 간다", "icon_curse", 0, () =>
+                        {
+                            done(); G.P.hp = Mathf.Max(1, G.P.hp - 1); Fx.Burst(p + Vector2.up * 30, new Color(1, .95f, .75f), 30, 160); Cam.Shake(2);
+                            Items.curses.Remove(newest); Items.Rebuild(); Hud.Banner("천사가 날아올랐다", cn + " 저주가 풀렸다");
+                        }, "성스러운 사슬에 데어 영혼 반 칸", cn + " 해제"));
+                        opts.Add(Offer("악마들에게 넘긴다", "골드 " + AngelGold + "개 · 천사가 저주를 남긴다", "ui_gold", 0, () =>
+                        {
+                            done(); G.P.blood += AngelGold; Fx.Burst(p + Vector2.up * 20, Pal.Gold, 24, 140); Items.Give("curse", null);
+                            Hud.Banner("배신의 값", "골드 +" + AngelGold);
+                        }, "무작위 저주 하나", "골드 " + AngelGold));
+                    }
+                    break;
+                case "idol": // feed it an item, it spits out one a grade higher; or buy an item with gold
+                    // the cheapest item owned below legendary, so reopening cannot pick the sacrifice; only while that next grade still drops
+                    string eat = Items.hells.Where(h => Items.Info("hell", h).grade < 4).OrderBy(h => Items.Info("hell", h).grade).FirstOrDefault();
+                    int g = eat == null ? 0 : Items.Info("hell", eat).grade + 1;
+                    if (eat != null && Items.HellLeft(g))
+                    {
+                        var food = Items.Info("hell", eat);
+                        opts.Add(Offer(food.name + " 먹이기", "삼킨 것보다 한 등급 위의 아이템을 토해 낸다", "icon_hell", 0, () =>
+                        {
+                            done(); Items.hells.Remove(eat); Items.Rebuild(); Cam.Shake(3); Fx.Burst(p + Vector2.up * 30, Pal.Ember, 26, 150);
+                            Props.Spawn("hell", p + Vector2.right * 36, Items.HellAt(g, min: g)); Hud.Banner("우상이 토해 냈다", food.name + "은(는) 돌아오지 않는다");
+                        }, food.name + "을(를) 잃는다", Items.Graded(g, "아이템")));
+                    }
+                    opts.Add(Offer("금화를 먹인다", "우상이 삼킨 것 중 하나를 뱉는다", "ui_gold", 0, () =>
+                    { done(); Fx.Burst(p + Vector2.up * 30, Pal.Gold, 20, 120); Props.Spawn("hell", p + Vector2.right * 36, Items.RandomHell(2)); Hud.Toast("우상이 트림을 했다"); }, null, "무작위 아이템", IdolGold));
                     break;
             }
             Items.OpenChoice(Row(id).n, opts);
@@ -253,12 +302,60 @@ namespace Hell
             Art.Disc(soul, 3, Pal.Cyan, 12); Art.Glow(soul, 14, Pal.Cyan.A(.35f), 12);
         }
 
+        /// The scale of judgement: a brass balance on a plinth, a coin pan and a soul pan see-sawing; level and grey once used.
+        static void DrawScale(Vector2 p, float t, bool used)
+        {
+            Color brass = used ? SPENT : Pal.Gold, stone = new(.25f, .2f, .24f);
+            Art.Rect(new Rect(p.x - 14, p.y, 28, 6), stone, 9); Art.Rect(new Rect(p.x - 2, p.y + 6, 4, 44), brass, 9);
+            float tilt = used ? 0 : .18f * Mathf.Sin(t * 1.3f);
+            Vector2 top = p + Vector2.up * 50, arm = new Vector2(Mathf.Cos(tilt), Mathf.Sin(tilt)) * 22;
+            Art.Line(top - arm, top + arm, 2, brass, 10); Art.Disc(top, 3, brass, 11);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector2 end = top + arm * s, pan = end + Vector2.down * 18;
+                Art.Line(end, pan + Vector2.left * 6, 1, brass.A(.8f), 9); Art.Line(end, pan + Vector2.right * 6, 1, brass.A(.8f), 9);
+                Art.Rect(new Rect(pan.x - 8, pan.y - 2, 16, 2), brass, 10);
+                if (used) continue;
+                if (s < 0) { Art.Disc(pan + new Vector2(-2, 2), 2, Pal.Gold, 11); Art.Disc(pan + new Vector2(2, 2), 2, Pal.Gold, 11); Art.Disc(pan + new Vector2(0, 4), 2, Pal.Gold, 11); }
+                else { Art.Disc(pan + Vector2.up * 4, 3, Pal.Cyan, 11); Art.Glow(pan + Vector2.up * 4, 12, Pal.Cyan.A(.35f), 11); }
+            }
+        }
+
+        /// The chained angel: the angel boss's idle, greyed and kneeling between two posts, chains from each post to its arms.
+        static void DrawAngel(Vector2 p, float t, bool used, bool flip)
+        {
+            Color chain = new(.6f, .6f, .66f), post = new(.2f, .14f, .16f);
+            for (int s = -1; s <= 1; s += 2) Art.Rect(new Rect(p.x + s * 34 - 2, p.y, 5, 46), post, 8);
+            if (used) { for (int s = -1; s <= 1; s += 2) Art.Line(p + new Vector2(s * 34, 40), p + new Vector2(s * 26, 6), 1, chain, 9); return; } // broken chains hang loose
+            if (Art.Has("boss_angel_idle")) Art.Sprite("boss_angel_idle", Art.Anim("boss_angel_idle", 2, t), p, flip, 9, new Color(.85f, .85f, .95f));
+            else { Art.Rect(new Rect(p.x - 5, p.y, 10, 26), new Color(.9f, .9f, .95f), 9); Art.Disc(p + Vector2.up * 31, 5, new Color(.95f, .9f, .8f), 9); }
+            float sag = Mathf.Round(Mathf.Sin(t * 1.5f));
+            for (int s = -1; s <= 1; s += 2) Art.Line(p + new Vector2(s * 34, 40), p + new Vector2(s * 9, 22 + sag), 1, chain, 11);
+            Art.Glow(p + Vector2.up * 44, 22, new Color(1, .95f, .7f, .25f), 10); // a dimmed halo
+        }
+
+        /// The gluttonous idol: a squat red stone god with a gaping, glowing maw and coins spilt at its feet.
+        static void DrawIdol(Vector2 p, float t, bool used)
+        {
+            Color stone = used ? SPENT : new Color(.42f, .16f, .14f), dark = new(.2f, .07f, .07f);
+            Art.Rect(new Rect(p.x - 18, p.y, 36, 6), SOOT, 9);
+            Art.Rect(new Rect(p.x - 15, p.y + 6, 30, 26), stone, 9); Art.Rect(new Rect(p.x - 15, p.y + 6, 30, 3), dark, 10); // belly
+            Art.Disc(p + Vector2.up * 40, 12, stone, 9);                                                                   // head
+            for (int s = -1; s <= 1; s += 2) Art.Rect(new Rect(p.x + s * 10 - 2, p.y + 50, 4, 6), stone, 9);                 // horns
+            var maw = new Rect(p.x - 7, p.y + 31, 14, 7 + (used ? 0 : Mathf.Round(1 + Mathf.Sin(t * 2.5f))));
+            Art.Rect(maw, SOOT, 10);
+            for (int s = -1; s <= 1; s += 2) Art.Disc(p + new Vector2(s * 5, 44), 2, used ? SPENT : Pal.Ember, 11);       // eyes
+            if (used) return;
+            Art.Glow(maw.center, 14, Pal.Ember.A(.35f), 11);
+            for (int i = 0; i < 4; i++) Art.Disc(p + new Vector2(-22 + i * 13, 2 + (i % 2)), 2, Pal.Gold, 10);
+        }
+
         public static void Draw(string id, Vector2 p, float t, bool used, bool near)
         {
             Color tint = used ? SPENT : Color.white;
             bool flip = G.P.b.p.x < p.x;
             if (!used) // each stranger brings its own light
-                Art.Light(p + Vector2.up * 26, 110, (id switch { "devil" => new Color(1, .25f, .2f), "duel" => new Color(1, .45f, .3f), "mirror" => new Color(.7f, .45f, 1), "vault" or "slot" => new Color(1, .83f, .42f), "coffin" => new Color(.6f, .5f, .75f), "pawn" => new Color(.45f, 1, .6f), _ => Pal.Cyan }).A(.75f));
+                Art.Light(p + Vector2.up * 26, 110, (id switch { "devil" => new Color(1, .25f, .2f), "duel" => new Color(1, .45f, .3f), "mirror" => new Color(.7f, .45f, 1), "vault" or "slot" => new Color(1, .83f, .42f), "coffin" => new Color(.6f, .5f, .75f), "pawn" => new Color(.45f, 1, .6f), "scale" => Pal.Gold, "angel" => new Color(1, .95f, .75f), "idol" => Pal.Ember, _ => Pal.Cyan }).A(.75f));
             switch (id)
             {
                 case "devil": if (!used) Art.Sprite("npc_orobas", Art.Anim("npc_orobas", 2, t), p, flip, 10, new Color(1, .5f, .5f)); break;
@@ -281,6 +378,9 @@ namespace Hell
                 case "slot": DrawSlot(p, t, used); break;
                 case "coffin": DrawCoffin(p, t, used); break;
                 case "pawn": DrawPawn(p, t, used, flip); break;
+                case "scale": DrawScale(p, t, used); break;
+                case "angel": DrawAngel(p, t, used, flip); break;
+                case "idol": DrawIdol(p, t, used); break;
             }
             if (!used && near) Art.Text(p + Vector2.up * 84, Row(id).line, Color.white, 12, true);
         }
