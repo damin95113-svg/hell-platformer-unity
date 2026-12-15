@@ -155,7 +155,7 @@ namespace Hell
         static void OnPlayerHurt()
         {
             if (cur == null || !(cur.data is B s) || s.dying > 0) return;
-            hurt = true; if (G.P.dead) return;
+            hurt = true; if (G.P.hp <= 0) return; // fires before Player sets dead
             if (G.P.hp <= 2 && !s.saidLow) { s.saidLow = true; Say(s, 3); }
             else if (s.php - G.P.hp >= 2 && s.sayCd <= 0 && s.sayT <= 0) { Say(s, 2, 2); s.sayCd = 8; }
         }
