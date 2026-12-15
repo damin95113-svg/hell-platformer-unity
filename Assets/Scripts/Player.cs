@@ -155,7 +155,7 @@ namespace Hell
             if (b.ground && !wasGround && !P.dashing && vyBefore < -100) { squash = -Mathf.Clamp(-vyBefore * .0006f, .1f, .3f); Sfx.Play(Snd.Land, -vyBefore / 450); if (vyBefore < -150) Dust(b); }
             wasGround = b.ground;
             if (slamming && b.ground) Shock(b);
-            if (P.hp <= 2 && Mathf.Repeat(animT, BEAT) < dt) { Fx.Spark(b.C + Vector2.up * 6, new Vector2(0, 25), PINK, .4f, 2); Sfx.Play(Snd.Heart); } // low souls: a pink mote on each heartbeat
+            if (P.hp <= 2 && P.maxHp > 2 && Mathf.Repeat(animT, BEAT) < dt) { Fx.Spark(b.C + Vector2.up * 6, new Vector2(0, 25), PINK, .4f, 2); Sfx.Play(Snd.Heart); } // low souls: a pink mote on each heartbeat
             if (momN > 0 && G.Chance(.15f * momN)) Fx.Spark(b.p + new Vector2(G.Range(-5, 5), G.Range(2, 16)), new Vector2(-b.v.x * .2f, 30), Pal.Gold, .25f, 1); // momentum: gold motes off the body
 
             // spikes
@@ -258,7 +258,7 @@ namespace Hell
             else { s = "player_idle"; f = Hell.Draw.Anim(s, 4, animT); }
             if (P.dead) // everything but the body goes dark
                 Hell.Draw.Rect(new Rect(b.C.x - 600, b.C.y - 400, 1200, 800), Color.black.A(.94f * Mathf.Clamp01(deathT / (DEATH_BEAT * .8f))), 28);
-            float ph = Mathf.Repeat(animT, BEAT), beat = P.hp <= 2 && !P.dead ? Mathf.Max(0, 1 - Mathf.Abs(ph - .05f) / .07f) + .6f * Mathf.Max(0, 1 - Mathf.Abs(ph - .25f) / .07f) : 0; // lub-dub
+            float ph = Mathf.Repeat(animT, BEAT), beat = P.hp <= 2 && P.maxHp > 2 && !P.dead ? Mathf.Max(0, 1 - Mathf.Abs(ph - .05f) / .07f) + .6f * Mathf.Max(0, 1 - Mathf.Abs(ph - .25f) / .07f) : 0; // lub-dub
             float sq = P.dead ? 0 : squash;
             Hell.Draw.Sprite(s, f, b.p, flip, 30, Color.Lerp(Color.white, new Color(1, .35f, .45f), beat * .7f), 0, 1 - sq * .7f, flash, 1 + sq);
         }

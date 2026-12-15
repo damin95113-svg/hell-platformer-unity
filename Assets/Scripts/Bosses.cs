@@ -448,12 +448,13 @@ namespace Hell
         {
             for (int i = beams.Count - 1; i >= 0; i--)
             {
+                if (i >= beams.Count) continue; // a hurt that kills the boss (feather blast, thorns) clears beams mid-loop
                 var bm = beams[i];
                 if (bm.warn > 0) { bm.warn -= G.DT; if (bm.warn <= 0 && bm.w >= 20) Cam.Shake(2); continue; }
                 bm.live -= G.DT;
                 var q = V.Closest(bm.a, bm.b, G.PC);
                 if (!bm.hit && Phys.CircleRect(q, bm.w / 2, G.P.b.R)) bm.hit = Player.Hurt(2, q);
-                if (bm.live <= 0) beams.RemoveAt(i);
+                if (bm.live <= 0 && i < beams.Count) beams.RemoveAt(i);
             }
         }
 

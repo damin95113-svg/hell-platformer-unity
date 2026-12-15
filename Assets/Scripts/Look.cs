@@ -76,7 +76,7 @@ namespace Hell
             enter = Mathf.Max(0, enter - dt / .6f); clear = Mathf.Max(0, clear - dt / .9f);
             if (G.room == null) return;
             // one soul or less: the screen's edge beats like a heart (no aberration, so the fight stays sharp)
-            low = !G.P.dead && !Hub.on && G.P.hp <= 2 ? .14f + .32f * Mathf.Pow(Mathf.Abs(Mathf.Sin(time * 3.4f)), 8) : 0;
+            low = !G.P.dead && !Hub.on && G.P.hp <= 2 && G.P.maxHp > 2 ? .14f + .32f * Mathf.Pow(Mathf.Abs(Mathf.Sin(time * 3.4f)), 8) : 0;
             var m = Now; bool boss = G.room.type == RoomType.Boss; Color tint = ROOM[(int)G.room.type];
             float k = fresh ? 1 : 1 - Mathf.Exp(-4 * dt); fresh = false;
             amb = Color.Lerp(amb, m.amb * tint, k); shadow = Color.Lerp(shadow, boss ? m.shadow * new Color(1.12f, .86f, .86f) : m.shadow, k); high = Color.Lerp(high, m.high, k);

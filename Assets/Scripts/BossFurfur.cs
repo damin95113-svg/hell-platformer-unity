@@ -133,10 +133,11 @@ namespace Hell
         {
             for (int i = bolts.Count - 1; i >= 0; i--)
             {
+                if (i >= bolts.Count) continue; // a hurt that kills Furfur clears bolts mid-loop
                 var b = bolts[i];
                 if (b.warn > 0) { b.warn -= G.DT; if (b.warn <= 0) { Cam.Shake(4); if (b.shock > 0) Shock(b.x, b.shock); } continue; }
                 if (!b.hit && b.age < BOLT_HURTS && Phys.CircleRect(new Vector2(b.x, Mathf.Max(G.PC.y, floorY)), BOLT_HALF, G.P.b.R)) b.hit = Player.Hurt(2, new Vector2(b.x, G.PC.y));
-                b.age += G.DT; if (b.age >= BOLT_LIFE) bolts.RemoveAt(i);
+                b.age += G.DT; if (b.age >= BOLT_LIFE && i < bolts.Count) bolts.RemoveAt(i);
             }
             if (circle != null)
             {
