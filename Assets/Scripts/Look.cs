@@ -73,7 +73,7 @@ namespace Hell
             time += dt;
             flashT = Mathf.Max(0, flashT - dt); if (flashT == 0) flashCol.a = 0;
             hurt = Mathf.Max(0, hurt - dt * 2.2f);
-            enter = Mathf.Max(0, enter - dt / 1.1f); clear = Mathf.Max(0, clear - dt / .9f);
+            enter = Mathf.Max(0, enter - dt / .6f); clear = Mathf.Max(0, clear - dt / .9f);
             if (G.room == null) return;
             // one soul or less: the screen's edge beats like a heart (no aberration, so the fight stays sharp)
             low = !G.P.dead && !Hub.on && G.P.hp <= 2 ? .14f + .32f * Mathf.Pow(Mathf.Abs(Mathf.Sin(time * 3.4f)), 8) : 0;
@@ -108,13 +108,12 @@ namespace Hell
             if (!on) { Graphics.Blit(src, dst); return; }
             int w = src.width / 2, h = src.height / 2;
             var b1 = RenderTexture.GetTemporary(w, h, 0, src.format); var b2 = RenderTexture.GetTemporary(w / 2, h / 2, 0, src.format); var b3 = RenderTexture.GetTemporary(w / 4, h / 4, 0, src.format);
-            float pulse = clear * clear;
-            post.SetFloat("_Thresh", .78f - .2f * pulse);
+            post.SetFloat("_Thresh", .78f);
             Graphics.Blit(src, b1, post, 0); Blur(b1);
             Graphics.Blit(b1, b2); Blur(b2);
             Graphics.Blit(b2, b3); Blur(b3);
             post.SetTexture("_B1", b1); post.SetTexture("_B2", b2); post.SetTexture("_B3", b3);
-            post.SetFloat("_Bloom", bloom * (1 + 1.3f * pulse)); post.SetFloat("_Sat", sat); post.SetFloat("_Vig", vig);
+            post.SetFloat("_Bloom", bloom * (1 + 1.3f * clear * clear)); post.SetFloat("_Sat", sat); post.SetFloat("_Vig", vig);
             post.SetColor("_Shadow", shadow); post.SetColor("_High", high); post.SetColor("_Lift", lift);
             post.SetFloat("_Hurt", Mathf.Max(hurt * hurt, low)); post.SetFloat("_Aberr", .012f * hurt * hurt);
             post.SetColor("_Flash", flashCol.A(flashMax > 0 ? flashCol.a * Ease.In(flashT / flashMax) : 0));
@@ -152,7 +151,7 @@ namespace Hell
             for (int i = 0; i < flakes.Length; i++)
             {
                 var f = new Mote { p = c + new Vector2(R(-hw, hw), R(-hh, hh)), d = R(1.05f, 1.35f), ph = R(0, 6.28f), size = R(0, 1) < .3f ? 2 : 1 };
-                f.v = wx switch { 0 => new Vector2(R(-14, -6), R(-26, -14)), 1 => new Vector2(R(5, 11), R(-1, 2)), _ => new Vector2(R(-24, -14), R(-130, -85)) };
+                f.v = wx switch { 0 => new Vector2(R(-14, -6), R(-26, -14)), _ => new Vector2(R(-24, -14), R(-130, -85)) };
                 flakes[i] = f;
             }
             seeded = true; seededKind = kind * 8 + wx;
@@ -182,16 +181,22 @@ namespace Hell
                 if (kind == 0 && m.size == 2) Draw.Glow(px + Vector2.one, 7, col.A(.11f * tw), near ? 57 : 16); // hot embers glow
             }
 
-            // weather: over the room (layer 18) but under every fighter (20+) and shot (39-40), so it never hides a bullet
-            if (wx >= 0)
-                for (int i = 0, n = wx == 1 ? 6 : wx == 0 ? 40 : 28; i < n; i++)
+            // weather: over the room (layer 18) but under the enemies (20), the player (30) and every shot (39-40), so it never hides a bullet
+            if (wx == 1) // incense hanging in the nave: two bands tiled across the view, drifting against each other
+                for (int band = 0; band < 2; band++)
+                {
+                    float off = Mathf.Repeat(time * (band == 0 ? 7 : -4) - c.x * (band == 0 ? .1f : .16f), FOG_W), y = Mathf.Round(c.y - 30 + band * 75 + 6 * Mathf.Sin(time * .3f + band * 2));
+                    for (float x = Mathf.Floor((c.x - hw - off) / FOG_W) * FOG_W + off; x < c.x + hw; x += FOG_W)
+                        Draw.Quad(fog, new Vector2(Mathf.Round(x), y), new Vector2(1, .8f), 18, fall.A(fall.a * (band == 0 ? 1 : .7f)), add: true);
+                }
+            else if (wx >= 0)
+                for (int i = 0, n = wx == 0 ? 40 : 28; i < n; i++)
                 {
                     var f = flakes[i]; f.ph += dt;
-                    var at = Wrap(ref f, (f.v + new Vector2(wx == 0 ? Mathf.Sin(f.ph * 2.3f + i) * 10 : 0, 0)) * dt, c, wx == 1 ? new Vector2(hw + FOG_W / 2, hh + FOG_H / 2) : new Vector2(hw, hh));
+                    var at = Wrap(ref f, (f.v + new Vector2(wx == 0 ? Mathf.Sin(f.ph * 2.3f + i) * 10 : 0, 0)) * dt, c, new Vector2(hw, hh));
                     flakes[i] = f;
                     Vector2 px = new(Mathf.Round(at.x), Mathf.Round(at.y));
                     if (wx == 0) Draw.Quad(Draw.Px, px, new Vector2(f.size, 1), 18, fall.A(fall.a * (.6f + .4f * Mathf.Sin(f.ph * 3 + i)))); // ash tumbling down
-                    else if (wx == 1) Draw.Quad(fog, px - new Vector2(FOG_W / 2, FOG_H / 2), new Vector2(1, .8f), 18, fall.A(fall.a * (.7f + .3f * Mathf.Sin(f.ph * .4f + i))), add: true); // incense hanging in the nave
                     else Draw.Quad(Draw.Px, px, new Vector2(1, f.size + 2), 18, fall.A(fall.a * (.6f + .4f * Mathf.Sin(f.ph * 9 + i))), add: true); // streaks, not dots: never mistaken for a shot
                 }
 

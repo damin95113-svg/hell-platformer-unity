@@ -111,8 +111,9 @@ namespace Hell
                     Draw.Glow(At(428, 136), 12 * k, new Color(1, .45f, .18f, .28f * Flick(5)), -99);
                     break;
                 case 3: // embers in the hanging censers; now and then lightning behind the throne's stair (not at home)
-                    Draw.Glow(At(80, 138), 12 * k, new Color(.85f, .6f, 1, .22f * Flick(6)), -99);
-                    Draw.Glow(At(428, 138), 12 * k, new Color(.85f, .6f, 1, .22f * Flick(7)), -99);
+                    Color censer = Hub.on ? new Color(1, .62f, .28f) : new Color(.85f, .6f, 1); // home's censers burn gold, the storm's violet
+                    Draw.Glow(At(80, 138), 12 * k, censer.A(.22f * Flick(6)), -99);
+                    Draw.Glow(At(428, 138), 12 * k, censer.A(.22f * Flick(7)), -99);
                     if (Hub.on) break;
                     const float EVERY = 6.5f;
                     float slot = Mathf.Floor(t / EVERY), s = t - slot * EVERY - 3 * Mathf.Repeat(Mathf.Sin(slot * 12.9898f) * 43758.55f, 1);
