@@ -81,58 +81,90 @@ namespace Hell
         public static string RK => KindOf(relicId);
 
         // 22 major arcana: id, name, class (one per class in a pack), stack cap,
-        // number card (reversed = +1 instead of x1.5), the fixed curse of its reversed copy
+        // number card (a reversed copy adds +1 to the count), the fixed curse of its reversed copy
         static readonly (string id, string n, string cls, int cap, bool num, string curse)[] TAROT =
         {
-            ("fool", "바보", "특수", 2, false, "tax"), ("magician", "마법사", "형태", 3, false, "rust"), ("priestess", "여사제", "적중", 1, false, "dark"),
-            ("empress", "여황제", "처치", 2, false, "grudge"), ("emperor", "황제", "수", 3, true, "tax"), ("hierophant", "교황", "적중", 2, false, "thirteen"),
-            ("lovers", "연인", "궤적", 2, false, "myopia"), ("chariot", "전차", "기동", 1, false, "thirteen"), ("strength", "힘", "적중", 1, false, "rust"),
+            ("fool", "바보", "특수", 1, false, "tax"), ("magician", "마법사", "크기", 3, false, "rust"), ("priestess", "여사제", "적중", 1, false, "dark"),
+            ("empress", "여황제", "처치", 2, false, "grudge"), ("emperor", "황제", "수", 3, true, "tax"), ("hierophant", "교황", "궤적", 2, false, "thirteen"),
+            ("lovers", "연인", "궤적", 2, false, "myopia"), ("chariot", "전차", "움직임", 1, false, "thirteen"), ("strength", "힘", "적중", 1, false, "rust"),
             ("hermit", "은둔자", "궤적", 2, false, "dark"), ("wheel", "운명의 수레바퀴", "특수", 1, false, "prey"), ("justice", "정의", "방어", 1, false, "crack"),
-            ("hanged", "매달린 남자", "조건", 1, false, "rust"), ("death", "죽음", "적중", 3, false, "crack"), ("temperance", "절제", "회복", 1, false, "tax"),
-            ("devil", "악마", "저주", 1, false, "prey"), ("tower", "탑", "주기", 2, false, "grudge"), ("star", "별", "수", 3, true, "myopia"),
-            ("moon", "달", "수", 2, true, "dark"), ("sun", "태양", "적중", 2, false, "grudge"), ("judgement", "심판", "수", 1, true, "myopia"), ("world", "세계", "적중", 1, false, "crack"),
+            ("hanged", "매달린 남자", "리듬", 1, false, "rust"), ("death", "죽음", "적중", 3, false, "crack"), ("temperance", "절제", "리듬", 1, false, "tax"),
+            ("devil", "악마", "저주", 1, false, "prey"), ("tower", "탑", "리듬", 2, false, "grudge"), ("star", "별", "수", 3, true, "myopia"),
+            ("moon", "달", "소환", 2, false, "dark"), ("sun", "태양", "소환", 2, false, "grudge"), ("judgement", "심판", "수", 1, true, "myopia"), ("world", "세계", "적중", 1, false, "crack"),
         };
         static readonly Dictionary<string, int> TI = Map(TAROT, t => t.id);
         /// Row of a tarot id (= its cell in the card atlas), or -1.
         public static int TarotIndex(string id) => Ix(TI, id);
         static (string id, string n, string cls, int cap, bool num, string curse) Tarot(string id) => TAROT[TI[id]];
-        public static string TarotDesc(string id)
+        /// Hanged man on the relics that already charge (trumpet) or wind up (maul): faster charge instead of the hold-and-release shot.
+        public static bool Charges => relicId is "trumpet" or "maul";
+        /// Upright text for the equipped relic kind; rev = also the reversed card's own boost.
+        public static string TarotDesc(string id, bool rev = false)
         {
             string k = RK;
-            return id switch
+            string up = id switch
             {
-                "fool" => "가진 타로 한 장을 복제",
-                "magician" => k == "shot" ? "탄 크기 +20%" : k == "laser" ? "굵기 +20%" : k == "zone" ? "범위 +20%" : "반경 +20%",
-                "priestess" => "적중한 적에 표식, 받는 피해 +20%",
-                "empress" => "처치 시 20% 확률로 빛 폭발",
+                "fool" => "방에 들어갈 때마다 갖지 않은 타로 한 장을 빌려 그 방에서 쓴다",
+                "magician" => k == "shot" ? "탄 크기 +25%" : k == "laser" ? "굵기 +25%" : k == "zone" ? "범위 +25%" : "반경 +25%",
+                "priestess" => "적중한 적에 3초 표식(받는 피해 +20%), 표식된 적이 죽으면 가까운 적에게 옮겨 간다",
+                "empress" => "처치하면 25% 확률로 빛 폭발(공격력 100%)",
                 "emperor" => k == "shot" ? "부채꼴 탄 +1" : k == "laser" ? "갈래 +1" : k == "zone" ? "작은 장판 +1" : "베기 각도 +30도",
-                "hierophant" => "30% 확률 연쇄 번개",
+                "hierophant" => (k == "shot" ? "탄이 지나간 자리" : k == "laser" ? "레이저가 지나간 자리" : k == "zone" ? "장판 테두리" : "베기 궤적") + "에 0.6초 빛 흔적(초당 공격력 30%)",
                 "lovers" => k == "shot" ? "벽 튕김 +1" : k == "laser" ? "벽에서 한 번 반사" : k == "zone" ? "장판이 적에게 다가간다" : "튕기는 검기 발사",
-                "chariot" => "구르기 끝에 자동 공격, 탄속 +20%",
-                "strength" => "넉백 증가, 벽에 부딪힌 적 추가 피해",
+                "chariot" => k == "shot" ? "공중에서 공격하면 아래 대각선 탄 +1" : k == "laser" ? "공중에서 공격하면 아래로 짧은 레이저" : k == "zone" ? "공중에서 공격하면 착지 자리에 작은 장판" : "공중 베기 범위 +40%",
+                "strength" => "넉백 증가, 벽에 부딪힌 적 공격력 100% 추가 피해",
                 "hermit" => k == "shot" ? "유도 탄" : k == "laser" ? "조준 자동 보정" : k == "zone" ? "가까운 적 위치에 생성" : "베기 방향 자동 보정",
-                "wheel" => "적중마다 무작위 적중 효과",
-                "justice" => "피격 시 주변 적 반격, 무적 시간 +30%",
-                "hanged" => "멈춰 있으면 공격 속도 +30%",
-                "death" => k == "shot" ? "관통 +1" : "체력 15% 이하 적 처형",
-                "temperance" => "15마리 처치마다 영혼 반 칸",
-                "devil" => "저주 하나당 공격력 +12%, 저주가 따라온다",
-                "tower" => "5번째 공격마다 낙뢰",
+                "wheel" => "적중마다 분열·표식·넉백·작은 폭발 중 하나",
+                "justice" => k == "shot" ? "탄 1발이 적 탄 1개를 지운다" : k == "laser" ? "닿은 적 탄을 모두 지운다" : k == "zone" ? "장판 안의 적 탄을 지운다" : "적 탄을 벤다, 지운 탄마다 다음 베기 피해 +10%(최대 +50%)",
+                "hanged" => Charges ? "충전 속도 +40%" : "눌렀다 떼면 모아 쏜다, 0.6초 모으면 피해 ×2.5·크기 ×1.5",
+                "death" => k == "shot" ? "관통 +1" : k == "laser" ? "처치한 자리에서 레이저가 다시 뻗는다" : k == "zone" ? "장판 안에서 죽은 적이 작은 장판을 남긴다" : "처치하면 검기 1개",
+                "temperance" => "세 번째 공격마다 피해 ×1.8, 크기 ×1.3",
+                "devil" => "저주 하나당 붉은 유도탄 1발(공격력 40%), 가져가면 저주가 붙는다",
+                "tower" => (k == "shot" ? "벽·바닥에 닿은 탄이" : k == "laser" ? "레이저 끝이" : k == "zone" ? "장판이 끝날 때" : "벽을 벤 자리가") + " 파편 3개로 부서진다(공격력 30%)",
                 "star" => k == "shot" ? "탄 +1" : k == "laser" ? "레이저 +1줄" : k == "zone" ? (relicId == "bell" ? "파동 2연타" : "장판 +1") : "2연속 베기",
-                "moon" => "50% 확률로 유도 그림자 탄",
-                "sun" => "3초 화상, 죽으면 옆으로 번진다",
+                "moon" => "공격마다 50% 확률로 유도 그림자 탄(공격력 50%)",
+                "sun" => "머리 위 작은 태양이 1초마다 가까운 적에게 빛줄기(공격력 40%)",
                 "judgement" => k == "shot" ? "등 뒤로도 발사" : k == "laser" ? "뒤로도 레이저" : k == "zone" ? (relicId == "bell" ? "파동 범위 +25%" : "내 자리에도 장판") : "360도 베기",
                 "world" => k == "shot" ? "명중 시 세 갈래 분열" : k == "laser" ? "끝에서 세 갈래 분기" : k == "zone" ? "끝나면 작은 장판 3개" : "검기 세 갈래",
                 _ => "",
             };
+            return rev ? up + " · 역방향: " + RevDesc(id) : up;
         }
+        /// The reversed card's own boost (the doc's table; extra copies add the upright value on top).
+        static string RevDesc(string id) => id switch
+        {
+            "fool" => "두 장을 빌린다", "magician" => "크기 +45%", "priestess" => "표식 6초, 두 명에게 옮겨 간다",
+            "empress" => "확률 45%, 폭발이 한 번 더 이어진다", "emperor" => "장수 +1", "hierophant" => "흔적 1.2초",
+            "lovers" => "튕김 +2, 튕길 때마다 피해 +15%", "chariot" => "공중 공격 피해 +30%", "strength" => "벽 충돌 피해 200%, 0.5초 기절",
+            "hermit" => "보정 2배", "wheel" => "효과 두 개", "justice" => "지운 탄이 빛 조각이 되어 가까운 적에게 날아간다",
+            "hanged" => Charges ? "충전 속도 +70%" : "0.4초 모으면 피해 ×3", "death" => RK == "shot" ? "관통 +2" : "재발동 2번",
+            "temperance" => "세 번째마다 피해 ×2.5", "devil" => "유도탄 공격력 70%", "tower" => "파편 5개", "star" => "장수 +1",
+            "moon" => "확률 100%", "sun" => "0.6초마다", "judgement" => "위·아래·앞·뒤 네 방향", "world" => "갈라진 공격 피해 ×2",
+            _ => "",
+        };
         static int Cap(string id) => (id == "death" && RK != "shot" ? 1 : Tarot(id).cap) + (HasHell("thread") ? 1 : 0);
-        // tarot strength: copies up to the cap, a reversed copy counts 1.5 (number cards 2)
-        static readonly Dictionary<string, float> tc = new();
+        // tarot strength: kept copies (up to the cap) and how many of them are reversed
+        static readonly Dictionary<string, int> tc = new(), rc = new();
+        /// Kept copies of a card (a borrowed card counts 1).
         public static float Tc(string id) => tc.TryGetValue(id, out var v) ? v : 0;
-        /// Whole-number strength for count cards; a reversed number card adds at most +1 over the cap.
-        public static int Num(string id) { float t = Tc(id); return t <= 0 ? 0 : Mathf.Min(Cap(id) + 1, Mathf.FloorToInt(t + .5f)); }
+        /// Kept reversed copies of a card.
+        public static int Rev(string id) => rc.TryGetValue(id, out var v) ? v : 0;
+        /// A card's value: the reversed value for each reversed copy, the upright value for every other copy.
+        public static float Tv(string id, float up, float rev) => up * (Tc(id) - Rev(id)) + rev * Rev(id);
+        /// Whole-number strength for count cards; a reversed number card adds +1, at most one over the cap.
+        public static int Num(string id) { int t = (int)Tc(id); return t <= 0 ? 0 : Mathf.Min(Cap(id) + 1, t + (Tarot(id).num ? Rev(id) : 0)); }
         static int Own(string id) => tarots.Count(q => q == id);
+        // the fool's cards for this room (not owned: they never show in the build lists)
+        static readonly List<string> lent = new();
+        /// The fool: a new room lends one card not owned (two with a reversed fool) for that room only.
+        public static void Borrow()
+        {
+            lent.Clear();
+            int n = Mathf.RoundToInt(Tv("fool", 1, 2));
+            if (n > 0) lent.AddRange(G.Shuffled(TAROT.Where(t => t.id != "fool" && Own(t.id) == 0)).Take(n).Select(t => t.id));
+            Rebuild();
+            if (lent.Count > 0) Fx.Num(G.P.b.C + Vector2.up * 24, "바보 · " + string.Join(" · ", lent.Select(q => Tarot(q).n)), Pal.Gold);
+        }
 
         // running sums of one Rebuild: additive bonuses (capped at the end) around the Stats being built.
         // hp = max souls in halves; cc = how much of a curse's price is paid (운명 set of 5 halves it)
@@ -262,6 +294,7 @@ namespace Hell
             foreach (var kv in tags) Debug.Assert(HELL.Count(h => h.tag == kv.Key) == kv.Value, $"Items: tag '{kv.Key}' should hold {kv.Value} items");
             Debug.Assert(HELL.All(h => h.tier == 0 || h.u), "Items: every item from 희귀 up is one per run");
             Debug.Assert(HI.Count == HELL.Length, "Items: duplicate hell item id");
+            foreach (var t in TAROT) Debug.Assert(TarotDesc(t.id) != "" && RevDesc(t.id) != "", $"Items: tarot {t.id} needs an upright and a reversed text");
             foreach (string id in Town.Locked) Debug.Assert(HI.ContainsKey(id) || RI.ContainsKey(id), $"Town.PRICE names an unknown id: {id}");
             int[] cost = { 0, 335, 630, 320 }; // the design doc's crown totals per grade
             for (int t = 1; t < 4; t++) Debug.Assert(HELL.Where(h => h.tier == t).Sum(h => Town.Price(h.id)) == cost[t], $"Items: grade {t + 1} unlocks should cost {cost[t]} crowns");
@@ -349,7 +382,7 @@ namespace Hell
         {
             relicId = "light"; relicUp = relicLv = 1; relicMods.Clear(); saved.Clear();
             benchId = null; benchUp = benchLv = 1; benchMods.Clear(); swapCd = 0; shards = soulDebt = 0; shardPaid.Clear(); Actives.Reset();
-            tarots.Clear(); tarotRev.Clear(); hells.Clear(); curses.Clear(); pick.Clear(); shop = null; atShop = false;
+            tarots.Clear(); tarotRev.Clear(); lent.Clear(); hells.Clear(); curses.Clear(); pick.Clear(); shop = null; atShop = false;
             martyrN = devourN = devourK = ledgerN = greedN = greedSpent = lastFloor = freeFloor = 0; Rebuild();
             Debug.Assert(benchId == null && relicId == "light" && Actives.id == null, "Items.Reset: run must start with the light active, an empty bench and no active skill");
         }
@@ -377,21 +410,20 @@ namespace Hell
             var a = new Acc { nc = curses.Count, hp = 6 + 2 * Hub.Lv("hp") + (Town.Blessing == "soul" ? 2 : 0) - 2 * soulDebt }; var s = a.s;
             setN.Clear(); foreach (var id in hells.Distinct()) { string t = TagOf(id); if (t != "") setN[t] = SetN(t) + 1; }
             if (Set("운명", 5)) a.cc = .5f;
-            tc.Clear();
+            tc.Clear(); rc.Clear();
             foreach (var t in TAROT)
             {
                 int n = Own(t.id); if (n == 0) continue;
                 int keep = Mathf.Min(n, Cap(t.id)), r = Mathf.Min(keep, tarotRev.Count(q => q == t.id));
-                tc[t.id] = keep + r * (t.num ? 1f : .5f);
+                tc[t.id] = keep; if (r > 0) rc[t.id] = r;
             }
+            foreach (var id in lent) tc.TryAdd(id, 1);
             foreach (var id in curses) { int i = Ix(CI, id); if (i >= 0) CURSES[i].f?.Invoke(a); }
-            a.size += .2f * Tc("magician");
+            // tarot only changes the attack's shape (the rest of the cards act in Weapons)
+            a.size += Tv("magician", .25f, .45f);
             s.spread += Num("emperor"); s.extra += Num("star"); s.rear = Num("judgement");
-            s.bounce += Num("lovers"); if (RK == "shot") s.pierce += Num("death");
-            s.homing += Tc("hermit"); s.split = Tc("world") > 0;
-            s.chain += .3f * Tc("hierophant"); a.shot += .2f * Tc("chariot"); s.knock += 60 * Tc("strength"); s.burn += .2f * Tc("sun");
-            s.invMul *= 1 + .3f * Tc("justice");
-            a.atk += .12f * Tc("devil") * a.nc;
+            s.bounce += Mathf.RoundToInt(Tv("lovers", 1, 2)); if (RK == "shot") s.pierce += Mathf.RoundToInt(Tv("death", 1, 2));
+            s.homing += Tv("hermit", 1, 2); s.split = Tc("world") > 0; s.knock += 60 * Tc("strength");
             foreach (var id in hells) { int i = Ix(HI, id); if (i >= 0) HELL[i].f?.Invoke(a); }
             // tag sets (3 / 5 distinct items); the rest of them act where their moment is (Weapons, Player, Props, the pick)
             if (Set("불꽃", 3)) s.burnTime += 1;
@@ -491,14 +523,9 @@ namespace Hell
         static void TakeTarot(string id, bool rev)
         {
             tarots.Add(id); if (rev) tarotRev.Add(id);
-            if (id == "fool") // copy one owned tarot below its cap (reversed: 50% a second copy)
-                for (int n = 0; n < (rev && G.Chance(.5f) ? 2 : 1); n++)
-                {
-                    var c = tarots.Where(q => q != "fool" && Own(q) < Cap(q)).Distinct().ToList();
-                    if (c.Count > 0) { var p = G.Pick(c); tarots.Add(p); Hud.Toast(Tarot(p).n + " 복제"); }
-                }
+            lent.Remove(id); // a borrowed card that is now owned
             if (id == "devil") BindCurse(RollCurse());
-            Rebuild(); if (id != "fool" && id != "devil") Hud.Get(Info("tarot", id));
+            Rebuild(); if (id == "fool") Borrow(); if (id != "devil") Hud.Get(Info("tarot", id));
         }
         // a new relic fills the empty bench first; with both slots full it replaces the active one,
         // which stays on the floor (not the bare starting light) and pays shards once by its grade
@@ -541,13 +568,12 @@ namespace Hell
 
         // ---------- pick modal ----------
         static void Open(string title, List<Option> opts, bool forced) { pick.Clear(); pick.AddRange(opts); pickTitle = title; pickForced = forced; atShop = false; G.modal = Modal.Pick; }
-        /// 3 tarot cards of different classes, capped cards never show; 20% that one is reversed (effect x1.5 + its paired curse).
+        /// 3 tarot cards of different classes, capped cards never show; 20% that one is reversed (its own boost + its paired curse).
         /// cursed = the altar's cursed pack: all three reversed and no passing.
         public static void OpenTarotPick(bool cursed = false, bool rerolled = false)
         {
             int count = HasHell("orb") ? 4 : 3;
-            bool open = TAROT.Any(t => t.id != "fool" && Own(t.id) > 0 && Own(t.id) < Cap(t.id));
-            var ok = G.Shuffled(TAROT.Where(t => Own(t.id) < Cap(t.id) && (t.id != "fool" || open))).ToList();
+            var ok = G.Shuffled(TAROT.Where(t => Own(t.id) < Cap(t.id))).ToList();
             var cs = ok.Take(0).ToList(); // empty, same row type
             foreach (var t in ok) if (cs.Count < count && cs.All(c => c.cls != t.cls)) cs.Add(t);
             foreach (var t in ok.Concat(G.Shuffled(TAROT))) if (cs.Count < count && !cs.Any(c => c.id == t.id)) cs.Add(t); // short on classes or cards: fill up
@@ -557,22 +583,22 @@ namespace Hell
                 string d = TarotDesc(t.id);
                 if (i >= rev) return new Option { kind = "tarot", id = t.id, name = t.n, desc = d, take = () => TakeTarot(t.id, false) };
                 var c = Curse(HasCurse(t.curse) ? RollCurse() : t.curse); // a curse already carried would be a free ride
-                return new Option { kind = "tarot", id = t.id, name = t.n, desc = d + " (효과 1.5배)", curse = c.n + " · " + c.cost, gain = c.gain, reversed = true, take = () => { TakeTarot(t.id, true); BindCurse(c.id); } };
+                return new Option { kind = "tarot", id = t.id, name = t.n, desc = TarotDesc(t.id, true), curse = c.n + " · " + c.cost, gain = c.gain, reversed = true, take = () => { TakeTarot(t.id, true); BindCurse(c.id); } };
             }).ToList(); opts = G.Shuffled(opts).ToList();
             if (!rerolled && Set("운명", 3)) opts.Add(new Option { kind = "shop", id = "reroll", name = "다시 뽑기", desc = "운명 세트 · 이 팩을 한 번 다시 뽑는다", sheet = "pk_tarot", take = () => OpenTarotPick(cursed, true) });
             Open(cursed ? "네거티브 카드 · 한 장은 가져가야 한다" : "타로를 한 장 고른다", opts, cursed);
         }
         /// An offer built elsewhere (Events); the player may walk away from it.
         internal static void OpenChoice(string title, List<Option> opts) => Open(title, opts, false);
-        /// Owned tarot cards that still have an upright copy (the fool does nothing once taken).
-        internal static IEnumerable<string> MirrorCards => tarots.Distinct().Where(id => id != "fool" && Own(id) > tarotRev.Count(q => q == id));
-        /// The cursed mirror: one owned card turns negative, with its effect x1.5 and its curse. done runs when a card is chosen.
+        /// Owned tarot cards that still have an upright copy.
+        internal static IEnumerable<string> MirrorCards => tarots.Distinct().Where(id => Own(id) > tarotRev.Count(q => q == id));
+        /// The cursed mirror: one owned card turns negative, with its own reversed boost and its curse. done runs when a card is chosen.
         public static void OpenMirror(Action done)
         {
             Open("저주의 거울 · 뒤집을 카드를 고른다", G.Shuffled(MirrorCards).Take(3).Select(id =>
             {
                 var t = Tarot(id); var c = Curse(HasCurse(t.curse) ? RollCurse() : t.curse);
-                return new Option { kind = "tarot", id = id, name = t.n, desc = TarotDesc(id) + " (효과 1.5배)", curse = c.n + " · " + c.cost, gain = c.gain, reversed = true, take = () => { tarotRev.Add(id); BindCurse(c.id); done(); } };
+                return new Option { kind = "tarot", id = id, name = t.n, desc = TarotDesc(id, true), curse = c.n + " · " + c.cost, gain = c.gain, reversed = true, take = () => { tarotRev.Add(id); BindCurse(c.id); Rebuild(); done(); } };
             }).ToList(), false);
         }
         public static void OpenMeleePick()
@@ -690,7 +716,7 @@ namespace Hell
             switch (kind)
             {
                 case "relic": { int i = Ix(RI, id); if (i < 0) break; o.name = RELICS[i].n; o.grade = id == relicId ? relicUp : id == benchId ? benchUp : 0; o.desc = RELICS[i].s + " · " + RELICS[i].d; o.sheet = i < 12 ? "icon_relic" : null; o.frame = i; break; }
-                case "tarot": { int i = TarotIndex(id); if (i < 0) break; o.name = TAROT[i].n; o.desc = TarotDesc(id); o.reversed = tarotRev.Contains(id); break; }
+                case "tarot": { int i = TarotIndex(id); if (i < 0) break; o.name = TAROT[i].n; o.reversed = tarotRev.Contains(id); o.desc = TarotDesc(id, o.reversed); break; }
                 case "hell": { int i = Ix(HI, id); if (i < 0) break; o.name = Graded(HELL[i].tier + 1, HELL[i].n); o.grade = HELL[i].tier + 1; o.desc = HELL[i].d + TagLine(HELL[i].tag); o.sheet = i < Draw.Frames("icon_hell") ? "icon_hell" : null; o.frame = i; break; }
                 case "curse": { int i = Ix(CI, id); if (i < 0) break; o.name = CURSES[i].n; o.desc = CURSES[i].cost + " / " + CURSES[i].gain; o.sheet = "icon_curse"; o.frame = CURSES[i].icon; break; }
                 case "rift": { int i = Ix(MI, id); if (i < 0) break; o.name = RELIC_MODS[i].n; o.desc = "성물 강화"; break; }
